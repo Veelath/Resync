@@ -3,7 +3,7 @@ import React from 'react';
 import { LockKeyhole } from 'lucide-react';
 import { matchedRecommendations, recommendationRanges } from './highlights';
 import { inconsistencyTone, severityOf, severityTones } from './RecommendationsList';
-import { manuscriptBlocks, sectionHeading } from '../../lib/manuscriptBlocks';
+import { isListLine, isSubheading, leadLabel, manuscriptBlocks, sectionHeading } from '../../lib/manuscriptBlocks';
 import './manuscript.css';
 
 export function AlignmentLegend() {
@@ -40,7 +40,13 @@ export function ManuscriptSections({ result, onHighlight, locked, unlockControl,
             const end = start + match[0].length;
             const pieces: React.ReactNode[] = [];
             let cursor = start;
-            for (const range of ranges.filter(item => item.start >= start && item.end <= end)) {
+            const inLine = ranges.filter(item => item.start >= start && item.end <= end);
+            const label = leadLabel(text.slice(start, end));
+            if (label && !inLine.some(item => item.start < start + label.length)) {   // "Design:" in bold, unless a highlight starts inside it
+              pieces.push(<strong key="label" className="manuscript-label">{label}</strong>);
+              cursor = start + label.length;
+            }
+            for (const range of inLine) {
               const pair = result.manuscript_flow.find(item => item.order === range.pair);
               const severity = pair ? severityOf(pair, true) : 'Moderate';
               const tone = severityTones[severity && severity !== 'None' ? severity : 'Moderate'];
@@ -74,7 +80,12 @@ export function ManuscriptSections({ result, onHighlight, locked, unlockControl,
               rendered.push(<div key={line} className={isTitle ? 'manuscript-compact-block manuscript-title-block' : 'manuscript-compact-block'}>{lines.slice(line, end).map((item, offset) => <p key={line + offset}>{base < 0 ? item[0] : renderLine(item, base)}</p>)}</div>);
               line = end;
             } else {
-              rendered.push(<p key={line} className={/@/.test(lines[line][0]) ? 'manuscript-contact' : undefined}>{base < 0 ? lines[line][0] : renderLine(lines[line], base)}</p>);
+              const raw = lines[line][0];
+              const content = base < 0 ? raw : renderLine(lines[line], base);
+              if (/@/.test(raw)) rendered.push(<p key={line} className="manuscript-contact">{content}</p>);
+              else if (isListLine(raw)) rendered.push(<p key={line} className="manuscript-list">{content}</p>);
+              else if (isSubheading(raw)) rendered.push(<h3 key={line} className="manuscript-subheading">{content}</h3>);
+              else rendered.push(<p key={line}>{content}</p>);
               line++;
             }
           }

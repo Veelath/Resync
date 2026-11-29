@@ -958,7 +958,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                   <div className="uf-eb is-muted">{mode === "file" ? "Your paper" : "Your Google Doc"}</div>
                 </div>
 
-                  <div className="uf-paper" style={{ height: "auto", minHeight: 320, maxHeight: 560, overflow: canShowWordPreview(previewFile, previewFailed) ? "clip" : "auto" }} role={canShowWordPreview(previewFile, previewFailed) ? undefined : "region"} tabIndex={canShowWordPreview(previewFile, previewFailed) ? undefined : 0} aria-label={canShowWordPreview(previewFile, previewFailed) ? undefined : "Simplified document preview"}>
+                  <div className="uf-paper" style={canShowWordPreview(previewFile, previewFailed) ? { height: "auto", minHeight: 320, padding: 10, overflow: "clip" } : { height: "auto", minHeight: 260, maxHeight: "calc(100vh - 260px)", overflow: "auto" }} role={canShowWordPreview(previewFile, previewFailed) ? undefined : "region"} tabIndex={canShowWordPreview(previewFile, previewFailed) ? undefined : 0} aria-label={canShowWordPreview(previewFile, previewFailed) ? undefined : "Simplified document preview"}>
                     {canShowWordPreview(previewFile, previewFailed) && previewFile ? (
                       <DocxPreview file={previewFile} onFailed={() => setPreviewFailed(previewFile)} />
                     ) : linkState === "loading" || outlineLoading ? (
@@ -990,10 +990,10 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                   </div>
               </div>
 
-              <div className="uf-col uf-col-offset">
-                <div className="uf-card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 14 }}>
-                  <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
-                    <span className="uf-ic" style={{ width: 64, height: 64, borderRadius: 16 }}>
+              <div className="uf-col uf-col-offset uf-side-compact">
+                <div className="uf-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+                    <span className="uf-ic" style={{ width: 44, height: 44, borderRadius: 12, flex: "none" }}>
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-7 h-7" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M16 13H8M16 17H8" /></svg>
                     </span>
                     <div style={{ minWidth: 0 }}>
@@ -1004,10 +1004,11 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                     </div>
                   </div>
 
-                  <button type="button" aria-label={mode === "file" ? "Cancel and remove this file" : "Cancel and remove this link"} onClick={removeSource} className="uf-btn is-ghost is-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700">Cancel</button>
+                  <div style={{ display: "flex", gap: 8 }}>
+                  <button type="button" aria-label={mode === "file" ? "Cancel and remove this file" : "Cancel and remove this link"} onClick={removeSource} className="uf-btn is-ghost is-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700" style={{ flex: 1 }}>Cancel</button>
                   {mode === "file" ? (
                     <>
-                      <button type="button" className="uf-btn is-ghost is-sm" disabled={isScanning} onClick={() => replaceInputRef.current?.click()}>
+                      <button type="button" className="uf-btn is-ghost is-sm" style={{ flex: 1 }} disabled={isScanning} onClick={() => replaceInputRef.current?.click()}>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="w-4 h-4" aria-hidden="true"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>
                         Replace file
                       </button>
@@ -1026,9 +1027,10 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                         }}>Update link</button>
                     </div>
                   )}
+                  </div>
                 </div>
 
-                <div className="uf-card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 12 }}>
+                <div className="uf-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div className="uf-eb is-muted">Paper structure</div>
                     {outline && <span className="uf-pill">{outline.sections.length} {outline.sections.length === 1 ? "section" : "sections"}</span>}
@@ -1058,7 +1060,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                   )}
                 </div>
 
-                <div className="uf-card" style={{ padding: 22 }}>
+                <div className="uf-card" style={{ padding: 16 }}>
                   <div className="uf-eb is-muted">Scan summary</div>
                   <div className="uf-rows" style={{ borderTop: 0, marginTop: 4 }}>
                     <div className="uf-row"><span>Chapter template</span><b style={{ color: "#2b25c8" }}>{hasChapters ? "Custom" : "Auto-detect"}</b></div>

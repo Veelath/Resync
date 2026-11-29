@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { DimensionBreakdown, DimensionName } from '../../services/v7Result';
 import { BarLegend, HalfBar, formatPercent, formatPoints, groupName } from './ScoreExplainer';
+import { areaFormula, pointsOverChecks } from './traceability';
 
 export { formatPercent, formatPoints };
 
@@ -61,17 +62,20 @@ export function PartTooltip({ label, description, color, name, entry, rect, clic
         <p className="font-bold text-[#0b0f3d]">How are these computed</p>
         <p className="mt-1 tabular-nums">Total Checks = {kinds.map(kind => entry[kind]!.items).join(' + ')}{kinds.length > 1 ? ` = ${total}` : ''}</p>
         {exact && kinds.map(kind => <p key={kind} className="tabular-nums">{groupName(name, kind)} = {formatPoints(entry[kind]!.credit!)} points ÷ {entry[kind]!.items} = {formatPercent(pct(kind))}%</p>)}
-        {kinds.length === 2
+        {pointsOverChecks(entry) && areaFormula(entry)
+          ? <p className="mt-1 font-bold tabular-nums text-[#0b0f3d]">Category Score = {areaFormula(entry)}</p>
+          : kinds.length === 2
           ? <p className="mt-1 font-bold tabular-nums text-[#0b0f3d]">{exact
               ? `Category Score = (${formatPercent(pct('flow'))}% + ${formatPercent(pct('cross'))}%) ÷ 2 = ${formatPercent(entry.score as number)}%`
               : `Category Score = (${groupName(name, 'flow')} % + ${groupName(name, 'cross')} %) ÷ 2 = ${formatPercent(entry.score as number)}%`}</p>
           : <p className="mt-1 font-bold tabular-nums text-[#0b0f3d]">Category Score = {formatPercent(entry.score as number)}%</p>}
-        {kinds.length === 2 && <p className="text-gray-500">50/50 weighting: each group counts for half.</p>}
+        {pointsOverChecks(entry) ? <p className="text-gray-500">Points earned ÷ checks counted: every check weighs the same.</p>
+          : kinds.length === 2 && <p className="text-gray-500">Older report: each group counted for half.</p>}
         {!exact && <p className="text-amber-900">Older report: part-points were not saved. Scan again to see the exact numbers.</p>}
       </div>
       {(entry.limited || !!entry.estimated) && <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-amber-900">
         {entry.limited ? 'A group has under 3 checks: one check moves the score a lot. ' : ''}
-        {!!entry.estimated && `${entry.estimated} ${entry.estimated === 1 ? 'check uses' : 'checks use'} the model rating only (AI review unfinished).`}
+        {!!entry.estimated && `${entry.estimated} ${entry.estimated === 1 ? 'pair is' : 'pairs are'} estimated: the AI review did not finish, so the model rating was used. Scan again for a full check.`}
       </p>}
       <p className="mt-2 font-semibold text-[#1a1fcc]">Click the box for the step-by-step view.</p>
     </>;

@@ -1,0 +1,58 @@
+// Clicking the overall score: the four area scores, their average, the rounding, any cap and the final score, each on its own line.
+// Every number is read from the report (dimension_breakdown, scoring.score_cap); nothing is calculated a second time here.
+import { useEffect } from 'react';
+import type { DimensionBreakdown, DimensionName, V7ScanResponse } from '../../services/v7Result';
+import { CATEGORY_ORDER, hasNoScore, points, scoringVersionNote } from './traceability';
+
+export function OverallExplainer({ result, breakdown, onClose, onArea, onOpenTrace }: {
+  result: V7ScanResponse;
+  breakdown: DimensionBreakdown;
+  onClose: () => void;
+  /** Opens one area's own calculation. */
+  onArea: (name: DimensionName) => void;
+  onOpenTrace?: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  const cap = result.scoring?.score_cap;
+  const noScore = hasNoScore(result, breakdown);
+  const applicable = CATEGORY_ORDER.filter(({ name }) => typeof breakdown[name]?.score === 'number');
+  const values = applicable.map(({ name }) => breakdown[name].score as number);
+  const average = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+  const uncapped = cap?.uncapped ?? (average == null ? null : Math.ceil(Number(average.toFixed(6))));
+  const row = 'flex items-baseline justify-between gap-3 border-t border-[#eeedfb] py-2';
+  return <div role="dialog" aria-modal="true" aria-label="How the overall score was worked out" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+    <div className="max-h-[88vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 text-[13.5px] text-[#303746] shadow-xl" onClick={event => event.stopPropagation()}>
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="text-lg font-bold text-[#0b0f3d]">{noScore ? 'No score' : `Overall score: ${Math.round(result.overall_coherence_score)}`}</h2>
+        <button type="button" autoFocus onClick={onClose} aria-label="Close" className="shrink-0 rounded-md px-2 py-1 text-sm font-semibold text-gray-600 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2">Close</button>
+      </div>
+      {noScore ? <p className="mt-2">Nothing in this paper could be compared and scored, for example because every section was too short. There is no score to explain.</p> : <>
+        <p className="mt-1 text-xs text-gray-500">Click an area to see the pairs behind it.</p>
+        <div className="mt-3">
+          {CATEGORY_ORDER.map(({ name, label }) => {
+            const entry = breakdown[name];
+            const applies = typeof entry?.score === 'number';
+            return <button key={name} type="button" onClick={() => applies && onArea(name)} disabled={!applies}
+              className={`${row} w-full text-left ${applies ? 'hover:bg-[#f6f6ff]' : 'cursor-default'} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8]`}>
+              <span className={applies ? 'font-semibold text-[#0b0f3d]' : 'text-gray-500'}>{label}</span>
+              <span className="tabular-nums font-bold">{applies ? `${points(entry.score as number)}%` : <span className="text-xs font-semibold text-gray-500">not counted: {entry?.na_reason?.replace(/^Not applicable:\s*/, '') ?? 'does not apply'}</span>}</span>
+            </button>;
+          })}
+          {average != null && <div className={row}><span>Average of {values.length} {values.length === 1 ? 'area' : 'areas'}</span><span className="tabular-nums">({values.map(points).join(' + ')}) ÷ {values.length} = {points(Number(average.toFixed(3)))}</span></div>}
+          {uncapped != null && <div className={row}><span>Rounded up (score before any cap)</span><b className="tabular-nums">{uncapped}</b></div>}
+          <div className={row}><span>Cap</span><span className="text-right">{cap?.applied
+            ? <b className="text-rose-700">at most {cap.ceiling}: {cap.grade} finding in {cap.pairs.join(', ')}</b>
+            : cap?.grade ? `none needed (already at or below ${cap.ceiling})` : 'none (no Critical or Moderate finding)'}</span></div>
+          <div className={`${row} text-[15px]`}><b className="text-[#0b0f3d]">Final score</b><b className="tabular-nums text-[#0b0f3d]">{Math.round(result.overall_coherence_score)}</b></div>
+        </div>
+        <p className="mt-2 text-xs text-gray-500">Any Critical finding caps the score at 69 and any Moderate finding at 84, whatever the other checks earned.</p>
+      </>}
+      <p className="mt-3 text-[11px] text-gray-400">{scoringVersionNote(result).text}</p>
+      {onOpenTrace && <button type="button" onClick={onOpenTrace} className="mt-2 text-xs font-bold text-[#2b25c8] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">Full details</button>}
+    </div>
+  </div>;
+}

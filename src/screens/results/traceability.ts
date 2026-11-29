@@ -1,0 +1,146 @@
+// Plain-words helpers for the pair analysis view, the detailed trace and the PDF appendix, so all three say the same thing.
+// The rules themselves live in the backend (services/v7_scan.py, docs/SCORING.md); these only put the saved trace into words.
+import type { ComparedPassage, DimensionBreakdown, DimensionName, ManuscriptFlowPair, TraceCheck, V7ScanResponse } from '../../services/v7Result';
+
+/** The scoring rules this app explains (backend services/v7_scan.SCORING_VERSION). Bump both together. */
+export const CURRENT_SCORING_VERSION = 'scoring-2026-11-29.6';
+
+/** Which scoring rules a report was made with, in words, and whether they are older than the current ones. */
+export function scoringVersionNote(result: Pick<V7ScanResponse, 'scoring'>): { text: string; outdated: boolean } {
+  const version = result.scoring?.scoring_version;
+  const date = version?.match(/(\d{4})-(\d{2})-(\d{2})/);
+  const when = date ? new Date(Number(date[1]), Number(date[2]) - 1, Number(date[3])).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : null;
+  if (!version) return { text: 'Scored with older Resync rules (before 28 Nov 2026). Scan again to use the current rules.', outdated: true };
+  const outdated = version < CURRENT_SCORING_VERSION;
+  return { text: `Scored with the Resync rules of ${when ?? version} (${version}).${outdated ? ' Newer rules exist: scan again to use them.' : ''}`, outdated };
+}
+
+/** True when nothing in the paper could be scored: show "No score" instead of 0. */
+export function hasNoScore(result: Pick<V7ScanResponse, 'scoring'>, breakdown: DimensionBreakdown | undefined): boolean {
+  if (result.scoring?.no_score) return true;
+  return !!breakdown && Object.values(breakdown).length > 0 && Object.values(breakdown).every(entry => entry.score === 'N/A');
+}
+
+type AreaEntry = DimensionBreakdown[DimensionName];
+const fmt2 = (value: number) => String(Number(value.toFixed(2)));
+
+/** True when the area was scored as points earned / checks counted (scoring-2026-11-29.2 and later). */
+export const pointsOverChecks = (entry: AreaEntry) => entry.basis === 'points_over_checks';
+
+/** The area's calculation with its real numbers, in the formula the report was scored with:
+ *  points / checks for current reports, the average of the two kinds' rates for reports scored before scoring-2026-11-29.2. */
+export function areaFormula(entry: AreaEntry): string | null {
+  if (typeof entry.score !== 'number') return null;
+  const flow = entry.flow?.items ? entry.flow : null;
+  const cross = entry.cross?.items ? entry.cross : null;
+  if (!flow && !cross) return null;
+  if (pointsOverChecks(entry)) {
+    const earned = (flow?.credit ?? 0) + (cross?.credit ?? 0);
+    const checks = (flow?.items ?? 0) + (cross?.items ?? 0);
+    const parts = flow && cross ? `(${fmt2(flow.credit ?? 0)} + ${fmt2(cross.credit ?? 0)}) ÷ (${flow.items} + ${cross.items})` : `${fmt2(earned)} ÷ ${checks}`;
+    return `${parts} = ${fmt2(earned)} ÷ ${checks} = ${fmt2(entry.score)}%`;
+  }
+  if (flow && cross && flow.credit != null && cross.credit != null) return `(${fmt2(flow.credit)}/${flow.items} + ${fmt2(cross.credit)}/${cross.items}) ÷ 2 = ${fmt2(entry.score)}%`;
+  const only = flow ?? cross!;
+  return only.credit != null ? `${fmt2(only.credit)}/${only.items} = ${fmt2(entry.score)}%` : null;
+}
+
+export const CATEGORY_ORDER: { name: DimensionName; label: string }[] = [
+  { name: 'context_alignment', label: 'Context Alignment' },
+  { name: 'operational_alignment', label: 'Operational Alignment' },
+  { name: 'evidence_consistency', label: 'Numbers & data' },
+  { name: 'logical_support', label: 'Logical Support' },
+];
+
+export const PAIR_TYPE_LABELS: Record<string, string> = {
+  neighbour: 'Neighbouring', cross_section: 'Far-apart', user: 'Added by you', whole_paper: 'Found by the whole-paper check',
+};
+
+/** One short phrase per scoring rule (the full wording is in result.scoring.check_rules). */
+export const RULE_LABELS: Record<string, string> = {
+  contradiction: 'Inconsistency quoted by the AI',
+  pass_reviewed: 'AI reviewed: nothing to quote',
+  pass_model: 'Model rated 0.95 or more',
+  loose_link: 'Missing link: the two parts are loosely linked overall (Minor, 0.5)',
+  no_figure_conflict: 'Figures agree',
+  ai_failed: 'Estimated: the AI review did not finish, so the model rating was used',
+  subject_not_checked: 'Estimated: the AI could not confirm both parts describe the same study, so the model rating was used',
+  no_figures: 'No numerical data',
+  whole_paper_other_category: 'Counts only in the category it contradicts',
+  no_rating: 'Not enough to judge',
+  not_rated: 'Too little text to rate',
+  same_issue: 'Same issue already counted',
+};
+
+export const STATUS_LABELS: Record<TraceCheck['status'], string> = {
+  evaluated: 'Counted', ai_failed: 'Counted (estimate)', not_applicable: 'Not applicable', insufficient_evidence: 'Not enough evidence', same_issue: 'Counted elsewhere',
+};
+
+export type Tone = 'red' | 'orange' | 'blue' | 'green' | 'grey' | 'indigo';
+
+/** The pair's outcome in a few words, with the colour it is shown in. */
+export function pairVerdict(pair: ManuscriptFlowPair): { label: string; tone: Tone } {
+  if (pair.scores.overall_coherence == null) return { label: 'Not rated', tone: 'grey' };
+  if (pair.severity === 'Critical') return { label: 'Critical', tone: 'red' };
+  if (pair.severity === 'Moderate') return { label: 'Moderate', tone: 'orange' };
+  if (pair.severity === 'Minor') return { label: 'Minor', tone: 'blue' };
+  if (pair.severity == null) return { label: 'Not AI-reviewed', tone: 'grey' };
+  if (Object.values(pair.score_trace?.checks ?? {}).some(check => check?.counted && check.rule === 'loose_link')) return { label: 'Loose link (Minor)', tone: 'blue' };
+  return { label: 'No issue found', tone: 'green' };
+}
+
+/** Points one check earned, as "1", "0.25" or "0". */
+export const points = (value: number | null | undefined) => value == null ? '—' : String(Number(value.toFixed(2)));
+
+/** Where a compared passage is: "end of Methodology, paragraphs 3–4". */
+export function passageWhere(passage: Pick<ComparedPassage, 'section' | 'part' | 'paragraph_start' | 'paragraph_end'>): string {
+  const part = passage.part === 'end' ? 'end' : 'start';
+  const range = passage.paragraph_start == null ? '' : passage.paragraph_end != null && passage.paragraph_end !== passage.paragraph_start
+    ? `, paragraphs ${passage.paragraph_start}–${passage.paragraph_end}` : `, paragraph ${passage.paragraph_start}`;
+  return `${part} of ${passage.section}${range}`;
+}
+
+export interface CheckRow { name: DimensionName; label: string; check: TraceCheck | undefined; rule: string; counted: boolean; note: string }
+
+/** One row per category: what the check earned, under which rule, and whether it counted. */
+export function checkRows(pair: ManuscriptFlowPair): CheckRow[] {
+  return CATEGORY_ORDER.map(({ name, label }) => {
+    const check = pair.score_trace?.checks?.[name];
+    const rule = check ? RULE_LABELS[check.rule] ?? check.rule : 'Not traced (older report)';
+    const note = !check ? '' : check.represented_by ? `Grouped with ${check.group}: counted through ${check.represented_by}, the lowest in its group.`
+      : check.group && (check.group_size ?? 1) > 1 ? `Represents ${check.group_size} pairs of ${check.group}.` : '';
+    return { name, label, check, rule, counted: !!check?.counted, note };
+  });
+}
+
+/** The overall score, step by step: each category, their average, the rounding and the cap. */
+export function overallSteps(result: Pick<V7ScanResponse, 'overall_coherence_score' | 'scoring'>, breakdown: DimensionBreakdown | undefined): string[] {
+  if (!breakdown) return [];
+  const applicable = CATEGORY_ORDER.filter(({ name }) => typeof breakdown[name]?.score === 'number');
+  if (!applicable.length) return [];
+  const values = applicable.map(({ name }) => breakdown[name].score as number);
+  const average = values.reduce((sum, value) => sum + value, 0) / values.length;
+  const fmt = (value: number) => String(Number(value.toFixed(3)));
+  const steps = [`Average of the ${applicable.length} applicable categories: (${values.map(fmt).join(' + ')}) ÷ ${values.length} = ${fmt(average)}`,
+    `Rounded up: ${Math.ceil(Number(average.toFixed(6)))}`];
+  const na = CATEGORY_ORDER.filter(({ name }) => breakdown[name]?.score === 'N/A');
+  if (na.length) steps.splice(1, 0, `Left out (not applicable): ${na.map(({ name, label }) => `${label} (${breakdown[name].na_reason?.replace(/^Not applicable:\s*/, '') ?? 'no checks'})`).join(', ')}`);
+  const cap = result.scoring?.score_cap;
+  if (cap) steps.push(cap.note);
+  return steps;
+}
+
+/** The far-apart role groups of a category: each group name with its pairs and the pair that counts for it. */
+export function roleGroups(flow: ManuscriptFlowPair[], name: DimensionName): { group: string; pairs: string[]; counted: string; credit: number | null }[] {
+  const groups = new Map<string, { group: string; pairs: string[]; counted: string; credit: number | null }>();
+  for (const pair of flow) {
+    const check = pair.score_trace?.checks?.[name];
+    if (!check?.group) continue;
+    const id = pair.pair_id ?? `P${pair.order}`;
+    const entry = groups.get(check.group) ?? { group: check.group, pairs: [], counted: '', credit: null };
+    entry.pairs.push(id);
+    if (check.counted) { entry.counted = id; entry.credit = check.credit; }
+    groups.set(check.group, entry);
+  }
+  return [...groups.values()];
+}

@@ -1,5 +1,8 @@
-import { useEffect } from 'react';
-import type { DimensionBreakdown, DimensionName } from '../../services/v7Result';
+import { Fragment, useEffect } from 'react';
+import type { DimensionBreakdown, DimensionName, ManuscriptFlowPair, V7ScanResponse } from '../../services/v7Result';
+import { RULE_LABELS, areaFormula, pointsOverChecks, points as pointText } from './traceability';
+import { sectionDisplayName } from './recommendationPresentation';
+import { titleCase } from '../../lib/manuscriptBlocks';
 
 type Entry = DimensionBreakdown[DimensionName];
 type Kind = 'flow' | 'cross';
@@ -115,8 +118,27 @@ export function BarLegend({ unknown = false }: { unknown?: boolean }) {
   </p>;
 }
 
-/** Click-through story of exactly how one category score was made, in plain words and pictures. */
-export function ScoreExplainer({ name, label, description, color, entry, onClose }: { name: DimensionName; label: string; description: string; color: string; entry: Entry; onClose: () => void }) {
+/** One counted check in an area: the two parts, in plain words what it earned, and (for parts that must agree) how many pairs of the
+ *  same kind it stands for. Pairs of the same kind are not listed one by one: they count once, at the lowest result. */
+function PairLine({ pair, check, kind, nameOf, alsoCovers = [] }: { pair: ManuscriptFlowPair; check: NonNullable<ManuscriptFlowPair['score_trace']>['checks'][DimensionName]; kind: Kind; nameOf: (value: string) => string; alsoCovers?: ManuscriptFlowPair[] }) {
+  const credit = check!.credit ?? 0;
+  const result = credit >= 1 ? { text: 'Full point', cls: 'bg-emerald-50 text-emerald-700' }
+    : credit > 0 ? { text: `${pointText(credit)} of 1 point`, cls: 'bg-amber-50 text-amber-800' }
+      : { text: 'No point', cls: 'bg-rose-50 text-rose-700' };
+  return <li className="flex items-start justify-between gap-3 py-2 text-[12.5px]">
+    <span className="min-w-0">
+      <span className="font-semibold text-[#0b0f3d]">{nameOf(pair.section_a)} {kind === 'cross' ? '↔' : '→'} {nameOf(pair.section_b)}</span>
+      {credit < 1 && <span className="block text-[11.5px] text-gray-600">{RULE_LABELS[check!.rule] ?? check!.rule}</span>}
+      {alsoCovers.length > 0 && <span className="block text-[11.5px] text-gray-500" title={alsoCovers.map(other => `${nameOf(other.section_a)} ↔ ${nameOf(other.section_b)}`).join(', ')}>
+        Also stands for {alsoCovers.length} similar {alsoCovers.length === 1 ? 'pair' : 'pairs'}</span>}
+    </span>
+    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${result.cls}`}>{result.text}</span>
+  </li>;
+}
+
+/** Click-through story of exactly how one area score was made: what it checks, how many pairs were checked, the points they
+ *  earned, and every pair with its points. Every number is read from the report; nothing is calculated a second time. */
+export function ScoreExplainer({ name, label, description, color, entry, onClose, pairs, sections }: { name: DimensionName; label: string; description: string; color: string; entry: Entry; onClose: () => void; pairs?: ManuscriptFlowPair[]; sections?: V7ScanResponse['manuscript_sections'] }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -124,64 +146,70 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
   }, [onClose]);
 
   const score = entry.score as number;
-  const kinds = (['flow', 'cross'] as Kind[]).filter(kind => (entry[kind]?.items ?? 0) > 0);
-  const detailed = kinds.every(kind => entry[kind]?.credit != null);
-  const rates = kinds.map(kind => (entry[kind]!.credit ?? entry[kind]!.passed) / entry[kind]!.items * 100);
-  const WHERE: Record<Kind, (n: number) => string> = {
-    flow: n => `${n} = every pair of neighboring sections in your manuscript (a section and the one right after it).`,
-    cross: n => `${n} = the far-apart pairs that should still agree (e.g., Objectives vs. Conclusion).`,
-  };
+  const nameOf = (value: string) => titleCase(sectionDisplayName(value, sections ?? []));
+  const rows = (pairs ?? []).map(pair => ({ pair, check: pair.score_trace?.checks?.[name] })).filter(row => row.check);
+  const flowRows = rows.filter(row => row.check!.kind === 'flow' && (row.check!.counted || row.check!.represented_by));
+  const crossRows = rows.filter(row => row.check!.kind === 'cross' && (row.check!.counted || row.check!.represented_by));
+  const skipped = rows.filter(row => !row.check!.counted && !row.check!.represented_by);
+  // Only counted checks are listed; a pair represented by another (same roles) is folded into that pair's line.
+  const flowChecks = flowRows.filter(row => row.check!.counted);
+  const crossChecks = crossRows.filter(row => row.check!.counted);
+  const counted = [...flowChecks, ...crossChecks];
+  const lost = counted.filter(row => (row.check!.credit ?? 0) < 1);
+  const coveredBy = (pair: ManuscriptFlowPair) => crossRows.filter(row => row.check!.represented_by === `P${pair.order}`).map(row => row.pair);
+  const n = entry.flow?.items ?? 0;
+  const g = entry.cross?.items ?? 0;
+  const farPairs = entry.cross?.pairs ?? g;
+  const earned = entry.points?.earned ?? ((entry.flow?.credit ?? 0) + (entry.cross?.credit ?? 0));
+  const total = entry.points?.total ?? (n + g);
+  const current = pointsOverChecks(entry);
+  const box = 'rounded-xl bg-[#f6f7fb] p-3.5';
 
   return <div role="dialog" aria-modal="true" aria-label={`How the ${label} score was made`} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-    <div className="max-h-[88vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-5 text-[13.5px] leading-relaxed text-gray-700 shadow-xl" onClick={event => event.stopPropagation()}>
+    <div className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 text-[13.5px] leading-relaxed text-gray-700 shadow-xl" onClick={event => event.stopPropagation()}>
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold text-[#0b0f3d]"><span className="mr-2 inline-block size-2.5 rounded-full align-middle" style={{ backgroundColor: color }} />{label}: {formatPercent(score)}%</h2>
-          <p className="text-xs text-gray-500">{description}</p>
-        </div>
+        <h2 className="text-lg font-bold text-[#0b0f3d]"><span className="mr-2 inline-block size-2.5 rounded-full align-middle" style={{ backgroundColor: color }} />{label}: {formatPercent(score)}%</h2>
         <button type="button" autoFocus onClick={onClose} aria-label="Close" className="shrink-0 rounded-md px-2 py-1 text-sm font-semibold text-gray-600 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2">Close</button>
       </div>
-      <p className="mt-3 text-xs text-gray-500">References and very short sections are not compared.</p>
-      <div className="mt-3"><BarLegend unknown={!detailed} /></div>
+      <p className="mt-1 text-[13px] text-gray-600"><b className="text-[#0b0f3d]">What it checks:</b> {description}</p>
 
-      {kinds.map(kind => {
-        const half = entry[kind]!;
-        return <section key={kind} className="mt-5">
-          <p className="text-[15px] font-bold text-[#0b0f3d]">{groupName(name, kind)}: {half.passed} of {half.items}</p>
-          <div className="mt-2"><HalfBar name={name} entry={entry} kind={kind} /></div>
-          <ul className="mt-2 list-disc space-y-1.5 pl-5">
-            <li><b>{half.items}</b> = {GROUPS[name][kind].where}</li>
-            <li><b>What we check:</b> {GROUPS[name][kind].ask}</li>
-            <li><b className="text-emerald-700">Full point</b> when {GROUPS[name][kind].pass} <b className="text-rose-700">Loses points</b> when {GROUPS[name][kind].lose}</li>
-            <li><b>{half.passed}</b> of them are correct (full point).{half.credit != null ? ` The others still earned part of a point, so together they earned ${formatPoints(half.credit)} of ${half.items} points = ${formatPercent(half.credit / half.items * 100)}%.` : ''}</li>
-          </ul>
-        </section>;
-      })}
-
-      <section className="mt-5 rounded-xl bg-[#f6f7fb] p-3.5">
-        <p className="font-bold text-[#0b0f3d]">Putting it together</p>
-        <p className="mt-1 text-[15px] font-extrabold text-[#0b0f3d]">Score = ½ × {groupName(name, 'flow')} + ½ × {groupName(name, 'cross')}</p>
-        {kinds.length === 2 && detailed && <p className="mt-1 font-semibold tabular-nums text-[#0b0f3d]">= ½ × {formatPercent(rates[0])}% + ½ × {formatPercent(rates[1])}% = {formatPercent(score)}%</p>}
-        {kinds.length === 2 && !detailed && (() => {
-          const base = Number(((rates[0] + rates[1]) / 2).toFixed(2));
-          const extra = Number((score - base).toFixed(2));
-          return <div className="mt-2 space-y-1.5 text-[13px]">
-            <p className="font-semibold text-[#0b0f3d]">Step 1: perfect checks only</p>
-            <div className="flex items-baseline justify-between rounded-lg bg-white px-3 py-1.5"><span>{groupName(name, 'flow')}</span><b className="tabular-nums text-[#0b0f3d]">{entry.flow!.passed} perfect out of {entry.flow!.items} = {formatPercent(rates[0])}%</b></div>
-            <div className="flex items-baseline justify-between rounded-lg bg-white px-3 py-1.5"><span>{groupName(name, 'cross')}</span><b className="tabular-nums text-[#0b0f3d]">{entry.cross!.passed} perfect out of {entry.cross!.items} = {formatPercent(rates[1])}%</b></div>
-            <p className="tabular-nums">Average of the two = <b className="text-[#0b0f3d]">{formatPercent(base)}%</b></p>
-            <p className="pt-1 font-semibold text-[#0b0f3d]">Step 2: add the bonus</p>
-            <p>Some checks were not perfect but still earned part of a point. That adds <b className="tabular-nums text-[#0b0f3d]">+{formatPercent(extra)}%</b>.</p>
-            <p className="text-[15px] font-extrabold tabular-nums text-[#0b0f3d]">{formatPercent(base)}% + {formatPercent(extra)}% = {formatPercent(score)}%</p>
-            <p className="text-xs text-gray-500">Older report: only the total bonus was saved. Scan again to see it for each group.</p>
-          </div>;
-        })()}
-        {kinds.length === 1 && <p className="mt-1 font-semibold">Only {groupName(name, kinds[0])} checks exist here, so Score = {formatPercent(score)}%.</p>}
-        <div className="mt-2 h-4 w-full overflow-hidden rounded-full bg-gray-200" role="img" aria-label={`Score ${formatPercent(score)} percent`}>
+      <section className={`mt-4 ${box}`}>
+        <p className="font-bold text-[#0b0f3d]">Where this score comes from</p>
+        <ul className="mt-1.5 space-y-1 text-[13px]">
+          <li><b className="text-[#0b0f3d]">{n}</b> {n === 1 ? 'pair' : 'pairs'} of parts next to each other <span className="text-gray-500">(each part and the one after it)</span></li>
+          <li><b className="text-[#0b0f3d]">{g}</b> {g === 1 ? 'check' : 'checks'} of parts that must agree <span className="text-gray-500">{farPairs > g ? `(${farPairs} pairs; pairs with the same two roles count once)` : '(such as Objectives and Conclusion)'}</span></li>
+          {skipped.length > 0 && <li className="text-gray-500">{skipped.length} {skipped.length === 1 ? 'pair was' : 'pairs were'} not counted here: {name === 'evidence_consistency' ? 'no numbers to compare' : 'too little to judge'}.</li>}
+        </ul>
+        <p className="mt-2 text-[13px]">Each check can earn <b className="text-[#0b0f3d]">1 point</b>: 1 if fine, 0.5 for a small problem or a missing link, 0.25 for a problem, 0 for a serious one.</p>
+        {current
+          ? <p className="mt-2 text-[15px] font-extrabold tabular-nums text-[#0b0f3d]">{formatPoints(earned)} of {total} points = {formatPercent(score)}%</p>
+          : <p className="mt-2 text-[14px] font-bold tabular-nums text-[#0b0f3d]">{areaFormula(entry)} <span className="block text-xs font-normal text-gray-500">Older report: the two kinds of checks counted for half each.</span></p>}
+        <div className="mt-2 h-3 w-full overflow-hidden rounded-full bg-gray-200" role="img" aria-label={`Score ${formatPercent(score)} percent`}>
           <div className="h-full rounded-full" style={{ width: `${score}%`, backgroundColor: color }} />
         </div>
-        {!!entry.estimated && <p className="mt-2 text-xs text-amber-900">{entry.estimated} {entry.estimated === 1 ? 'check uses' : 'checks use'} the model rating only (AI review unfinished).</p>}
+        {!!entry.estimated && <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-xs leading-relaxed text-amber-900"><b>{entry.estimated} {entry.estimated === 1 ? 'pair is' : 'pairs are'} estimated.</b> The AI review of {entry.estimated === 1 ? 'this pair' : 'these pairs'} did not finish (it took too long, or the daily AI limit was reached), so {entry.estimated === 1 ? 'its' : 'their'} points come from the model's rating alone. This is not a problem in your paper. Scan again later for a full check. {entry.estimated === 1 ? 'The pair is' : 'The pairs are'} marked "estimated" in the list below.</p>}
       </section>
+
+      {rows.length > 0 && <section className="mt-4 space-y-3">
+        {lost.length > 0 && <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-gray-500">Where points were lost ({lost.length})</p>
+          <ul className="divide-y divide-[#eeedfb]">{lost.map(({ pair, check }) => <Fragment key={pair.order}><PairLine pair={pair} check={check} kind={check!.kind === 'cross' ? 'cross' : 'flow'} nameOf={nameOf} alsoCovers={coveredBy(pair)} /></Fragment>)}</ul>
+        </div>}
+        {!lost.length && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-[12.5px] font-semibold text-emerald-800">Every check in this area earned its full point.</p>}
+        {counted.length > 0 && <p className="text-[11.5px] leading-relaxed text-gray-500">All {counted.length} checks, by kind. Parts far apart that play the same roles (for example the abstract and each results part) count as one check, at the lowest result, so one problem is not counted many times.</p>}
+        {([['Parts next to each other', flowChecks, 'flow'], ['Parts that must agree', crossChecks, 'cross']] as const).map(([title, list, kind]) => list.length > 0 && (
+          <details key={kind} className="group rounded-xl border border-[#e3e1fa]">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-[12.5px] font-bold text-[#0b0f3d]">
+              <span>{title} <span className="font-semibold text-gray-500">({list.length})</span></span>
+              <span className="flex items-center gap-2">
+                <span className={`text-[11px] font-semibold ${list.some(row => (row.check!.credit ?? 0) < 1) ? 'text-amber-700' : 'text-emerald-700'}`}>{(() => { const lostHere = list.filter(row => (row.check!.credit ?? 0) < 1).length; return lostHere ? `${lostHere} lost points` : 'all full points'; })()}</span>
+                <svg className="shrink-0 text-[#2b25c8] transition-transform group-open:rotate-180" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+              </span>
+            </summary>
+            <ul className="divide-y divide-[#eeedfb] border-t border-[#eeedfb] px-3.5">{list.map(({ pair, check }) => <Fragment key={pair.order}><PairLine pair={pair} check={check} kind={kind} nameOf={nameOf} alsoCovers={kind === 'cross' ? coveredBy(pair) : []} /></Fragment>)}</ul>
+          </details>
+        ))}
+      </section>}
     </div>
   </div>;
 }

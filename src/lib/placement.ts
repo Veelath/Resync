@@ -10,8 +10,9 @@ const KEY_LENGTH = 60;
  * `paragraphs` are the shown paragraphs in reading order. Returns the one the new sentence goes before (placement
  * "start") or after ("end"), or -1 when the section's edge cannot be found among them.
  */
-export function placementParagraph(paragraphs: string[], section: string, sectionText: string | null | undefined, placement: Placement): number {
-  const sentence = squash(edgeSentence(sectionText, placement, Number.MAX_SAFE_INTEGER));
+export function placementParagraph(paragraphs: string[], section: string, sectionText: string | null | undefined, placement: Placement, anchor?: string): number {
+  // The report names the exact prose sentence when it can (`anchor_sentence`); older reports fall back to the section's edge sentence.
+  const sentence = squash(anchor || edgeSentence(sectionText, placement, Number.MAX_SAFE_INTEGER));
   if (!sentence) return -1;
   // The first words of the opening sentence, or the last words of the closing one: a sentence can run over two paragraphs.
   const key = placement === 'start' ? sentence.slice(0, KEY_LENGTH) : sentence.slice(-KEY_LENGTH);

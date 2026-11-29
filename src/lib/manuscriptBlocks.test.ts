@@ -14,5 +14,5 @@ test('ignores unknown blocks and preserves paragraphs', () => {
   assert.deepEqual(manuscriptBlocks({ blocks: [null, { type: 'image' }, { type: 'paragraph', text: 'Hello' }] }), [{ type: 'paragraph', text: 'Hello' }]);
 });
 test('missing blocks use legacy text', () => { assert.equal(manuscriptBlocks({}), null); assert.equal(manuscriptBlocks({ blocks: null }), null); });
-test('heading keeps display casing and falls back only for nullish values', () => { assert.equal(sectionHeading({ name: 'intro', display_name: 'InTro!' }), 'InTro!'); assert.equal(sectionHeading({ name: 'intro' }), 'intro'); assert.equal(sectionHeading({ name: 'intro', display_name: '' }), ''); });
+test('heading keeps display casing, and an all-lowercase name is shown in Title Case', () => { assert.equal(sectionHeading({ name: 'intro', display_name: 'InTro!' }), 'InTro!'); assert.equal(sectionHeading({ name: 'intro' }), 'Intro'); assert.equal(sectionHeading({ name: 'intro', display_name: '' }), ''); });
 test('header detection is conservative', () => { assert.equal(hasTableHeader([['Page', 'Title'], ['40', 'Plan']]), true); assert.equal(hasTableHeader([['40', 'Plan'], ['45', 'Other']]), false); });

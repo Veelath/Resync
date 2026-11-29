@@ -7,6 +7,7 @@ import { GROUPS } from '../screens/results/ScoreExplainer';
 import type { DocxBlock } from './docxStructure';
 import { clearPairs } from '../screens/results/clearPairs';
 import { plainText } from '../screens/results/helpers';
+import { CATEGORY_ORDER, PAIR_TYPE_LABELS, RULE_LABELS, areaFormula, hasNoScore, overallSteps, pairVerdict, passageWhere, roleGroups, scoringVersionNote } from '../screens/results/traceability';
 
 export const RESYNC_SITE = 'https://resync-web-m.onrender.com';
 
@@ -48,6 +49,12 @@ const PAIR_KEYS = ['objectives_alignment', 'methodology_fit', 'claim_support'] a
 /** The points a pair earned over the checks it takes part in, by the same rules as the score (1 for a pass, part of a point for a problem). */
 export function pairPoints(pair: ManuscriptFlowPair): { earned: number; total: number } | null {
   if (pair.scores.overall_coherence == null) return null;
+  // The backend's own trace: the counted checks of this pair and the points each earned, exactly what the score is made of.
+  if (pair.score_trace) {
+    const counted = Object.values(pair.score_trace.checks).filter(check => check?.counted);
+    return { earned: counted.reduce((sum, check) => sum + (check!.credit ?? 0), 0), total: counted.length };
+  }
+  // Reports saved before 2026-11-28 have no trace: their pair points are rebuilt with the rules they were scored with.
   const keys = pair.numeric_applicable ? [...PAIR_KEYS, 'numeric_consistency' as const] : [...PAIR_KEYS];
   let earned = 0;
   for (const key of keys) {
@@ -202,6 +209,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
   const date = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   const status = result.ai_synthesis?.review_status;
   const provisional = (status?.unreviewed ?? 0) > 0;
+  const noScore = hasNoScore(result, breakdown);   // nothing could be scored: 'No score', never a 0 that looks like a result
 
   // ---------------------------------------------------------------- cover block
   fill(INDIGO); doc.rect(0, 0, W, 112, 'F');
@@ -217,15 +225,19 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
 
   // ---------------------------------------------------------------- overall score
   fill(SOFT); doc.roundedRect(M, y, inner, 96, 10, 10, 'F');
-  const bc = bandColor(band);
+  const bc = noScore ? GREY : bandColor(band);
   fill(bc); doc.circle(M + 52, y + 48, 38, 'F');
   doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(32);
-  doc.text(String(overall), M + 52, y + 56, { align: 'center' });
+  doc.text(noScore ? '-' : String(overall), M + 52, y + 56, { align: 'center' });
   doc.setFontSize(9); doc.text('/ 100', M + 52, y + 70, { align: 'center' });
   doc.setFont('helvetica', 'bold'); doc.setFontSize(17); color(NAVY);
-  doc.text(`${band} coherence`, M + 108, y + 36);
+  doc.text(noScore ? 'No score' : `${band} coherence`, M + 108, y + 36);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10); color(GREY);
-  const note = `Overall score = the average of the applicable category scores below, rounded up. ${result.sections_analyzed.length} sections were compared.`;
+  const cap = result.scoring?.score_cap;
+  const version = scoringVersionNote(result).text;
+  const note = noScore ? `No score: nothing in this paper could be compared and scored. ${version}`
+    : cap?.applied ? `${cap.note}. The traceability appendix shows every step. ${version}`
+      : `Overall score = the average of the applicable category scores below, rounded up. ${result.sections_analyzed.length} sections were compared. ${version}`;
   const noteLines = doc.splitTextToSize(note, inner - 126) as string[];
   doc.text(noteLines, M + 108, y + 54);
   y += 112;
@@ -267,19 +279,18 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
         doc.text(`${label2} ${half.passed}/${half.items}${credit}`, x + 12, line);
         line += 11;
       }
-      if (entry!.flow?.items && entry!.cross?.items && entry!.flow.credit != null && entry!.cross.credit != null) {
-        doc.setFont('helvetica', 'bold');
-        doc.text(`(${pct(entry!.flow.credit / entry!.flow.items * 100)}% + ${pct(entry!.cross.credit / entry!.cross.items * 100)}%) / 2 = ${pct(score)}%`, x + 12, line + 1);
-      }
+      const formula = areaFormula(entry!);
+      if (formula) { doc.setFont('helvetica', 'bold'); doc.text(pdfSafe(formula), x + 12, line + 1); }
     }
     if (index % 2 === 1 || index === CATEGORIES.length - 1) y = top + cardH + 12;
   });
 
   heading('How the score is made');
   text('Every pair of sections is checked on four categories. Each check is worth 1 point: a pass earns 1, a Minor contradiction 0.5, a Moderate one 0.25, a Critical one 0, '
-    + 'and a pair the AI review could not check keeps its own model rating (up to 0.5). A pair the AI review cleared earns a full point, however the model rated it: the score only drops for a problem the AI verified with an exact quote. Each category has two groups, checks between neighbouring sections (flow) and checks between far-apart '
-    + 'sections that must agree (cross-sections). The two groups count for half each: category score = (flow rate + cross-section rate) / 2. The overall score is the average of the applicable '
-    + 'categories, rounded up. Bands: 85 or more is Strong, 70 to 84 is Solid, below 70 is Needs Revision. A finding only counts when it has an exact quote from the manuscript.',
+    + 'and a pair the AI review could not check keeps its own model rating (up to 0.5). A pair the AI review cleared earns a full point, except two neighbouring sections only loosely linked with no transition, which is a Minor issue (0.5 of the point) with a linking sentence to add. Every other deduction needs a problem the AI verified with an exact quote. Each category has two groups, checks between neighbouring sections (flow) and checks between far-apart '
+    + 'sections that must agree (cross-sections). Category score = points earned / checks counted, so every check weighs the same. The overall score is the average of the applicable '
+    + 'categories, rounded up. Far-apart pairs with the same two roles form one group that counts once, at its lowest score. Finally, any verified Critical finding caps the overall score at 69 and any '
+    + 'verified Moderate finding at 84. Bands: 85 or more is Strong, 70 to 84 is Solid, below 70 is Needs Revision. A finding only counts when it has an exact quote from the manuscript.',
     { size: 9.5, color: GREY, gap: 6 });
 
   // ---------------------------------------------------------------- scores by section
@@ -320,7 +331,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
       const small = classified.small.find(item => item.pair === pair);
       const verdict = !hasFailures ? (pair.severity == null ? 'Not reviewed' : pair.severity === 'None' ? (score != null && score < 0.85 ? 'Weak link' : 'Clear') : pair.severity)
         : pair.severity == null ? 'Not reviewed' : small ? 'Small issue' : classified.clear.includes(pair) ? 'All clear'
-        : pair.severity === 'None' && advice.some(rec => rec.pair_order === pair.order) ? 'Suggestion' : pair.severity === 'None' ? 'Not reviewed' : pair.severity;
+        : pair.severity === 'None' && advice.some(rec => rec.pair_order === pair.order) ? 'Missing link' : pair.severity === 'None' ? 'Not reviewed' : pair.severity;
       const issue = small ? small.categories.join(', ') : pair.severity && pair.severity !== 'None' ? (pair.explanation?.highlighted_inconsistencies?.[0]?.what ?? pair.explanation?.link_summary ?? '') : '';
       doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
       const issueLines = small ? doc.splitTextToSize(pdfSafe(issue), W - M - colX[4] - 8) as string[] : [trim(pdfSafe(issue), 24)];
@@ -331,7 +342,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
       doc.text(trim(pdfSafe(label), 46), colX[0] + 4, y + 14);
       doc.text(pair.adjacent === false ? 'Cross-section' : 'Transition', colX[1] + 4, y + 14);
       if (points && score != null) { doc.setFont('helvetica', 'bold'); color(scoreColor(score * 100)); doc.text(`${pct(points.earned)}/${points.total} (${Math.round(score * 100)}%)`, colX[2] + 4, y + 14); }
-      doc.setFont('helvetica', 'bold'); color(verdict === 'Clear' || verdict === 'All clear' ? GREEN : verdict === 'Not reviewed' ? GREY : verdict === 'Minor' || verdict === 'Weak link' || verdict === 'Small issue' || verdict === 'Suggestion' ? AMBER : RED);
+      doc.setFont('helvetica', 'bold'); color(verdict === 'Clear' || verdict === 'All clear' ? GREEN : verdict === 'Not reviewed' ? GREY : verdict === 'Minor' || verdict === 'Weak link' || verdict === 'Small issue' || verdict === 'Missing link' ? AMBER : RED);
       doc.text(verdict, colX[3] + 4, y + 14);
       doc.setFont('helvetica', 'normal'); color(GREY);
       doc.text(issueLines, colX[4] + 4, y + 14);
@@ -394,6 +405,99 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
     const counts = citations.reduce<Record<string, number>>((all, c) => ({ ...all, [c.status]: (all[c.status] ?? 0) + 1 }), {});
     text(`${citations.length} checked: ${counts.public ?? 0} accessible, ${counts.private ?? 0} inaccessible.`, { size: 10, gap: 4 });
     citations.forEach((citation, index) => text(`${index + 1}. ${citation.ref} (${citation.noLink ? 'no link to check' : label[citation.status] ?? citation.status})`, { size: 8.5, color: GREY, gap: 2 }));
+  }
+
+  // ---------------------------------------------------------------- traceability appendix
+  // Everything needed to check the score by hand: the rules used, each step from checks to the overall score, the cap, every pair
+  // with why it was compared and what it cost, the sections left out and what the score could not cover. Locations only, no text,
+  // so the appendix is the same in the preview and the full report.
+  if (result.scoring || result.pairing) {
+    newPage();
+    heading('Traceability appendix');
+    const scoring = result.scoring;
+    const pairing = result.pairing;
+    text(`Pairing rules ${pairing?.rules_version ?? '(not recorded)'} · scoring rules ${scoring?.scoring_version ?? '(not recorded)'}. Pairs are chosen by fixed rules, not by the model.`, { size: 9.5, color: GREY, gap: 6 });
+
+    text('How the overall score was made', { size: 11, bold: true, gap: 2 });
+    overallSteps(result, breakdown).forEach((step, index) => text(`${index + 1}. ${step}`, { size: 9.5, gap: 1 }));
+    if (scoring?.formula) text(scoring.formula, { size: 8.5, color: GREY, gap: 6 });
+
+    if (breakdown) {
+      text('Each category', { size: 11, bold: true, gap: 2 });
+      for (const { name, label } of CATEGORY_ORDER) {
+        const entry = breakdown[name];
+        if (!entry) continue;
+        if (entry.score === 'N/A') { text(`${label}: ${entry.na_reason ?? 'Not applicable'}.`, { size: 9.5, gap: 2 }); continue; }
+        const formula = areaFormula(entry);
+        text(`${label}: ${pct(entry.score as number)}%${formula ? ` = ${formula.replace(/ = [\d.]+%$/, '')}` : ''}`, { size: 9.5, bold: true, gap: 1 });
+        const grouped = roleGroups(result.manuscript_flow, name).filter(group => group.pairs.length > 1);
+        if (grouped.length) text(`Grouped far-apart pairs (each group counts once, at its lowest score): ${grouped.map(group => `${group.group}: ${group.pairs.join(', ')} via ${group.counted}`).join('; ')}.`, { size: 8.5, color: GREY, gap: 1 });
+        if (entry.failures?.length) text(`Points lost: ${entry.failures.map(failure => `P${failure.order} earned ${points(failure.credit ?? 0)} (${RULE_LABELS[(failure as { rule?: string }).rule ?? ''] ?? failure.reason})`).join('; ')}.`, { size: 8.5, color: RED, gap: 1 });
+        y += 3;
+      }
+    }
+
+    need(40);
+    text('Every compared pair', { size: 11, bold: true, gap: 3 });
+    const cols = [M, M + 34, M + 250, M + 330, M + 420];
+    const head = () => {
+      fill(INDIGO); doc.rect(M, y, inner, 17, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(255, 255, 255);
+      ['Pair', 'Sections', 'Type', 'Result', 'Cost to the score'].forEach((label, i) => doc.text(label, cols[i] + 4, y + 12));
+      y += 17;
+    };
+    head();
+    result.manuscript_flow.forEach((pair, index) => {
+      if (y + 19 > bottom) { newPage(); head(); }
+      if (index % 2 === 0) { fill(SOFT); doc.rect(M, y, inner, 19, 'F'); }
+      const verdict = pairVerdict(pair);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); color(INDIGO);
+      doc.text(pair.pair_id ?? `P${pair.order}`, cols[0] + 4, y + 13);
+      doc.setFont('helvetica', 'normal'); color(NAVY);
+      doc.text(trim(pdfSafe(`${pair.section_a} <-> ${pair.section_b}`), 44), cols[1] + 4, y + 13);
+      doc.text(PAIR_TYPE_LABELS[pair.pair_type ?? (pair.adjacent === false ? 'cross_section' : 'neighbour')] ?? '', cols[2] + 4, y + 13);
+      doc.setFont('helvetica', 'bold'); color(verdict.tone === 'red' ? RED : verdict.tone === 'orange' || verdict.tone === 'blue' ? AMBER : verdict.tone === 'green' ? GREEN : GREY);
+      doc.text(verdict.label, cols[3] + 4, y + 13);
+      doc.setFont('helvetica', 'normal'); color(NAVY);
+      const lost = pair.score_trace?.points_lost;
+      doc.text(lost ? `-${points(lost)} points` : lost === 0 ? 'none' : '-', cols[4] + 4, y + 13);
+      y += 19;
+    });
+    y += 8;
+
+    const costly = result.manuscript_flow.filter(pair => (pair.score_trace?.points_lost ?? 0) > 0 || (pair.severity && pair.severity !== 'None'));
+    if (costly.length) {
+      text('Pairs with an issue or a cost', { size: 11, bold: true, gap: 2 });
+      for (const pair of costly) {
+        need(60);
+        text(`${pair.pair_id ?? `P${pair.order}`}: ${pair.section_a} <-> ${pair.section_b}`, { size: 9.5, bold: true, gap: 1 });
+        if (pair.pair_reason) text(`Why compared: ${pair.pair_reason}`, { size: 8.5, color: GREY, gap: 0 });
+        if (pair.relationship_checked) text(`What is checked: ${pair.relationship_checked}`, { size: 8.5, color: GREY, gap: 0 });
+        if (pair.explanation?.severity_rule) text(`Grade: ${pair.explanation.severity_rule}`, { size: 8.5, color: GREY, gap: 0 });
+        const rows = CATEGORY_ORDER.map(({ name, label }) => ({ label, check: pair.score_trace?.checks?.[name] })).filter(row => row.check?.counted);
+        if (rows.length) text(`Points: ${rows.map(row => `${row.label} ${points(row.check!.credit ?? 0)}/1 (${RULE_LABELS[row.check!.rule] ?? row.check!.rule})`).join('; ')}.`, { size: 8.5, gap: 0 });
+        if (pair.compared_passages) text(`Compared text: ${passageWhere(pair.compared_passages.section_a)}; ${passageWhere(pair.compared_passages.section_b)}.`, { size: 8.5, color: GREY, gap: 0 });
+        if (pair.subject_check) text(`Same-study check: ${pair.subject_check.reason ?? (pair.subject_check.accepted ? 'confirmed' : 'overruled')}`, { size: 8.5, color: GREY, gap: 0 });
+        y += 6;
+      }
+    }
+
+    if (pairing) {
+      text('Sections left out and pairs not compared', { size: 11, bold: true, gap: 2 });
+      if (!pairing.excluded_sections.length) text('No section was left out.', { size: 9, gap: 1 });
+      pairing.excluded_sections.forEach(item => text(`${item.name}: ${item.reason}`, { size: 9, gap: 1 }));
+      text(`${pairing.pairs_not_compared.length} possible pairs were not compared, each for a stated reason (for example: not neighbours, and their roles are not roles that must agree).`, { size: 9, color: GREY, gap: 6 });
+    }
+    if (scoring?.limitations.length) {
+      text('What this score could not cover', { size: 11, bold: true, gap: 2 });
+      scoring.limitations.forEach(item => text(`- ${item}`, { size: 9, gap: 1 }));
+      y += 4;
+    }
+    if (scoring) {
+      text('Severity rulebook and score caps', { size: 11, bold: true, gap: 2 });
+      Object.entries(scoring.severity_rulebook).forEach(([grade, rule]) => text(`${grade}: ${rule}`, { size: 8.5, color: GREY, gap: 1 }));
+      scoring.caps?.forEach(cap => text(`Cap: any verified ${cap.grade} finding keeps the overall score at or below ${cap.ceiling} (${cap.band}).`, { size: 8.5, color: GREY, gap: 1 }));
+    }
   }
 
   // ---------------------------------------------------------------- the manuscript text, after the score report

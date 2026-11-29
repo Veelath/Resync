@@ -55,7 +55,7 @@ test('PDF pair labels follow failures and preserve older report labels', () => {
   assert.match(pdf, /\(Context/);
   assert.match(pdf, /\(Logical/);
   assert.match(pdf, /\(Minor\)/);
-  assert.match(pdf, /\(Suggestion\)/);
+  assert.match(pdf, /\(Missing link\)/);   // a loose link costs points since 2026-11-29, so it is no longer called a suggestion
   assert.match(pdf, /\(Not reviewed\)/);
   delete report.dimension_breakdown;
   delete report.score_breakdown.dimension_breakdown;

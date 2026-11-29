@@ -1,6 +1,5 @@
 import { notify } from '../../lib/notify';
 import { tableTexts, quotesTable } from '../../lib/tableContent';
-import { allClearCount, clearPairs } from './clearPairs';
 ﻿import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import type { Screen } from '../../lib/appTypes';
@@ -17,6 +16,9 @@ import { SAMPLE_PAPERS, sampleById, type Citation } from '../../data/sampleRepor
 import { ResultsHeader } from './ResultsHeader';
 import { BackToTop } from '../../components/AppPrimitives';
 import { ResultsScorePanel } from './ResultsScorePanel';
+import { PairAnalysisTab } from './PairAnalysisTab';
+import { TraceDrawer } from './TraceDrawer';
+import { KeyFindings } from './KeyFindings';
 import { LeaveNotice } from './LeaveNotice';
 import { reportFileName, reportPdfBlob } from '../../lib/reportPdf';
 import { PdfPreview } from './PdfPreview';
@@ -28,17 +30,17 @@ import { edgeSentence, findSectionIndex, isWithheldSection, type Placement } fro
 import { matchedRecommendations, quotedIssues, recommendationRanges } from './highlights';
 import { placementParagraph } from '../../lib/placement';
 import { contentsRange, contentsSections } from '../../lib/contentsPage';
-import { clearPlace, markPlace } from '../../lib/docxHighlight';
+import { clearPlace, markInsert, markPlace } from '../../lib/docxHighlight';
 import { ResultsCheckout } from './ResultsCheckout';
 import { recommendationCategory, type RecommendationCategory } from './categoryColors';
-import { RecommendationsList, inconsistencyTone, isRateLimited, levelOf, severityTones } from './RecommendationsList';
+import { RecommendationsList, inconsistencyTone, isRateLimited, levelOf, missingLinkWithoutAdvice, severityTones } from './RecommendationsList';
 import { usablePair } from './recommendationPresentation';
 import { plainText } from './helpers';
 
 import './report-design.css';
 import { FIRST_SCAN_FREE_ENABLED } from '../../lib/featureFlags';
 
-type Tab = 'recommendations' | 'clear' | 'citations';
+type Tab = 'recommendations' | 'pairs' | 'citations';
 
 export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdated }: { onNavigate: (screen: Screen) => void; onBack: () => void; scan?: V7ScanResponse | null; isSample?: boolean; onScanUpdated?: (scan: V7ScanResponse) => void }) {
   const [currentScan, setCurrentScan] = useState(scan);
@@ -77,6 +79,10 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
     getCreditBalance(result.user_id).then(value => setBalance(value.balance)).catch(() => setBalance(null));
   }, [locked, result?.user_id]);
   const [activeTab, setActiveTab] = useState<Tab>('recommendations');
+  // The manuscript is always shown in the Resync standard format (the scanned text, section by section), so highlights land on the
+  // exact sentence whatever the Word file's tables and layout. Only a report without scanned text falls back to drawing the file.
+  // The detailed traceability view: undefined = closed, null = the whole score, a number = one pair.
+  const [traceFor, setTraceFor] = useState<number | null | undefined>(undefined);
   const [revealId, setRevealId] = useState<string | null>(null);
   // The finding that is open in the side panel (its pair's order), or null when the whole list shows.
   const [selectedOrder, setSelectedOrder] = useState<number | null>(null);
@@ -130,19 +136,36 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
   const ownFile = isSample ? sampleFile : manuscriptFileFor(result?.analysis_run_id) ?? storedFile;
   const isDocx = !!ownFile && /\.docx$/i.test(ownFile.name);
   // The text fallback is reserved for an unsafe locked-heading match.
-  const wordFile = isDocx && !docxFailed ? ownFile : null;
-  const textFile = isDocx && docxFailed && !textFailed ? ownFile : null;
+  const wantsWord = !result?.manuscript_sections?.length;   // no scanned text (an old report): only the file can be shown
+  const wordFile = wantsWord && isDocx && !docxFailed ? ownFile : null;
+  const textFile = wantsWord && isDocx && docxFailed && !textFailed ? ownFile : null;
   const docxFile = wordFile ?? textFile;
   useEffect(() => { setDocxLinked(null); }, [viewKey]);
   if (!result) return null;
 
   const unfinished = locked && reviewUnfinished(result.ai_synthesis?.review_status);
-  // Nothing to reveal: no recommendation is shown and none is waiting behind the lock, so there is nothing to pay for.
-  const emptyReport = locked && !unfinished && (result.recommendations?.length ?? 0) === 0 && (result.access?.locked_counts.recommendations ?? 0) === 0;
+  // Nothing to reveal: no recommendation, section or citation is waiting behind the lock, so there is nothing to pay for. A report with
+  // no recommendations still hides the rest of the manuscript and the citation checks, so it can be unlocked like any other.
+  const lockedCounts = result.access?.locked_counts;
+  const emptyReport = locked && !unfinished && (result.recommendations?.length ?? 0) === 0 && (lockedCounts?.recommendations ?? 0) === 0
+    && (lockedCounts?.sections ?? 0) === 0 && (lockedCounts?.citations ?? 0) === 0;
   const firstFree = FIRST_SCAN_FREE_ENABLED && !isSample && (result as { access?: { first_free?: boolean } }).access?.first_free === true;
   useEffect(() => {
     if (firstFree && locked && !unfinished && !emptyReport && !unlockPending.current && unlockedId.current !== result.analysis_run_id) void handleUnlock();
   }, [firstFree, locked, unfinished, result.analysis_run_id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Credits are used automatically: a student who has credits sees the full report at once (1 credit is deducted, and the server
+  // never charges twice for the same report). With no credits left, the buy-credits window opens by itself, once per report.
+  // A provisional report (AI review unfinished) or one with nothing to unlock is never charged.
+  const promptedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!locked || firstFree || unfinished || emptyReport || balance == null || unlockPending.current) return;
+    if (balance >= (result.access?.unlock_cost ?? 1)) {
+      if (unlockedId.current !== result.analysis_run_id) void handleUnlock();
+    } else if (promptedFor.current !== result.analysis_run_id && unlockedId.current !== result.analysis_run_id) {   // not after spending the last credit on this report
+      promptedFor.current = result.analysis_run_id;
+      setBuyCredits(true);
+    }
+  }, [locked, firstFree, unfinished, emptyReport, balance, result.analysis_run_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleUnlock() {
     if (!result || !locked || unfinished || unlockPending.current) return;
@@ -171,7 +194,14 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
     } finally { unlockPending.current = false; setUnlocking(false); }
   }
 
-  const unlockControl = unfinished ? <div className="space-y-2"><p className="text-sm text-[#4b5563]">The AI review did not finish, so this score is provisional. Scan again to retry.</p><button type="button" onClick={() => onNavigate('upload')} className="w-full rounded-xl bg-[#1a1fcc] px-4 py-3 text-sm font-bold text-white">Scan again</button></div> : emptyReport ? <p className="text-sm text-[#4b5563]">This report has no recommendations to unlock, so there is nothing to pay for. Your score and the breakdown on this page are the full result.</p> : <div className="space-y-2">
+  // What the full report adds, naming only what is really behind the lock ("0 more suggestions" said nothing useful).
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const lockedSummary = 'The full report adds ' + [
+    lockedCounts?.recommendations ? plural(lockedCounts.recommendations, 'more suggestion', 'more suggestions') : '',
+    lockedCounts?.sections ? plural(lockedCounts.sections, 'section of your paper', 'sections of your paper') : '',
+    lockedCounts?.citations ? plural(lockedCounts.citations, 'citation check', 'citation checks') : '',
+  ].filter(Boolean).join(', ');
+  const unlockControl = unfinished ? <div className="space-y-2"><p className="text-sm text-[#4b5563]">The AI review did not finish, so this score is provisional. Scan again to retry.</p><button type="button" onClick={() => onNavigate('upload')} className="w-full rounded-xl bg-[#1a1fcc] px-4 py-3 text-sm font-bold text-white">Scan again</button></div> : emptyReport ? <p className="text-sm text-[#4b5563]">This report has nothing more to show, so there is nothing to pay for. Your score and the breakdown on this page are the full result.</p> : <div className="space-y-2">
     <button type="button" onClick={handleUnlock} disabled={unlocking} className="w-full rounded-xl bg-[#1a1fcc] px-4 py-3 text-sm font-bold text-white hover:bg-[#1115a5] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a1fcc]">
       {unlocking ? 'Unlocking…' : firstFree ? 'Open your free report' : balance === 0 ? 'Buy credits' : 'Unlock full report (1 credit)'}
     </button>
@@ -186,13 +216,13 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
   const matched = matchedRecommendations(result.manuscript_sections ?? [], result.recommendations)
     .filter(rec => ![rec.section, rec.section_a, rec.section_b].some(name => !!name && fromContents.has(name)));
   const tableCells = tableTexts(result.manuscript_sections ?? []);
-  const recommendations = matched.filter(rec => plainText(rec.recommended_revision).trim() && !quotesTable(rec.original_sentence, tableCells)).slice(0, locked ? 2 : undefined).map(rec => ({ id: rec.id ?? rec.recommendation_id, section: rec.section ?? rec.section_b, quote: rec.original_sentence, issue: rec.issue, kind: rec.kind, placement: rec.placement, pair: rec.pair_order, pairLabel: `${rec.section_a} → ${rec.section_b}`, anchor: rec.kind === 'add' ? edgeSentence(result.manuscript_sections?.find(section => section.name === (rec.section ?? rec.section_b))?.text, rec.placement === 'start' ? 'start' : 'end') || undefined : undefined, revision: rec.recommended_revision, category: recommendationCategory((rec as typeof rec & { category?: RecommendationCategory }).category) }));
+  const recommendations = matched.filter(rec => plainText(rec.recommended_revision).trim() && !quotesTable(rec.original_sentence, tableCells)).slice(0, locked ? 2 : undefined).map(rec => ({ id: rec.id ?? rec.recommendation_id, section: rec.section ?? rec.section_b, quote: rec.original_sentence, issue: rec.issue, kind: rec.kind, placement: rec.placement, pair: rec.pair_order, pairLabel: `${rec.section_a} → ${rec.section_b}`, evidence: rec.passages?.find(item => item.role === 'evidence' && item.text) as { section: string; text: string } | undefined, anchor: rec.kind === 'add' ? rec.anchor_sentence || edgeSentence(result.manuscript_sections?.find(section => section.name === (rec.section ?? rec.section_b))?.text, rec.placement === 'start' ? 'start' : 'end') || undefined : undefined, revision: rec.recommended_revision, category: recommendationCategory((rec as typeof rec & { category?: RecommendationCategory }).category) }));
   // Pairs with a real issue (a severity above None); reports saved before severity existed count the pairs with advice.
   const hasAdvice = (order: number) => recommendations.some(rec => rec.pair === order);
   const visiblePairs = result.manuscript_flow.filter(pair => usablePair(pair, result.manuscript_sections));
-  const issueCount = visiblePairs.filter(pair => pair.scores.overall_coherence != null && hasAdvice(pair.order) && levelOf(pair, true) !== null).length;
+  const issueCount = visiblePairs.filter(pair => pair.scores.overall_coherence != null && hasAdvice(pair.order) && levelOf(pair, true) !== null).length
+    + visiblePairs.filter(pair => missingLinkWithoutAdvice(pair, hasAdvice(pair.order))).length;   // missing links with no sentence count too
   const breakdown = result.dimension_breakdown ?? result.score_breakdown.dimension_breakdown;
-  const clearCount = allClearCount(clearPairs(visiblePairs, hasAdvice, result.manuscript_sections, breakdown).clear.length, locked, result.display_counts?.all_clear, result.access?.locked_counts.all_clear);
   const lockedOrders = locked ? new Set<number>(recommendations.map(rec => rec.pair)) : undefined;
   const linkedIds = docxFile
     ? new Set<string>(recommendations.filter(rec => rec.kind !== 'add' ? (locked ? docxLinked?.has(`${rec.pair}-${rec.id}`) : !!rec.quote) : false).map(rec => `${rec.pair}:${rec.id}`))
@@ -265,19 +295,26 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
   }
 
   // The paragraph a new sentence goes beside, loading more pages of a long file until it is drawn.
-  async function placementElement(section: string, placement: Placement) {
+  async function placementElement(section: string, placement: Placement, anchor?: string) {
     const sectionText = result?.manuscript_sections?.[findSectionIndex((result?.manuscript_sections ?? []).map(item => item.name), section)]?.text;
     for (;;) {
       const paragraphs = [...(manuscriptScroll.current?.querySelectorAll<HTMLElement>(docxFile ? '.docx-host p, .docx-host h1, .docx-host h2, .docx-host h3, .docx-host h4, .docx-host li' : '[data-section-index] p, [data-section-index] li, [data-section-index] h2') ?? [])]
         .filter(element => !element.closest('.docx-hidden-visual'));
-      const at = placementParagraph(paragraphs.map(element => element.textContent ?? ''), section, sectionText, placement);
+      const at = placementParagraph(paragraphs.map(element => element.textContent ?? ''), section, sectionText, placement, anchor);
       if (at >= 0) return paragraphs[at];
       if (!(docxFile && !locked && await docxView.current?.loadNext())) return null;
     }
   }
 
+  // A passage the report quotes (the text a pair compared, or the sentence a finding disagrees with): its first sentence for text taken
+  // from the start of a section, its last sentence for text taken from the end.
+  function showPassage(section: string, text: string, part: Placement = 'start', where = 'This is the text that was compared.') {
+    const anchor = edgeSentence(text, part, Number.MAX_SAFE_INTEGER) || text;
+    void showPlacement(section, part, undefined, { anchor, where });
+  }
+
   // Take the reader to where the sentence belongs and mark that spot; the section's heading is only the last resort.
-  async function showPlacement(section: string, placement: Placement, sentence?: string) {
+  async function showPlacement(section: string, placement: Placement, sentence?: string, passage?: { anchor: string; where: string }) {
     const names = (result?.manuscript_sections ?? []).map(item => item.name);
     const index = findSectionIndex(names, section);
     if (isWithheldSection(locked, index)) {
@@ -288,29 +325,52 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
       return;
     }
     if (manuscriptScroll.current) clearPlace(manuscriptScroll.current);
-    const beside = await placementElement(section, placement);
+    // The exact prose sentence the report names for this spot (never a table row, caption or heading).
+    const anchor = passage?.anchor ?? recommendations.find(rec => rec.kind === 'add' && rec.section === section && rec.placement === placement && rec.anchor)?.anchor;
+    const beside = await placementElement(section, placement, anchor);
     if (beside) {
       const sectionText = result?.manuscript_sections?.[index]?.text;
-      const where = placement === 'start' ? 'Add the new sentence just before the highlighted one.' : 'Add the new sentence just after the highlighted one.';
-      const mark = markPlace(beside, edgeSentence(sectionText, placement, Number.MAX_SAFE_INTEGER), where);
+      const spot = anchor || edgeSentence(sectionText, placement, Number.MAX_SAFE_INTEGER);
+      // A sentence to add is shown in the paper itself, in green, exactly where it goes; nothing of the student's text is marked.
+      const where = passage?.where ?? (sentence ? 'The suggested sentence is shown in green, where it goes in your paper.' : placement === 'start' ? 'Add the new sentence just before the highlighted one.' : 'Add the new sentence just after the highlighted one.');
+      const mark = sentence && !passage ? markInsert(beside, spot, sentence, placement, where) ?? markPlace(beside, spot, where) : markPlace(beside, spot, where);
       setPlacementMessage(where);
       scrollToTarget(mark ?? beside, 2400);
       window.setTimeout(() => setPlacementMessage(''), 6000);
       return;
     }
+    // The exact sentence was not found: show the section's first paragraph after its heading ("start") or its last paragraph
+    // before the next section ("end"), never the heading itself, and say so.
     const normalize = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-    const shown = [...(manuscriptScroll.current?.querySelectorAll<HTMLElement>('.docx-host p, .docx-host h1, .docx-host h2, .docx-host h3, .docx-host h4') ?? [])]
-      .filter(element => !element.closest('.docx-hidden-visual'));
-    const contents = contentsRange(shown.map(element => element.textContent ?? ''));   // a heading listed there is not the heading
-    const sectionElement = docxFile
-      ? shown.find((element, at) => !(contents && at >= contents[0] && at <= contents[1])
-        && (normalize(element.textContent ?? '') === normalize(section) || normalize(element.textContent ?? '').replace(/^chapter \w+ /, '') === normalize(section))) ?? null
-      : index < 0 ? null : manuscriptScroll.current?.querySelector<HTMLElement>(`[data-section-index="${index}"]`);
-    const target = docxFile ? sectionElement : placement === 'end' ? sectionElement?.lastElementChild as HTMLElement | null : sectionElement?.querySelector<HTMLElement>('h2');
+    const isHeading = (element: HTMLElement, name: string) => normalize(element.textContent ?? '') === normalize(name) || normalize(element.textContent ?? '').replace(/^(chapter )?[0-9ivx.]+ /, '') === normalize(name);
+    let target: HTMLElement | null = null;
+    if (docxFile) {
+      const shown = [...(manuscriptScroll.current?.querySelectorAll<HTMLElement>('.docx-host p, .docx-host h1, .docx-host h2, .docx-host h3, .docx-host h4, .docx-host li') ?? [])]
+        .filter(element => !element.closest('.docx-hidden-visual'));
+      const contents = contentsRange(shown.map(element => element.textContent ?? ''));   // a heading listed there is not the heading
+      const outside = (at: number) => !(contents && at >= contents[0] && at <= contents[1]);
+      const prose = (element: HTMLElement) => (element.textContent ?? '').trim().split(/\s+/).length >= 6 && !/\s\|\s/.test(element.textContent ?? '');
+      const start = shown.findIndex((element, at) => outside(at) && isHeading(element, section));
+      if (start >= 0) {
+        const others = names.filter(name => normalize(name) !== normalize(section));
+        const next = shown.findIndex((element, at) => at > start && outside(at) && others.some(name => isHeading(element, name)));
+        const body = shown.slice(start + 1, next > start ? next : undefined).filter(prose);
+        target = (placement === 'end' ? body[body.length - 1] : body[0]) ?? null;
+      }
+    } else if (index >= 0) {
+      const sectionElement = manuscriptScroll.current?.querySelector<HTMLElement>(`[data-section-index="${index}"]`);
+      const body = [...(sectionElement?.querySelectorAll<HTMLElement>('p, li') ?? [])];
+      target = (placement === 'end' ? body[body.length - 1] : body[0]) ?? null;
+    }
     if (target) {
-      setPlacementMessage('');
-      if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
-      scrollToTarget(target, 2400);
+      const where = passage ? `We could not find the exact sentence, so this shows the ${placement === 'end' ? 'end' : 'start'} of the ${section} section.`
+        : sentence ? `The suggested sentence is shown in green at the ${placement === 'end' ? 'end' : 'start'} of the ${section} section.`
+        : `We could not find the exact sentence, so this shows the ${placement === 'end' ? 'end' : 'start'} of the ${section} section. Add the new sentence ${placement === 'end' ? 'after its last sentence' : 'before its first sentence'}.`;
+      const edge = edgeSentence(target.textContent, placement, Number.MAX_SAFE_INTEGER);
+      const mark = sentence && !passage ? markInsert(target, edge, sentence, placement, where) ?? markPlace(target, edge, where) : markPlace(target, edge, where);
+      setPlacementMessage(where);
+      scrollToTarget(mark ?? target, 2400);
+      window.setTimeout(() => setPlacementMessage(''), 8000);
       return;
     }
     setPlacementMessage(`We could not find the ${section} section in the page. Look for it by its heading and add the sentence there.`);
@@ -347,9 +407,10 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
       notify({ kind: 'error', title: "Couldn't prepare the PDF", message: 'Please try again.' });
     }
   }
+  // "No issues" was merged into "What we checked" (2026-11-29): that tab already lists every pair with its result, fine ones included.
   const tabs: { id: Tab; label: string }[] = [
-    { id: 'recommendations', label: `Recommendations (${issueCount})` },
-    { id: 'clear', label: `All clear (${clearCount})` },
+    { id: 'recommendations', label: `To fix (${issueCount})` },
+    { id: 'pairs', label: 'What we checked' },
     { id: 'citations', label: `Citations (${citations.length + (locked ? result.access!.locked_counts.citations : 0)})` },
   ];
 
@@ -379,11 +440,12 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
       go();
     }} />}
     {placementMessage && <div role="status" className="fixed top-16 right-4 z-50 max-w-sm rounded-xl bg-[#0b0f3d] px-5 py-3 text-sm font-semibold text-white shadow-lg print:hidden">{placementMessage}</div>}
+    {traceFor !== undefined && <TraceDrawer result={result} breakdown={breakdown} pairOrder={traceFor} onPair={order => setTraceFor(order)} onClose={() => setTraceFor(undefined)} />}
     {buyCredits && <ResultsCheckout userId={result.user_id} balance={balance} onBalance={setBalance} onClose={() => setBuyCredits(false)} />}
     <main className="mx-auto flex w-full max-w-[1480px] flex-col gap-5 px-4 pb-12 sm:px-6 lg:min-h-0 lg:max-w-none lg:flex-1 lg:flex-row lg:items-stretch lg:gap-px lg:bg-[#dfe5f5] lg:px-0 lg:pb-0 print:hidden">
       <div ref={manuscriptScroll} tabIndex={0} aria-label="Manuscript" className="results-scroll manuscript-scroll order-2 min-w-0 flex-1 rounded-2xl bg-white shadow-[0_10px_35px_#0b0f3d08] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#1a1fcc] lg:order-1 lg:rounded-none lg:shadow-none lg:overflow-y-auto print:overflow-visible print:shadow-none">
-        <div className={wordFile ? 'w-full px-2 py-3 sm:px-4' : 'mx-auto w-full max-w-[78ch] px-5 py-7 sm:px-10 sm:py-10 lg:px-12'}>
-          {!isSample && !isDocx && <div className="mb-4 rounded-xl border border-[#dad8f2] bg-[#f6f5ff] p-4 text-sm text-[#0b0a2e] print:hidden">
+        <div className={wordFile ? 'w-full px-2 py-3 sm:px-4' : 'mx-auto w-full max-w-[74ch] px-5 py-7 sm:px-8 sm:py-9 lg:px-10'}>
+          {wantsWord && !isSample && !isDocx && <div className="mb-4 rounded-xl border border-[#dad8f2] bg-[#f6f5ff] p-4 text-sm text-[#0b0a2e] print:hidden">
             <b className="block">This is a text copy of your manuscript.</b>
             <span className="text-[#5a5778]">Your uploaded file is no longer held in this browser. Choose it again to see it exactly as it looks.</span>
             <label className="mt-3 inline-block cursor-pointer rounded-lg bg-[#2b25c8] px-4 py-2 font-bold text-white focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#2b25c8]">Show my document
@@ -391,7 +453,7 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
             </label>
             {attachProblem && <p role="alert" className="mt-2 font-semibold text-[#9f1239]">{attachProblem}</p>}
           </div>}
-          {!isSample && isDocx && !docxFile && !locked && <div role="alert" className="mb-4 rounded-xl border border-[#dad8f2] bg-[#f6f5ff] p-4 text-sm text-[#0b0a2e] print:hidden">
+          {wantsWord && !isSample && isDocx && !docxFile && !locked && <div role="alert" className="mb-4 rounded-xl border border-[#dad8f2] bg-[#f6f5ff] p-4 text-sm text-[#0b0a2e] print:hidden">
             <b className="block">This is a text copy of your manuscript.</b>
             <span className="text-[#5a5778]">Your uploaded file could not be drawn here.</span>
             <button type="button" onClick={() => { setDocxFailedIn(''); setTextFailedIn(''); }} className="mt-3 block rounded-lg bg-[#2b25c8] px-4 py-2 font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8]">Try again</button>
@@ -400,9 +462,12 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
           <BackToTop container={manuscriptScroll} label="Back to top of the manuscript" />
         </div>
       </div>
-      <aside tabIndex={0} aria-label="Analysis panel" className="results-scroll order-1 w-full min-w-0 shrink-0 rounded-2xl bg-white shadow-[0_10px_35px_#0b0f3d08] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#1a1fcc] lg:order-2 lg:w-[clamp(380px,28vw,520px)] lg:rounded-none lg:shadow-none lg:overflow-y-auto print:hidden">
+      <aside tabIndex={0} aria-label="Analysis panel" className="results-scroll order-1 w-full min-w-0 shrink-0 rounded-2xl bg-white shadow-[0_10px_35px_#0b0f3d08] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#1a1fcc] lg:order-2 lg:w-[clamp(420px,33vw,580px)] lg:rounded-none lg:shadow-none lg:overflow-y-auto print:hidden">
         <div>
-          <ResultsScorePanel result={result} items={recommendations} linkedIds={linkedIds} revealId={revealId} onShowInManuscript={(id, pair) => focusLinked('highlight', id, pair)} onShowPlacement={showPlacement} hideBreakdown={selectedOrder != null && activeTab === 'recommendations'} />
+          <ResultsScorePanel result={result} items={recommendations} linkedIds={linkedIds} revealId={revealId} onShowInManuscript={(id, pair) => focusLinked('highlight', id, pair)} onShowPlacement={showPlacement} hideBreakdown={selectedOrder != null && activeTab === 'recommendations'} onOpenTrace={() => setTraceFor(null)}
+            onShowPairs={() => { setActiveTab('pairs'); setSelectedOrder(null); document.getElementById('results-tab-pairs')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }}
+            summary={<KeyFindings result={result} locked={locked} onShowPassage={(section, text) => showPassage(section, text, 'start', 'This is the quoted sentence.')}
+              onOpenTrace={order => setTraceFor(order)} onFix={order => { setActiveTab('recommendations'); selectFinding(order); }} />} />
             {fromContents.size > 0 && <div role="alert" className="mx-4 mb-1 mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
               <b className="block">This report is out of date.</b>
               It read your contents page as part of the paper, so its score is not reliable. Advice from those lines is hidden.
@@ -412,7 +477,7 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
             {result.structure_note && <p role="note" className="mx-4 mb-1 mt-3 rounded-xl border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs leading-relaxed text-indigo-900 print:hidden">{result.structure_note}</p>}
             {selectedOrder != null && activeTab === 'recommendations' && <button type="button" onClick={() => setSelectedOrder(null)} className="mx-4 mt-3 flex items-center gap-2 text-[13.5px] font-extrabold text-[#2b25c8] focus-visible:outline-2 focus-visible:outline-offset-2 print:hidden">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" width="16" height="16" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>Back to all findings</button>}
-            <div className="flex flex-nowrap items-stretch justify-between border-b border-gray-200 px-2 print:hidden" role="tablist" aria-label="Results tabs">
+            <div className="flex flex-nowrap items-stretch justify-between overflow-x-auto border-b border-gray-200 px-1 [scrollbar-width:none] print:hidden" role="tablist" aria-label="Results tabs">
               {tabs.map((tab, index) => <button key={tab.id} type="button" role="tab" id={`results-tab-${tab.id}`} aria-selected={activeTab === tab.id} aria-controls="results-tab-panel" tabIndex={activeTab === tab.id ? 0 : -1}
                 onClick={() => { setActiveTab(tab.id); setSelectedOrder(null); }} onKeyDown={event => {
                   const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index - 1 + tabs.length) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1;
@@ -421,21 +486,19 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
                   setActiveTab(tabs[next].id);
                   setSelectedOrder(null);
                   document.getElementById(`results-tab-${tabs[next].id}`)?.focus();
-                }} className={`flex-auto px-2 py-3 text-center text-xs font-bold border-b-2 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#1a1fcc] ${activeTab === tab.id ? 'border-[#1a1fcc] text-[#1a1fcc]' : 'border-transparent text-[#4b5563]'}`}>{tab.label}</button>)}
+                }} className={`flex-auto px-1 py-2.5 text-center text-[11.5px] font-bold leading-tight border-b-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#1a1fcc] ${activeTab === tab.id ? 'border-[#1a1fcc] text-[#1a1fcc]' : 'border-transparent text-[#4b5563]'}`}>{tab.label}</button>)}
             </div>
             <div id="results-tab-panel" role="tabpanel" aria-labelledby={`results-tab-${activeTab}`} tabIndex={0} className="px-4 py-5">
               {activeTab === 'recommendations' && <div className="space-y-4">
-                <RecommendationsList sections={result.manuscript_sections} items={recommendations} pairs={result.manuscript_flow} linkedIds={linkedIds} onShowInManuscript={(id, pair) => focusLinked('highlight', id, pair)} onShowPlacement={showPlacement} revealId={revealId} onlyOrders={lockedOrders} rateLimited={rateLimited} selectedOrder={selectedOrder} onSelect={selectFinding} />
+                <RecommendationsList sections={result.manuscript_sections} items={recommendations} pairs={result.manuscript_flow} linkedIds={linkedIds} onShowInManuscript={(id, pair) => focusLinked('highlight', id, pair)} onShowPlacement={showPlacement} onShowPassage={(section, text) => showPassage(section, text, 'start', 'This is the sentence it disagrees with.')} revealId={revealId} onlyOrders={lockedOrders} rateLimited={rateLimited} selectedOrder={selectedOrder} onSelect={selectFinding} />
               </div>}
-              {activeTab === 'clear' && (locked && result.access?.locked_counts.all_clear != null
-                ? <div className="space-y-2 text-sm text-gray-500"><p>Unlock the full report to see the sections with no issues.</p>{(result.access?.locked_counts.minor_points ?? result.display_counts?.minor_points ?? 0) > 0 && <p>Small issues that cost points: {result.access?.locked_counts.minor_points ?? result.display_counts?.minor_points}</p>}</div>
-                : <RecommendationsList sections={result.manuscript_sections} items={recommendations} pairs={result.manuscript_flow} linkedIds={linkedIds} onShowInManuscript={(id, pair) => focusLinked('highlight', id, pair)} revealId={revealId} breakdown={breakdown} mode="clear" />)}
+              {activeTab === 'pairs' && <PairAnalysisTab result={result} onShowPassage={(section, text, part) => showPassage(section, text, part)} onOpenTrace={order => setTraceFor(order)} />}
               {activeTab === 'citations' && (locked ? <div className="rounded-xl border border-[#dfe5f5] bg-[#e9edf8] p-4 text-sm text-[#0b0f3d]"><p className="font-semibold">{result.access!.locked_counts.citations} {result.access!.locked_counts.citations === 1 ? 'citation' : 'citations'} checked in the full report</p></div> : <CitationsTab citationFilter={citationFilter} setCitationFilter={setCitationFilter} displayedCitations={displayedCitations}
                 citationsCount={citations.length} citeCount={citeCount} renderCitation={renderCitation} scan={result} />)}
             </div>
         </div>
         {locked && <div className="rp-unlock print:hidden">
-          {!emptyReport && <p className="rp-unlock-title">{result.access!.locked_counts.recommendations} more {result.access!.locked_counts.recommendations === 1 ? 'suggestion' : 'suggestions'} in the full report</p>}
+          {!emptyReport && <p className="rp-unlock-title">{lockedSummary}</p>}
           {unlockControl}
         </div>}
       </aside>

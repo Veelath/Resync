@@ -1,0 +1,1533 @@
+{
+ "source": "Backend output (services/v7_scan.manuscript_score) for 11_BAD_Operational_Alignment.docx; verdicts only, no manuscript text",
+ "overall_coherence_score": 69.0,
+ "dimension_breakdown": {
+  "context_alignment": {
+   "score": 92.31,
+   "halves": false,
+   "items": 13,
+   "passed": 11,
+   "issues": 0,
+   "pairs": 13,
+   "failures": [
+    {
+     "order": 1,
+     "section_a": "abstract",
+     "section_b": "introduction",
+     "reason": "loose_link",
+     "rule": "loose_link",
+     "severity": "Minor",
+     "rating": 0.4542,
+     "credit": 0.5,
+     "kind": "flow"
+    },
+    {
+     "order": 13,
+     "section_a": "discussion",
+     "section_b": "conclusion",
+     "reason": "loose_link",
+     "rule": "loose_link",
+     "severity": "Minor",
+     "rating": 0.442,
+     "credit": 0.5,
+     "kind": "flow"
+    }
+   ],
+   "flow": {
+    "items": 6,
+    "passed": 4,
+    "credit": 5.0
+   },
+   "cross": {
+    "items": 7,
+    "passed": 7,
+    "credit": 7.0,
+    "pairs": 7,
+    "groups": 7
+   },
+   "points": {
+    "perfect": 11,
+    "partial": 2,
+    "zero": 0,
+    "earned": 12.0,
+    "total": 13
+   },
+   "basis": "points_over_checks",
+   "limited": false,
+   "estimated": 0,
+   "baseline": null,
+   "penalty": 0,
+   "deductions": []
+  },
+  "operational_alignment": {
+   "score": 84.62,
+   "halves": false,
+   "items": 13,
+   "passed": 10,
+   "issues": 1,
+   "pairs": 13,
+   "failures": [
+    {
+     "order": 1,
+     "section_a": "abstract",
+     "section_b": "introduction",
+     "reason": "loose_link",
+     "rule": "loose_link",
+     "severity": "Minor",
+     "rating": 0.4267,
+     "credit": 0.5,
+     "kind": "flow"
+    },
+    {
+     "order": 13,
+     "section_a": "discussion",
+     "section_b": "conclusion",
+     "reason": "loose_link",
+     "rule": "loose_link",
+     "severity": "Minor",
+     "rating": 0.4356,
+     "credit": 0.5,
+     "kind": "flow"
+    },
+    {
+     "order": 2,
+     "section_a": "abstract",
+     "section_b": "methodology",
+     "reason": "contradiction",
+     "rule": "contradiction",
+     "severity": "Critical",
+     "rating": 0.579,
+     "credit": 0.0,
+     "kind": "cross"
+    }
+   ],
+   "flow": {
+    "items": 6,
+    "passed": 4,
+    "credit": 5.0
+   },
+   "cross": {
+    "items": 7,
+    "passed": 6,
+    "credit": 6.0,
+    "pairs": 7,
+    "groups": 7
+   },
+   "points": {
+    "perfect": 10,
+    "partial": 2,
+    "zero": 1,
+    "earned": 11.0,
+    "total": 13
+   },
+   "basis": "points_over_checks",
+   "limited": false,
+   "estimated": 0,
+   "baseline": null,
+   "penalty": 0,
+   "deductions": []
+  },
+  "evidence_consistency": {
+   "score": 100.0,
+   "halves": false,
+   "items": 11,
+   "passed": 11,
+   "issues": 0,
+   "pairs": 11,
+   "failures": [],
+   "flow": {
+    "items": 4,
+    "passed": 4,
+    "credit": 4.0
+   },
+   "cross": {
+    "items": 7,
+    "passed": 7,
+    "credit": 7.0,
+    "pairs": 7,
+    "groups": 7
+   },
+   "points": {
+    "perfect": 11,
+    "partial": 0,
+    "zero": 0,
+    "earned": 11.0,
+    "total": 11
+   },
+   "basis": "points_over_checks",
+   "limited": false,
+   "estimated": 0,
+   "baseline": null,
+   "penalty": 0,
+   "deductions": []
+  },
+  "logical_support": {
+   "score": 92.31,
+   "halves": false,
+   "items": 13,
+   "passed": 11,
+   "issues": 0,
+   "pairs": 13,
+   "failures": [
+    {
+     "order": 1,
+     "section_a": "abstract",
+     "section_b": "introduction",
+     "reason": "loose_link",
+     "rule": "loose_link",
+     "severity": "Minor",
+     "rating": 0.4358,
+     "credit": 0.5,
+     "kind": "flow"
+    },
+    {
+     "order": 13,
+     "section_a": "discussion",
+     "section_b": "conclusion",
+     "reason": "loose_link",
+     "rule": "loose_link",
+     "severity": "Minor",
+     "rating": 0.4169,
+     "credit": 0.5,
+     "kind": "flow"
+    }
+   ],
+   "flow": {
+    "items": 6,
+    "passed": 4,
+    "credit": 5.0
+   },
+   "cross": {
+    "items": 7,
+    "passed": 7,
+    "credit": 7.0,
+    "pairs": 7,
+    "groups": 7
+   },
+   "points": {
+    "perfect": 11,
+    "partial": 2,
+    "zero": 0,
+    "earned": 12.0,
+    "total": 13
+   },
+   "basis": "points_over_checks",
+   "limited": false,
+   "estimated": 0,
+   "baseline": null,
+   "penalty": 0,
+   "deductions": []
+  }
+ },
+ "manuscript_flow": [
+  {
+   "order": 1,
+   "index_a": 0,
+   "index_b": 1,
+   "adjacent": true,
+   "section_a": "abstract",
+   "section_b": "introduction",
+   "scores": {
+    "objectives_alignment": 0.45419031381607056,
+    "methodology_fit": 0.426716685295105,
+    "numeric_consistency": 0.49002885818481445,
+    "claim_support": 0.4357631504535675,
+    "overall_coherence": 0.4956807792186737
+   },
+   "severity": "None",
+   "failed_dimension": "none",
+   "numeric_applicable": true,
+   "figures_in_sections": true,
+   "roles": {
+    "section_a": "abstract",
+    "section_b": "introduction"
+   },
+   "explanation": {
+    "severity": "None",
+    "failed_dimension": "none",
+    "also_failed": {},
+    "highlighted_inconsistencies": [],
+    "recommendations": [],
+    "reference_list": [],
+    "coherence_scores": {}
+   },
+   "pair_weight": 1,
+   "skipped_reason": null,
+   "culprit_sentences": {
+    "section_a": [],
+    "section_b": []
+   },
+   "pair_id": "P1",
+   "score_trace": {
+    "checks": {
+     "context_alignment": {
+      "status": "evaluated",
+      "rule": "loose_link",
+      "credit": 0.5,
+      "severity": "Minor",
+      "rating": 0.4542,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 3.8462,
+      "category_points_lost": 3.8462,
+      "overall_points_lost": 0.9616
+     },
+     "operational_alignment": {
+      "status": "evaluated",
+      "rule": "loose_link",
+      "credit": 0.5,
+      "severity": "Minor",
+      "rating": 0.4267,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 3.8462,
+      "category_points_lost": 3.8462,
+      "overall_points_lost": 0.9616
+     },
+     "evidence_consistency": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.49,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 9.0909,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "logical_support": {
+      "status": "evaluated",
+      "rule": "loose_link",
+      "credit": 0.5,
+      "severity": "Minor",
+      "rating": 0.4358,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 3.8462,
+      "category_points_lost": 3.8462,
+      "overall_points_lost": 0.9616
+     }
+    },
+    "points_lost": 2.8848
+   }
+  },
+  {
+   "order": 2,
+   "index_a": 0,
+   "index_b": 3,
+   "adjacent": false,
+   "section_a": "abstract",
+   "section_b": "methodology",
+   "scores": {
+    "objectives_alignment": 0.5829148292541504,
+    "methodology_fit": 0.5789694786071777,
+    "numeric_consistency": 0.6367613673210144,
+    "claim_support": 0.5719076991081238,
+    "overall_coherence": 0.6345104575157166
+   },
+   "severity": "Critical",
+   "failed_dimension": "methodology_fit",
+   "numeric_applicable": true,
+   "figures_in_sections": true,
+   "roles": {
+    "section_a": "abstract",
+    "section_b": "methodology"
+   },
+   "explanation": {
+    "severity": "Critical",
+    "failed_dimension": "methodology_fit",
+    "also_failed": {},
+    "highlighted_inconsistencies": [],
+    "recommendations": [],
+    "reference_list": [],
+    "coherence_scores": {}
+   },
+   "pair_weight": 1,
+   "skipped_reason": null,
+   "culprit_sentences": {
+    "section_a": [],
+    "section_b": []
+   },
+   "pair_id": "P2",
+   "score_trace": {
+    "checks": {
+     "context_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.5829,
+      "kind": "cross",
+      "counted": true,
+      "group": "Abstract vs Methodology",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "operational_alignment": {
+      "status": "evaluated",
+      "rule": "contradiction",
+      "credit": 0.0,
+      "severity": "Critical",
+      "rating": 0.579,
+      "kind": "cross",
+      "counted": true,
+      "group": "Abstract vs Methodology",
+      "group_size": 1,
+      "category_points": 0.0,
+      "category_points_lost": 7.6923,
+      "overall_points_lost": 1.9231
+     },
+     "evidence_consistency": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.6368,
+      "kind": "cross",
+      "counted": true,
+      "group": "Abstract vs Methodology",
+      "group_size": 1,
+      "category_points": 9.0909,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "logical_support": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.5719,
+      "kind": "cross",
+      "counted": true,
+      "group": "Abstract vs Methodology",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     }
+    },
+    "points_lost": 1.9231
+   }
+  },
+  {
+   "order": 3,
+   "index_a": 0,
+   "index_b": 4,
+   "adjacent": false,
+   "section_a": "abstract",
+   "section_b": "results",
+   "scores": {
+    "objectives_alignment": 0.6370604634284973,
+    "methodology_fit": 0.6414641737937927,
+    "numeric_consistency": 0.7078109383583069,
+    "claim_support": 0.6404122710227966,
+    "overall_coherence": 0.7474206686019897
+   },
+   "severity": "None",
+   "failed_dimension": "none",
+   "numeric_applicable": true,
+   "figures_in_sections": true,
+   "roles": {
+    "section_a": "abstract",
+    "section_b": "results"
+   },
+   "explanation": {
+    "severity": "None",
+    "failed_dimension": "none",
+    "also_failed": {},
+    "highlighted_inconsistencies": [],
+    "recommendations": [],
+    "reference_list": [],
+    "coherence_scores": {}
+   },
+   "pair_weight": 1,
+   "skipped_reason": null,
+   "culprit_sentences": {
+    "section_a": [],
+    "section_b": []
+   },
+   "pair_id": "P3",
+   "score_trace": {
+    "checks": {
+     "context_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.6371,
+      "kind": "cross",
+      "counted": true,
+      "group": "Abstract vs Results",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "operational_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.6415,
+      "kind": "cross",
+      "counted": true,
+      "group": "Abstract vs Results",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "evidence_consistency": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.7078,
+      "kind": "cross",
+      "counted": true,
+      "group": "Abstract vs Results",
+      "group_size": 1,
+      "category_points": 9.0909,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "logical_support": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.6404,
+      "kind": "cross",
+      "counted": true,
+      "group": "Abstract vs Results",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     }
+    },
+    "points_lost": 0
+   }
+  },
+  {
+   "order": 4,
+   "index_a": 0,
+   "index_b": 6,
+   "adjacent": false,
+   "section_a": "abstract",
+   "section_b": "conclusion",
+   "scores": {
+    "objectives_alignment": 0.4543130099773407,
+    "methodology_fit": 0.42261365056037903,
+    "numeric_consistency": 0.48650187253952026,
+    "claim_support": 0.43376702070236206,
+    "overall_coherence": 0.5161116719245911
+   },
+   "severity": "None",
+   "failed_dimension": "none",
+   "numeric_applicable": true,
+   "figures_in_sections": true,
+   "roles": {
+    "section_a": "abstract",
+    "section_b": "conclusion"
+   },
+   "explanation": {
+    "severity": "None",
+    "failed_dimension": "none",
+    "also_failed": {},
+    "highlighted_inconsistencies": [],
+    "recommendations": [],
+    "reference_list": [],
+    "coherence_scores": {}
+   },
+   "pair_weight": 1,
+   "skipped_reason": null,
+   "culprit_sentences": {
+    "section_a": [],
+    "section_b": []
+   },
+   "pair_id": "P4",
+   "score_trace": {
+    "checks": {
+     "context_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.4543,
+      "kind": "cross",
+      "counted": true,
+      "group": "Abstract vs Conclusion",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "operational_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.4226,
+      "kind": "cross",
+      "counted": true,
+      "group": "Abstract vs Conclusion",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "evidence_consistency": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.4865,
+      "kind": "cross",
+      "counted": true,
+      "group": "Abstract vs Conclusion",
+      "group_size": 1,
+      "category_points": 9.0909,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "logical_support": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.4338,
+      "kind": "cross",
+      "counted": true,
+      "group": "Abstract vs Conclusion",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     }
+    },
+    "points_lost": 0
+   }
+  },
+  {
+   "order": 5,
+   "index_a": 1,
+   "index_b": 2,
+   "adjacent": true,
+   "section_a": "introduction",
+   "section_b": "review of related literature",
+   "scores": {
+    "objectives_alignment": 0.7230619788169861,
+    "methodology_fit": 0.6976897716522217,
+    "numeric_consistency": 0.7558228969573975,
+    "claim_support": 0.7070804834365845,
+    "overall_coherence": 0.7791759371757507
+   },
+   "severity": "None",
+   "failed_dimension": "none",
+   "numeric_applicable": false,
+   "figures_in_sections": false,
+   "roles": {
+    "section_a": "introduction",
+    "section_b": "literature"
+   },
+   "explanation": {
+    "severity": "None",
+    "failed_dimension": "none",
+    "also_failed": {},
+    "highlighted_inconsistencies": [],
+    "recommendations": [],
+    "reference_list": [],
+    "coherence_scores": {}
+   },
+   "pair_weight": 1,
+   "skipped_reason": null,
+   "culprit_sentences": {
+    "section_a": [],
+    "section_b": []
+   },
+   "pair_id": "P5",
+   "score_trace": {
+    "checks": {
+     "context_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.7231,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "operational_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.6977,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "evidence_consistency": {
+      "status": "not_applicable",
+      "rule": "no_figures",
+      "credit": null,
+      "severity": null,
+      "rating": 0.7558,
+      "kind": "flow",
+      "counted": false
+     },
+     "logical_support": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.7071,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     }
+    },
+    "points_lost": 0
+   }
+  },
+  {
+   "order": 6,
+   "index_a": 1,
+   "index_b": 6,
+   "adjacent": false,
+   "section_a": "introduction",
+   "section_b": "conclusion",
+   "scores": {
+    "objectives_alignment": 0.7200347781181335,
+    "methodology_fit": 0.6924310326576233,
+    "numeric_consistency": 0.7368768453598022,
+    "claim_support": 0.702944815158844,
+    "overall_coherence": 0.7753547430038452
+   },
+   "severity": "None",
+   "failed_dimension": "none",
+   "numeric_applicable": true,
+   "figures_in_sections": true,
+   "roles": {
+    "section_a": "introduction",
+    "section_b": "conclusion"
+   },
+   "explanation": {
+    "severity": "None",
+    "failed_dimension": "none",
+    "also_failed": {},
+    "highlighted_inconsistencies": [],
+    "recommendations": [],
+    "reference_list": [],
+    "coherence_scores": {}
+   },
+   "pair_weight": 1,
+   "skipped_reason": null,
+   "culprit_sentences": {
+    "section_a": [],
+    "section_b": []
+   },
+   "pair_id": "P6",
+   "score_trace": {
+    "checks": {
+     "context_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.72,
+      "kind": "cross",
+      "counted": true,
+      "group": "Conclusion vs Introduction",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "operational_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.6924,
+      "kind": "cross",
+      "counted": true,
+      "group": "Conclusion vs Introduction",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "evidence_consistency": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.7369,
+      "kind": "cross",
+      "counted": true,
+      "group": "Conclusion vs Introduction",
+      "group_size": 1,
+      "category_points": 9.0909,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "logical_support": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.7029,
+      "kind": "cross",
+      "counted": true,
+      "group": "Conclusion vs Introduction",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     }
+    },
+    "points_lost": 0
+   }
+  },
+  {
+   "order": 7,
+   "index_a": 2,
+   "index_b": 3,
+   "adjacent": true,
+   "section_a": "review of related literature",
+   "section_b": "methodology",
+   "scores": {
+    "objectives_alignment": 0.641685426235199,
+    "methodology_fit": 0.6417039036750793,
+    "numeric_consistency": 0.6989187002182007,
+    "claim_support": 0.598520040512085,
+    "overall_coherence": 0.693208634853363
+   },
+   "severity": "None",
+   "failed_dimension": "none",
+   "numeric_applicable": false,
+   "figures_in_sections": false,
+   "roles": {
+    "section_a": "literature",
+    "section_b": "methodology"
+   },
+   "explanation": {
+    "severity": "None",
+    "failed_dimension": "none",
+    "also_failed": {},
+    "highlighted_inconsistencies": [],
+    "recommendations": [],
+    "reference_list": [],
+    "coherence_scores": {}
+   },
+   "pair_weight": 1,
+   "skipped_reason": null,
+   "culprit_sentences": {
+    "section_a": [],
+    "section_b": []
+   },
+   "pair_id": "P7",
+   "score_trace": {
+    "checks": {
+     "context_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.6417,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "operational_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.6417,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "evidence_consistency": {
+      "status": "not_applicable",
+      "rule": "no_figures",
+      "credit": null,
+      "severity": null,
+      "rating": 0.6989,
+      "kind": "flow",
+      "counted": false
+     },
+     "logical_support": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.5985,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     }
+    },
+    "points_lost": 0
+   }
+  },
+  {
+   "order": 8,
+   "index_a": 3,
+   "index_b": 4,
+   "adjacent": true,
+   "section_a": "methodology",
+   "section_b": "results",
+   "scores": {
+    "objectives_alignment": 0.738545835018158,
+    "methodology_fit": 0.7168790698051453,
+    "numeric_consistency": 0.7971365451812744,
+    "claim_support": 0.7491629719734192,
+    "overall_coherence": 0.8302382826805115
+   },
+   "severity": "None",
+   "failed_dimension": "none",
+   "numeric_applicable": true,
+   "figures_in_sections": true,
+   "roles": {
+    "section_a": "methodology",
+    "section_b": "results"
+   },
+   "explanation": {
+    "severity": "None",
+    "failed_dimension": "none",
+    "also_failed": {},
+    "highlighted_inconsistencies": [],
+    "recommendations": [],
+    "reference_list": [],
+    "coherence_scores": {}
+   },
+   "pair_weight": 1,
+   "skipped_reason": null,
+   "culprit_sentences": {
+    "section_a": [],
+    "section_b": []
+   },
+   "pair_id": "P8",
+   "score_trace": {
+    "checks": {
+     "context_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.7385,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "operational_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.7169,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "evidence_consistency": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.7971,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 9.0909,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "logical_support": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.7492,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     }
+    },
+    "points_lost": 0
+   }
+  },
+  {
+   "order": 9,
+   "index_a": 3,
+   "index_b": 5,
+   "adjacent": false,
+   "section_a": "methodology",
+   "section_b": "discussion",
+   "scores": {
+    "objectives_alignment": 0.6836313605308533,
+    "methodology_fit": 0.6465908885002136,
+    "numeric_consistency": 0.7423548102378845,
+    "claim_support": 0.677008867263794,
+    "overall_coherence": 0.7643338441848755
+   },
+   "severity": "None",
+   "failed_dimension": "none",
+   "numeric_applicable": true,
+   "figures_in_sections": true,
+   "roles": {
+    "section_a": "methodology",
+    "section_b": "discussion"
+   },
+   "explanation": {
+    "severity": "None",
+    "failed_dimension": "none",
+    "also_failed": {},
+    "highlighted_inconsistencies": [],
+    "recommendations": [],
+    "reference_list": [],
+    "coherence_scores": {}
+   },
+   "pair_weight": 1,
+   "skipped_reason": null,
+   "culprit_sentences": {
+    "section_a": [],
+    "section_b": []
+   },
+   "pair_id": "P9",
+   "score_trace": {
+    "checks": {
+     "context_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.6836,
+      "kind": "cross",
+      "counted": true,
+      "group": "Discussion vs Methodology",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "operational_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.6466,
+      "kind": "cross",
+      "counted": true,
+      "group": "Discussion vs Methodology",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "evidence_consistency": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.7424,
+      "kind": "cross",
+      "counted": true,
+      "group": "Discussion vs Methodology",
+      "group_size": 1,
+      "category_points": 9.0909,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "logical_support": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.677,
+      "kind": "cross",
+      "counted": true,
+      "group": "Discussion vs Methodology",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     }
+    },
+    "points_lost": 0
+   }
+  },
+  {
+   "order": 10,
+   "index_a": 3,
+   "index_b": 6,
+   "adjacent": false,
+   "section_a": "methodology",
+   "section_b": "conclusion",
+   "scores": {
+    "objectives_alignment": 0.44907596707344055,
+    "methodology_fit": 0.40079256892204285,
+    "numeric_consistency": 0.5097012519836426,
+    "claim_support": 0.39892834424972534,
+    "overall_coherence": 0.4813328981399536
+   },
+   "severity": "None",
+   "failed_dimension": "none",
+   "numeric_applicable": true,
+   "figures_in_sections": true,
+   "roles": {
+    "section_a": "methodology",
+    "section_b": "conclusion"
+   },
+   "explanation": {
+    "severity": "None",
+    "failed_dimension": "none",
+    "also_failed": {},
+    "highlighted_inconsistencies": [],
+    "recommendations": [],
+    "reference_list": [],
+    "coherence_scores": {}
+   },
+   "pair_weight": 1,
+   "skipped_reason": null,
+   "culprit_sentences": {
+    "section_a": [],
+    "section_b": []
+   },
+   "pair_id": "P10",
+   "score_trace": {
+    "checks": {
+     "context_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.4491,
+      "kind": "cross",
+      "counted": true,
+      "group": "Conclusion vs Methodology",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "operational_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.4008,
+      "kind": "cross",
+      "counted": true,
+      "group": "Conclusion vs Methodology",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "evidence_consistency": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.5097,
+      "kind": "cross",
+      "counted": true,
+      "group": "Conclusion vs Methodology",
+      "group_size": 1,
+      "category_points": 9.0909,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "logical_support": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.3989,
+      "kind": "cross",
+      "counted": true,
+      "group": "Conclusion vs Methodology",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     }
+    },
+    "points_lost": 0
+   }
+  },
+  {
+   "order": 11,
+   "index_a": 4,
+   "index_b": 5,
+   "adjacent": true,
+   "section_a": "results",
+   "section_b": "discussion",
+   "scores": {
+    "objectives_alignment": 0.6491159796714783,
+    "methodology_fit": 0.6269868016242981,
+    "numeric_consistency": 0.7417749762535095,
+    "claim_support": 0.660774290561676,
+    "overall_coherence": 0.7287189364433289
+   },
+   "severity": "None",
+   "failed_dimension": "none",
+   "numeric_applicable": true,
+   "figures_in_sections": true,
+   "roles": {
+    "section_a": "results",
+    "section_b": "discussion"
+   },
+   "explanation": {
+    "severity": "None",
+    "failed_dimension": "none",
+    "also_failed": {},
+    "highlighted_inconsistencies": [],
+    "recommendations": [],
+    "reference_list": [],
+    "coherence_scores": {}
+   },
+   "pair_weight": 1,
+   "skipped_reason": null,
+   "culprit_sentences": {
+    "section_a": [],
+    "section_b": []
+   },
+   "pair_id": "P11",
+   "score_trace": {
+    "checks": {
+     "context_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.6491,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "operational_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.627,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "evidence_consistency": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.7418,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 9.0909,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "logical_support": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.6608,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     }
+    },
+    "points_lost": 0
+   }
+  },
+  {
+   "order": 12,
+   "index_a": 4,
+   "index_b": 6,
+   "adjacent": false,
+   "section_a": "results",
+   "section_b": "conclusion",
+   "scores": {
+    "objectives_alignment": 0.4245613217353821,
+    "methodology_fit": 0.3885669410228729,
+    "numeric_consistency": 0.5198377370834351,
+    "claim_support": 0.4142710566520691,
+    "overall_coherence": 0.4420414865016937
+   },
+   "severity": "None",
+   "failed_dimension": "none",
+   "numeric_applicable": true,
+   "figures_in_sections": true,
+   "roles": {
+    "section_a": "results",
+    "section_b": "conclusion"
+   },
+   "explanation": {
+    "severity": "None",
+    "failed_dimension": "none",
+    "also_failed": {},
+    "highlighted_inconsistencies": [],
+    "recommendations": [],
+    "reference_list": [],
+    "coherence_scores": {}
+   },
+   "pair_weight": 1,
+   "skipped_reason": null,
+   "culprit_sentences": {
+    "section_a": [],
+    "section_b": []
+   },
+   "pair_id": "P12",
+   "score_trace": {
+    "checks": {
+     "context_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.4246,
+      "kind": "cross",
+      "counted": true,
+      "group": "Conclusion vs Results",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "operational_alignment": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.3886,
+      "kind": "cross",
+      "counted": true,
+      "group": "Conclusion vs Results",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "evidence_consistency": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.5198,
+      "kind": "cross",
+      "counted": true,
+      "group": "Conclusion vs Results",
+      "group_size": 1,
+      "category_points": 9.0909,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "logical_support": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.4143,
+      "kind": "cross",
+      "counted": true,
+      "group": "Conclusion vs Results",
+      "group_size": 1,
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     }
+    },
+    "points_lost": 0
+   }
+  },
+  {
+   "order": 13,
+   "index_a": 5,
+   "index_b": 6,
+   "adjacent": true,
+   "section_a": "discussion",
+   "section_b": "conclusion",
+   "scores": {
+    "objectives_alignment": 0.44204795360565186,
+    "methodology_fit": 0.4356338083744049,
+    "numeric_consistency": 0.5058461427688599,
+    "claim_support": 0.41688987612724304,
+    "overall_coherence": 0.495322048664093
+   },
+   "severity": "None",
+   "failed_dimension": "none",
+   "numeric_applicable": true,
+   "figures_in_sections": true,
+   "roles": {
+    "section_a": "discussion",
+    "section_b": "conclusion"
+   },
+   "explanation": {
+    "severity": "None",
+    "failed_dimension": "none",
+    "also_failed": {},
+    "highlighted_inconsistencies": [],
+    "recommendations": [],
+    "reference_list": [],
+    "coherence_scores": {}
+   },
+   "pair_weight": 1,
+   "skipped_reason": null,
+   "culprit_sentences": {
+    "section_a": [],
+    "section_b": []
+   },
+   "pair_id": "P13",
+   "score_trace": {
+    "checks": {
+     "context_alignment": {
+      "status": "evaluated",
+      "rule": "loose_link",
+      "credit": 0.5,
+      "severity": "Minor",
+      "rating": 0.442,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 3.8462,
+      "category_points_lost": 3.8462,
+      "overall_points_lost": 0.9616
+     },
+     "operational_alignment": {
+      "status": "evaluated",
+      "rule": "loose_link",
+      "credit": 0.5,
+      "severity": "Minor",
+      "rating": 0.4356,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 3.8462,
+      "category_points_lost": 3.8462,
+      "overall_points_lost": 0.9616
+     },
+     "evidence_consistency": {
+      "status": "evaluated",
+      "rule": "pass_reviewed",
+      "credit": 1.0,
+      "severity": null,
+      "rating": 0.5058,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 9.0909,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
+     },
+     "logical_support": {
+      "status": "evaluated",
+      "rule": "loose_link",
+      "credit": 0.5,
+      "severity": "Minor",
+      "rating": 0.4169,
+      "kind": "flow",
+      "counted": true,
+      "category_points": 3.8462,
+      "category_points_lost": 3.8462,
+      "overall_points_lost": 0.9616
+     }
+    },
+    "points_lost": 2.8848
+   }
+  }
+ ],
+ "scoring": {
+  "scoring_version": "scoring-2026-11-29.6",
+  "no_score": false,
+  "severity_rulebook": {
+   "Critical": "Both sections are quoted and the two statements cannot both be true about the same study (for example a different sample size, design or answer to an objective), or the two sections are about different studies. Earns 0 of the point.",
+   "Moderate": "A specific claim, method, aim or figure is quoted from one section and is clearly inconsistent with, or unsupported by, what the other section says or promises. Earns 0.25 of the point.",
+   "Minor": "A small but real difference in a quoted figure, term or name between the two sections. Earns 0.5 of the point.",
+   "None": "No quotable inconsistency. A low model rating alone is not an inconsistency. A missing transition between neighbouring sections is scored separately as a Minor loose link (0.5 of the point) with a linking sentence to add."
+  },
+  "check_rules": {
+   "contradiction": "The AI quoted an inconsistency in this category; it earns the share its grade allows (Critical 0, Moderate 0.25, Minor 0.5).",
+   "pass_reviewed": "The AI reviewed the pair and found nothing it could quote in this category: full point.",
+   "pass_model": "The model rated the pair 0.95 or more, so it counts as consistent without an AI review: full point.",
+   "loose_link": "The two neighbouring sections are only loosely linked as a whole (overall model rating below 0.5) and no transition joins them: a Minor issue, 0.5 of the point in Context, Operational and Logical (not in Numbers & data). A linking sentence to add is recommended.",
+   "no_figure_conflict": "Both sections hold figures, but not where the model reads. The headcount comparison, the AI review and the whole-paper check found no conflicting figures: full point.",
+   "ai_failed": "The AI review did not finish, so the check rests on the model's rating alone: full point at 0.5 or more, otherwise the rating itself. Marked as an estimate.",
+   "subject_not_checked": "The neighbouring sections are very loosely linked (model rating below 0.30), and the check that the two sections are about the same study did not run, so the check rests on the model's rating. Marked as an estimate.",
+   "no_figures": "Not applicable: one or both sections hold no numerical data.",
+   "whole_paper_other_category": "Not applicable: this pair was found by the whole-paper check and counts only in the category it contradicts.",
+   "no_rating": "Insufficient evidence: the model could not rate this part, and there is no AI verdict to fall back on.",
+   "not_rated": "Insufficient evidence: one of the sections has too little text to rate.",
+   "same_issue": "Not counted: the same quoted sentence is already counted for another pair."
+  },
+  "check_statuses": {
+   "evaluated": "Judged and counted in the score.",
+   "ai_failed": "Counted, but on the model's rating alone because the AI review did not finish.",
+   "not_applicable": "This category does not apply to this pair. Not counted, so it neither lowers nor raises the score.",
+   "insufficient_evidence": "There was not enough to judge. Not counted.",
+   "same_issue": "Already counted for another pair. Not counted again."
+  },
+  "status_counts": {
+   "evaluated": 50,
+   "not_applicable": 2
+  },
+  "grouped_checks": 0,
+  "not_applicable_categories": {},
+  "limitations": [],
+  "score_cap": {
+   "score": 69.0,
+   "uncapped": 93.0,
+   "applied": true,
+   "grade": "Critical",
+   "ceiling": 69.0,
+   "band": "Needs Revision",
+   "pairs": [
+    "P2"
+   ],
+   "note": "Overall Score: 69% (Capped from 93% due to Critical finding in P2)"
+  },
+  "caps": [
+   {
+    "grade": "Critical",
+    "ceiling": 69.0,
+    "band": "Needs Revision"
+   },
+   {
+    "grade": "Moderate",
+    "ceiling": 84.0,
+    "band": "Solid"
+   }
+  ],
+  "formula": "Each category = points earned / checks counted x 100 (far-apart pairs with the same two roles count as one check, at their lowest score). Overall = average of the applicable categories, rounded up, then capped: at most 69 with any verified Critical finding, at most 84 with any verified Moderate finding."
+ }
+}

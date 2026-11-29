@@ -64,7 +64,8 @@ export function DocxPreview({ file, onFailed, autoLoad = true }: { file: File; o
     if (!outer || typeof ResizeObserver === 'undefined') return;
     const fit = () => {
       const page = host.current?.querySelector<HTMLElement>('section.docx');
-      if (page) setScale(Math.min(1, Math.max(0.7, (outer.clientWidth - 8) / page.offsetWidth)));
+      // The whole page width always fits, so the preview only scrolls up and down, never sideways.
+      if (page) setScale(Math.min(1, Math.max(0.3, (outer.clientWidth - 8) / page.offsetWidth)));
     };
     const observer = new ResizeObserver(fit);
     observer.observe(outer); fit();
@@ -72,7 +73,7 @@ export function DocxPreview({ file, onFailed, autoLoad = true }: { file: File; o
   }, [status]);
 
   return <>
-    <style>{`.confirm-docx-scroll:focus-visible { outline: 3px solid #2b25c8; outline-offset: -3px; } .confirm-docx .docx-wrapper { background: transparent !important; padding: 4px 0 !important; width: max-content; min-width: 100%; } .confirm-docx section.docx { box-shadow: 0 1px 8px rgba(11,15,61,.14); margin-bottom: 14px !important; }`}</style>
+    <style>{`.confirm-docx-scroll:focus-visible { outline: 3px solid #2b25c8; outline-offset: -3px; } .confirm-docx .docx-wrapper { background: transparent !important; padding: 4px 0 !important; width: max-content; min-width: 100%; display: flex; flex-direction: column; align-items: center; } .confirm-docx section.docx { box-shadow: 0 1px 8px rgba(11,15,61,.14); margin-bottom: 14px !important; }`}</style>
     <div ref={styles} />
     {status === 'loading' && !hasContent && <div className="uf-loading" role="status" aria-live="polite">
       <span className="uf-spinner" aria-hidden="true" />
@@ -81,7 +82,7 @@ export function DocxPreview({ file, onFailed, autoLoad = true }: { file: File; o
       <span className="uf-skeleton" aria-hidden="true"><i style={{ width: '92%' }} /><i style={{ width: '78%' }} /><i style={{ width: '86%' }} /><i style={{ width: '54%' }} /></span>
     </div>}
     {status === 'loading' && hasContent && <p role="status">Opening more pages...</p>}
-    <div role="region" aria-label="Document preview" tabIndex={0} className="confirm-docx-scroll" style={{ maxHeight: hasContent ? 320 : 0, overflow: 'auto' }}>
+    <div role="region" aria-label="Document preview" tabIndex={0} className="confirm-docx-scroll" style={{ height: hasContent ? 'clamp(260px, calc(100vh - 260px), 880px)' : 0, overflowY: 'auto', overflowX: 'hidden' }}>
       <div className="confirm-docx" ref={host} style={{ zoom: scale, visibility: hasContent ? 'visible' : 'hidden' }} />
     </div>
     {hasContent && <>

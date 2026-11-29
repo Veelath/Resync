@@ -4,14 +4,68 @@ export type DimensionKey = 'objectives_alignment' | 'methodology_fit' | 'numeric
 export type DimensionName = 'context_alignment' | 'operational_alignment' | 'evidence_consistency' | 'logical_support';
 export interface DimensionDeduction { order: number | null; section_a: string; section_b: string; severity: 'Critical' | 'Moderate' | 'Minor'; points: number }
 /** One failed check: a pair of sections that did not pass a category, because the AI review quoted a contradiction or because neighbors were only loosely linked (`rating` is the model's 0 to 1 rating). */
-export interface DimensionFailure { order: number | null; section_a: string; section_b: string; reason: 'contradiction' | 'loose_link'; severity: 'Critical' | 'Moderate' | 'Minor' | null; rating: number; /** Points this check earned out of 1, and which kind of check it was. Missing in older reports. */ credit?: number; kind?: 'flow' | 'cross' }
+export interface DimensionFailure { order: number | null; section_a: string; section_b: string; reason: 'contradiction' | 'loose_link' | 'estimate'; /** The scoring rule that decided the points. */ rule?: string; severity: 'Critical' | 'Moderate' | 'Minor' | null; rating: number; /** Points this check earned out of 1, and which kind of check it was. Missing in older reports. */ credit?: number; kind?: 'flow' | 'cross' }
 /** `score` is the percentage of the category's checks that passed. Reports saved before checks were counted carry `baseline`/`penalty` instead of `items`/`passed`/`failures`. */
 /** Checks of one kind: how many there were and how many passed. */
-export interface CheckCount { items: number; passed: number; /** Points earned by these checks: 1 for a pass, partial credit for a failed one. Missing in older reports. */ credit?: number }
+export interface CheckCount { items: number; passed: number; /** Points earned by these checks: 1 for a pass, partial credit for a failed one. Missing in older reports. */ credit?: number; /** Far-apart only: how many pairs were compared, and how many role groups they make (each group is one check). */ pairs?: number; groups?: number }
 /** Every check is worth one point. */
 export interface CheckPoints { perfect: number; partial: number; zero: number; earned: number; total: number }
-export type DimensionBreakdown = Record<DimensionName, { score: number | 'N/A'; items?: number; passed?: number; /** True when flow and chapter checks are weighed as two halves; with too few checks they are pooled. */ halves?: boolean; flow?: CheckCount; cross?: CheckCount; points?: CheckPoints; /** 'balanced' = flow and chapters each count half; otherwise only one kind of check existed. */ basis?: 'balanced' | 'flow_only' | 'chapters_only' | null; /** A kind of check had fewer than 3 checks, so one check moves this score a lot. */ limited?: boolean; /** Checks that rest on the model's rating alone because the AI review did not finish. */ estimated?: number; failures?: DimensionFailure[]; baseline?: number | null; penalty: number; issues?: number; pairs?: number; deductions?: DimensionDeduction[] }>;
+export type DimensionBreakdown = Record<DimensionName, { score: number | 'N/A'; items?: number; passed?: number; /** True when flow and chapter checks are weighed as two halves; with too few checks they are pooled. */ halves?: boolean; flow?: CheckCount; cross?: CheckCount; points?: CheckPoints; /** 'balanced' = flow and chapters each count half; otherwise only one kind of check existed. */ basis?: 'balanced' | 'flow_only' | 'chapters_only' | 'points_over_checks' | null; /** A kind of check had fewer than 3 checks, so one check moves this score a lot. */ limited?: boolean; /** Checks that rest on the model's rating alone because the AI review did not finish. */ estimated?: number; failures?: DimensionFailure[]; /** Why the category is N/A, e.g. "Not applicable: no numerical data". */ na_reason?: string; baseline?: number | null; penalty: number; issues?: number; pairs?: number; deductions?: DimensionDeduction[] }>;
 export type PairScores = Record<DimensionKey | 'overall_coherence', number | null>;
+
+/** How one check (a pair judged for one category) earned its point. See docs/SCORING.md in the backend. */
+export interface TraceCheck {
+  status: 'evaluated' | 'ai_failed' | 'not_applicable' | 'insufficient_evidence' | 'same_issue';
+  rule: string;
+  credit: number | null;
+  severity?: 'Critical' | 'Moderate' | 'Minor' | null;
+  rating?: number | null;
+  kind?: 'flow' | 'cross';
+  counted: boolean;
+  /** Far-apart pairs: the role group this check belongs to, and the pair that represents the group when it is not this one. */
+  group?: string;
+  group_size?: number;
+  represented_by?: string;
+  category_points?: number;
+  category_points_lost?: number;
+  overall_points_lost?: number;
+}
+export interface ComparedPassage { section: string; part: 'start' | 'end'; text: string | null; paragraph_start: number | null; paragraph_end: number | null; char_start: number | null; char_end: number | null }
+export interface SubjectCheck { first_ai: string; topic_overlap: { section_a: number | null; section_b: number | null }; off_topic_below: number; words_agree: boolean; second_ai: string | null; accepted: boolean; reason?: string }
+export interface ScoreCap { score: number; uncapped: number; applied: boolean; grade: 'Critical' | 'Moderate' | null; ceiling: number | null; band: string | null; pairs: string[]; note: string }
+export interface ScoringInfo {
+  scoring_version: string;
+  /** Nothing could be scored: show "No score", never the 0 in overall_coherence_score. */
+  no_score?: boolean;
+  severity_rulebook: Record<string, string>;
+  check_rules: Record<string, string>;
+  check_statuses: Record<string, string>;
+  status_counts: Record<string, number>;
+  grouped_checks: number;
+  not_applicable_categories: Record<string, string>;
+  limitations: string[];
+  score_cap?: ScoreCap;
+  caps?: { grade: string; ceiling: number; band: string }[];
+  formula: string;
+}
+export interface PairingInfo {
+  /** The sentence stating the paper's general objective and the section it is in, found by its wording (services/objectives.py). */
+  general_objective?: { section: string; sentence: string } | null;
+  rules_version: string;
+  chosen_by: string;
+  neighbour_rule: string;
+  cross_section_rule: string;
+  cross_section_grouping?: string;
+  cross_section_pairs: { roles: string[]; checks: string }[];
+  compared_text: string;
+  sections_compared: { name: string; role: string }[];
+  excluded_sections: { name: string; reason: string }[];
+  pairs_compared: number;
+  pairs_by_type: Record<string, number>;
+  pairs_not_compared: { section_a: string; section_b: string; reason: string }[];
+  user_changes: { added: string[][]; removed: string[][]; notes: string[]; warnings: string[] };
+  [key: string]: unknown;
+}
 
 export interface ManuscriptFlowPair {
   order: number;
@@ -36,7 +90,22 @@ export interface ManuscriptFlowPair {
     highlighted_inconsistencies: { section: string; quote: string; what: string; why: string }[];
     recommendations: { section: string; original_sentence: string | null; recommended_revision: string }[];
     reference_list: { section: string; sentence: string }[];
+    /** Which rule of the severity rulebook decided the grade. */
+    severity_rule?: string;
   } | null;
+  /** Phase 1: why the pair was compared, what it checks, the exact text compared and the AI review. */
+  pair_id?: string;
+  pair_type?: 'neighbour' | 'cross_section' | 'user' | 'whole_paper';
+  pair_reason?: string;
+  relationship_checked?: string;
+  roles?: { section_a: string; section_b: string };
+  compared_passages?: { section_a: ComparedPassage; section_b: ComparedPassage };
+  ai_review?: { reviewed: boolean; reason: string };
+  user_modified?: 'included' | null;
+  /** Phase 2: every category's check, and what the pair cost the overall score. */
+  score_trace?: { checks: Partial<Record<DimensionName, TraceCheck>>; points_lost: number };
+  figures_in_sections?: boolean;
+  subject_check?: SubjectCheck;
 }
 
 export interface V7Inconsistency {
@@ -66,6 +135,16 @@ export interface V7Recommendation {
   issue?: string;
   kind?: 'edit' | 'add';
   placement?: 'start' | 'end';
+  /** For a linking sentence to add: the prose sentence it goes right after ("end") or right before ("start"). */
+  anchor_sentence?: string;
+  /** Phase 2: what, why, what to do, and where the quoted passages are. */
+  title?: string;
+  severity?: 'Critical' | 'Moderate' | 'Minor' | 'Suggestion';
+  sections?: string[];
+  problem?: string;
+  why_it_matters?: string;
+  action?: string;
+  passages?: { role: 'to_change' | 'evidence' | 'anchor'; section: string; text: string | null; paragraph?: number | null; char_start?: number | null; char_end?: number | null }[];
   recommended_revision: string;
   recommendation_text: string;
   recommendation_priority: 'High' | 'Medium' | 'Low';
@@ -95,6 +174,9 @@ export interface V7ScanResponse {
   structure_note?: string | null;
   rescan_unchanged?: boolean;
   dimension_breakdown?: DimensionBreakdown;
+  /** How the pairs were chosen (Phase 1) and how the points were given (Phase 2). Missing in older reports. */
+  pairing?: PairingInfo;
+  scoring?: ScoringInfo;
   sections_analyzed: string[];
   manuscript_flow: ManuscriptFlowPair[];
   inconsistencies_found: number;

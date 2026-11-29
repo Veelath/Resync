@@ -68,6 +68,7 @@ const PLACE = 'placement';
 /** Takes away the highlight made by markPlace. */
 export function clearPlace(root: ParentNode): void {
   root.querySelectorAll(`mark[data-highlight-for="${PLACE}"]`).forEach(mark => {
+    if ((mark as HTMLElement).dataset.inserted) { mark.remove(); return; }   // a suggested sentence shown in the paper is taken out again
     const parent = mark.parentNode;
     mark.replaceWith(...mark.childNodes);
     parent?.normalize();
@@ -87,6 +88,39 @@ export function markPlace(paragraph: Element, sentence: string, title: string): 
   try { wrap(located, { id: PLACE, text: sentence, background: '#fff2a8', border: '#e0a53c', title }, true); }
   catch { return null; }
   return paragraph.querySelector<HTMLElement>(`#highlight-${PLACE}`);
+}
+
+/**
+ * Shows a suggested sentence inside the paper, where it should be added: right before `anchor` ("start") or right after it ("end").
+ * Only the new sentence is highlighted; the student's own text is left as it is. Without the anchor, the sentence goes at the
+ * start or the end of the paragraph. clearPlace takes it out again.
+ */
+export function markInsert(paragraph: Element, anchor: string, sentence: string, placement: 'start' | 'end', title: string): HTMLElement | null {
+  const { text, map } = indexParagraph(paragraph);
+  const needle = collapse(anchor);
+  const at = needle ? text.indexOf(needle) : -1;
+  const mark = document.createElement('mark');
+  mark.dataset.highlightFor = PLACE;
+  mark.dataset.inserted = 'true';
+  mark.id = `highlight-${PLACE}`;
+  mark.tabIndex = -1;
+  mark.title = title;
+  mark.className = 'suggested-insert';
+  mark.style.cssText = 'background:#d1fae5;border-bottom:2px solid #059669;border-radius:3px;color:#064e3b;padding:1px 3px;margin:0 .3em;font-weight:600';
+  mark.textContent = sentence.trim();
+  const range = document.createRange();
+  try {
+    if (at >= 0 && map.length) {
+      const edge = placement === 'start' ? map[at] : map[Math.min(at + needle.length, map.length) - 1];
+      range.setStart(edge.node, placement === 'start' ? edge.offset : edge.offset + 1);
+    } else {
+      range.selectNodeContents(paragraph);
+      range.collapse(placement === 'start');
+    }
+    range.collapse(true);
+    range.insertNode(mark);   // spaced with a margin, not extra text, so taking it out leaves the paragraph exactly as it was
+  } catch { return null; }
+  return mark;
 }
 
 /** Highlights each sentence once and returns the ids that were found in the document. */

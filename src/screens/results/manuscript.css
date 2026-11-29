@@ -1,13 +1,16 @@
 .manuscript-body {
   font-family: 'Source Serif 4', Georgia, serif;
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: 15px;
+  line-height: 1.65;
   color: #303746;
   overflow-wrap: break-word;
 }
 
 .manuscript-body section + section { margin-top: 1.5em; }
-.manuscript-heading { margin-bottom: 1.5em; text-align: center; font-weight: 600; color: #0b0f3d; }
+.manuscript-heading { margin-bottom: 1.1em; text-align: center; font-weight: 800; font-size: 1.08em; letter-spacing: .01em; color: #0b0f3d; }
+.manuscript-subheading { margin: 1.6em 0 .7em; text-align: left; font-weight: 700; color: #0b0f3d; }
+.manuscript-label { font-weight: 700; color: #0b0f3d; }
+.manuscript-body p.manuscript-list { text-indent: -1.3em; padding-left: 2.6em; text-align: left; margin-bottom: .6em; }
 .manuscript-body p { margin: 0 0 1.5em; text-align: justify; text-indent: 2em; }
 .manuscript-compact-block { margin: 0 0 1.5em; }
 .manuscript-body .manuscript-compact-block p { margin: 0; text-align: left; text-indent: 0; line-height: 1.15; }

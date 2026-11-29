@@ -10,7 +10,7 @@ const props = { pair, items: [{ id: '1', pair: 1, pairLabel: '', quote: null, re
 
 test('suggestions use fixed wording while contradictions retain their explanation and evidence', () => {
   const suggestion = renderToStaticMarkup(createElement(PairIssueCard, { ...props, severity: 'Suggestion' }));
-  assert.match(suggestion, /These two parts sit side by side with nothing joining them, so a reader may feel a sudden jump\. One short sentence can fix that\./);
+  assert.match(suggestion, /Second comes right after First, but nothing tells the reader how one leads to the other/);   // names both parts and what is missing
   assert.doesNotMatch(suggestion, /The text flows logically/);
   const contradiction = renderToStaticMarkup(createElement(PairIssueCard, { ...props, severity: 'Critical' }));
   for (const text of ['The text flows logically.', 'First evidence', 'Second evidence', 'Why this matters:', 'An issue']) assert.ok(contradiction.includes(text));
@@ -57,4 +57,14 @@ test('with no recommendations the Recommendations tab shows the three weakest co
   assert.doesNotMatch(markup, /No recommendations to show/);
   assert.ok(markup.includes('Reason three.') && markup.includes('Reason five.') && markup.includes('Reason seven.'));
   assert.ok(!markup.includes('Reason one.'));   // only the three weakest
+});
+
+test('a missing link with no suggested sentence is still listed in "To fix", with steps to fix it by hand', () => {
+  // 2026-11-29: a scan over its AI budget lost half points for 3 missing links but wrote no sentences, and "To fix" was empty.
+  const loose = { ...pair, order: 4, section_a: 'Related Literature', section_b: 'Related Studies', severity: 'None', adjacent: true, scores: { overall_coherence: 0.38 },
+    score_trace: { checks: { context_alignment: { counted: true, rule: 'loose_link', credit: 0.5 } } } } as unknown as ManuscriptFlowPair;
+  const markup = renderToStaticMarkup(createElement(RecommendationsList, { pairs: [loose], items: [], linkedIds: new Set<string>(), onShowInManuscript: () => {}, revealId: null }));
+  assert.match(markup, /missing link \(−0\.5 point\)/);
+  assert.match(markup, /end of <strong[^>]*>Related Literature|end of Related Literature/);
+  assert.doesNotMatch(markup, /No recommendations to show/);
 });

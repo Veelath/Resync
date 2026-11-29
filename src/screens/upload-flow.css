@@ -150,6 +150,15 @@
 .uf-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 /* the confirm step's right column starts level with the paper card, not with the small "Your paper" label above it (17px label + 12px gap) */
 .uf-col-offset { padding-top: 29px; }
+/* Confirm step: the cards beside the preview stay compact and in view while the preview scrolls, so the page itself barely scrolls. */
+.uf-side-compact { gap: 10px; align-self: start; position: sticky; top: 12px; }
+.uf-side-compact .uf-outline { max-height: 104px; }   /* about three sections; the rest scroll inside the card */
+.uf-side-compact .uf-outline li { padding: 5px 0; font-size: 13px; }
+.uf-side-compact .uf-outline + p { font-size: 12px; }
+/* The scan summary as a 2 x 2 grid: four short facts in two rows instead of four. */
+.uf-side-compact .uf-rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
+.uf-side-compact .uf-row { flex-direction: column; gap: 0; padding: 4px 0; font-size: 12px; }
+.uf-side-compact .uf-row b { text-align: left; font-size: 13px; }
 .uf-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
 .uf-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
@@ -286,6 +295,7 @@
 @media (max-width: 1000px) {
   .uf-grid, .uf-grid.is-wide { grid-template-columns: minmax(0, 1fr); }
   .uf-col-offset { padding-top: 0; }
+  .uf-side-compact { position: static; }
   .uf-stp { flex-wrap: wrap; gap: 14px; padding: 16px; }
   .uf-cn { display: none; }
   .uf-si .uf-st { display: none; }
