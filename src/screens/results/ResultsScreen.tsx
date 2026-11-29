@@ -18,7 +18,6 @@ import { BackToTop } from '../../components/AppPrimitives';
 import { ResultsScorePanel } from './ResultsScorePanel';
 import { PairAnalysisTab } from './PairAnalysisTab';
 import { TraceDrawer } from './TraceDrawer';
-import { KeyFindings } from './KeyFindings';
 import { LeaveNotice } from './LeaveNotice';
 import { reportFileName, reportPdfBlob } from '../../lib/reportPdf';
 import { PdfPreview } from './PdfPreview';
@@ -465,9 +464,8 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
       <aside tabIndex={0} aria-label="Analysis panel" className="results-scroll order-1 w-full min-w-0 shrink-0 rounded-2xl bg-white shadow-[0_10px_35px_#0b0f3d08] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#1a1fcc] lg:order-2 lg:w-[clamp(420px,33vw,580px)] lg:rounded-none lg:shadow-none lg:overflow-y-auto print:hidden">
         <div>
           <ResultsScorePanel result={result} items={recommendations} linkedIds={linkedIds} revealId={revealId} onShowInManuscript={(id, pair) => focusLinked('highlight', id, pair)} onShowPlacement={showPlacement} hideBreakdown={selectedOrder != null && activeTab === 'recommendations'} onOpenTrace={() => setTraceFor(null)}
-            onShowPairs={() => { setActiveTab('pairs'); setSelectedOrder(null); document.getElementById('results-tab-pairs')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }}
-            summary={<KeyFindings result={result} locked={locked} onShowPassage={(section, text) => showPassage(section, text, 'start', 'This is the quoted sentence.')}
-              onOpenTrace={order => setTraceFor(order)} onFix={order => { setActiveTab('recommendations'); selectFinding(order); }} />} />
+            onShowPairs={() => { setActiveTab('pairs'); setSelectedOrder(null); document.getElementById('results-tab-pairs')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }} />
+            {/* No "What is wrong" panel above the score (removed 2026-11-29): every finding is listed once, in the "To fix" tab. */}
             {fromContents.size > 0 && <div role="alert" className="mx-4 mb-1 mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
               <b className="block">This report is out of date.</b>
               It read your contents page as part of the paper, so its score is not reliable. Advice from those lines is hidden.

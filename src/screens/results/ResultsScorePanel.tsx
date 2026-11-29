@@ -63,7 +63,6 @@ export function ResultsScorePanel({ result, large = false, items = [], linkedIds
   const open = DIMENSIONS.find(dimension => dimension.name === openName) ?? null;
   // Weak pairs the AI review could not judge (severity is null, not just missing from an older report).
   const unreviewed = result.manuscript_flow.filter(pair => pair.severity === null && pair.scores.overall_coherence != null).length;
-  const cap = result.scoring?.score_cap;
   /** The one plain line on a card: what in this area lost points, named. The full calculation is in the card's pop-up. */
   const nameOf = (name: string) => titleCase(sectionDisplayName(name, result.manuscript_sections ?? []));
   const cardLine = (entry: DimensionBreakdown[DimensionName]) => {
@@ -123,10 +122,8 @@ export function ResultsScorePanel({ result, large = false, items = [], linkedIds
           {!noScore && <span className="rp-hero-sub">{band}</span>}
         </div>
       </div>
-      {cap?.applied && <p role="note" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-[12.5px] leading-snug text-rose-950">
-        <b>Capped at {cap.score}</b> (was {cap.uncapped}) by a {cap.grade} finding in {cap.pairs.join(', ')}.
-        {onOpenTrace && <button type="button" onClick={onOpenTrace} className="ml-1 font-bold text-[#2b25c8] underline focus-visible:outline-2 focus-visible:outline-offset-2">Why?</button>}
-      </p>}
+      {/* No "Capped at …" banner here (removed 2026-11-29: P-numbers meant nothing to students). The cap is explained in the score
+          pop-up's steps, and the findings that caused it are in "To fix". */}
       {!hideBreakdown && summary}
       {unreviewed > 0 && <p className="rp-note"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8v.01" /></svg><span>{isRateLimited(result.ai_synthesis?.review_status)
         ? provisionalMessage
