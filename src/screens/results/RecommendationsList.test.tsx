@@ -8,12 +8,25 @@ import type { ManuscriptFlowPair } from '../../services/v7Result';
 const pair = { order: 1, section_a: 'First', section_b: 'Second', culprit_sentences: { section_a: [], section_b: [] }, explanation: { link_summary: 'The text flows logically.', comparison: { a_says: 'First evidence', b_says: 'Second evidence' }, highlighted_inconsistencies: [], reference_list: [] } } as unknown as ManuscriptFlowPair;
 const props = { pair, items: [{ id: '1', pair: 1, pairLabel: '', quote: null, revision: 'A revision', issue: 'An issue' }], linkedIds: new Set<string>(), onShowInManuscript: () => {}, revealId: null };
 
-test('suggestions use fixed wording while contradictions retain their explanation and evidence', () => {
+test('suggestions use fixed wording while contradictions keep their explanation and fix', () => {
   const suggestion = renderToStaticMarkup(createElement(PairIssueCard, { ...props, severity: 'Suggestion' }));
   assert.match(suggestion, /Second comes right after First, but nothing tells the reader how one leads to the other/);   // names both parts and what is missing
   assert.doesNotMatch(suggestion, /The text flows logically/);
   const contradiction = renderToStaticMarkup(createElement(PairIssueCard, { ...props, severity: 'Critical' }));
-  for (const text of ['The text flows logically.', 'First evidence', 'Second evidence', 'Why this matters:', 'An issue']) assert.ok(contradiction.includes(text));
+  for (const text of ['The text flows logically.', 'A revision', 'To:']) assert.ok(contradiction.includes(text), text);
+});
+
+test('a finding card is clean: the problem as heading, one line on it, the change, and only "Show me where"', () => {
+  // 2026-11-30: the card repeated the problem in chips, point costs, "X says" lines and a "Why this matters" box, and had a copy button.
+  const finding = { ...pair, severity: 'Minor', explanation: { ...pair.explanation, highlighted_inconsistencies: [{ section: 'Second', quote: 'one thousand ninety-three (1,081) students',
+    what: 'A number is written two different ways', why: 'The words say 1,093 ("one thousand ninety-three") but the digits say 1,081.' }] } } as unknown as ManuscriptFlowPair;
+  const item = { id: '1', pair: 1, pairLabel: '', section: 'Second', quote: 'one thousand ninety-three (1,081) students', revision: 'one thousand eighty-one (1,081) students', issue: 'Check which is correct.' };
+  const markup = renderToStaticMarkup(createElement(PairIssueCard, { ...props, pair: finding, items: [item], severity: 'Minor', onShowPlacement: () => {} }));
+  assert.match(markup, /<h3[^>]*>A number is written two different ways<\/h3>/);
+  assert.match(markup, /The words say 1,093/);
+  assert.match(markup, /In Second, change:/);
+  assert.match(markup, /Show me where/);
+  for (const gone of ['Copy sentence', 'Why this matters', 'says:', 'Costs', 'Quick fix', 'Category:', 'First evidence', 'Show what it disagrees with']) assert.ok(!markup.includes(gone), gone);
 });
 
 

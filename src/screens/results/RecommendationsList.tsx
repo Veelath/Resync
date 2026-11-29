@@ -1,9 +1,8 @@
-import { notify } from '../../lib/notify';
 import { Fragment, useState } from 'react';
 import type { DimensionBreakdown } from '../../services/v7Result';
 import { clearPairs } from './clearPairs';
 import type { ManuscriptFlowPair } from '../../services/v7Result';
-import { categoryColors, type RecommendationCategory } from './categoryColors';
+import type { RecommendationCategory } from './categoryColors';
 import { plainText } from './helpers';
 import type { Placement } from '../../lib/sectionNavigation';
 import { cardHeading, sectionDisplayName, severityRank, usablePair, type Sections } from './recommendationPresentation';
@@ -54,6 +53,13 @@ const LEVELS: Record<CardLevel, { verdict: string; bar: string; chip: string; la
 
 const clip = (text: string, max: number) => text.length > max ? `${text.slice(0, max).trimEnd()}…` : text;
 
+/** The card heading for a graded pair: the problem itself ("A number is written two different ways"), not just the two part names. */
+function headingOf(pair: ManuscriptFlowPair): string | null {
+  const graded = pair.severity === 'Critical' || pair.severity === 'Moderate' || pair.severity === 'Minor';
+  const what = graded ? pair.explanation?.highlighted_inconsistencies.find(item => item.what)?.what : null;
+  return what ? plainText(what).replace(/\.$/, '') : null;
+}
+
 function problemOf(pair: ManuscriptFlowPair) {
   const explanation = pair.explanation;
   // A graded pair leads with its quoted finding: the AI's one-line link summary sometimes says the opposite ("they align").
@@ -82,17 +88,6 @@ function SmallIssues({ small, sections, limit, title }: { small: { pair: Manuscr
     })}</ul>
     <p>No change is required; this only lowered the score.</p>
   </div>;
-}
-
-function saysOf(pair: ManuscriptFlowPair, side: 'a' | 'b') {
-  const name = side === 'a' ? pair.section_a : pair.section_b;
-  const explanation = pair.explanation;
-  const phrase = explanation?.comparison?.[side === 'a' ? 'a_says' : 'b_says'];
-  if (phrase) return plainText(phrase);
-  const quote = explanation?.highlighted_inconsistencies.find(item => item.section === name && item.quote)?.quote
-    ?? explanation?.reference_list.find(item => item.section === name)?.sentence
-    ?? pair.culprit_sentences[side === 'a' ? 'section_a' : 'section_b'][0]?.sentence;
-  return quote ? `\u201c${clip(plainText(quote), 110)}\u201d` : null;
 }
 
 /** Reports saved before severity existed carry none: a pair with advice counts as Moderate, the rest as unreviewed. */
@@ -158,54 +153,25 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
   alwaysOpen?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const [copied, setCopied] = useState<string | null>(null);
   const level = LEVELS[severity];
   const nameOf = (name: string) => sectionDisplayName(name, sections);
   const open = showAll || expanded || items.slice(VISIBLE_FIXES).some(item => item.id === revealId);
   const hidden = items.length - VISIBLE_FIXES;
   const adds = items.filter(item => item.kind === 'add');
-  const quick = items.length > 0 && adds.length === items.length;
-  const categoryKey = items.map(item => item.category).find(Boolean);
-  const category = categoryKey ? categoryColors[categoryKey].label : null;
-  const title = cardHeading(nameOf(pair.section_a), nameOf(pair.section_b), severity === 'Suggestion');
+  const title = (severity !== 'Suggestion' && headingOf(pair)) || cardHeading(nameOf(pair.section_a), nameOf(pair.section_b), severity === 'Suggestion');
   // A missing link, said plainly: which two parts, what is missing between them, and what the sentences below do about it.
   const why = severity === 'Suggestion'
     ? `${nameOf(pair.section_b)} comes right after ${nameOf(pair.section_a)}, but nothing tells the reader how one leads to the other, so the move between them feels sudden. ${adds.length > 1 ? 'The sentences below make' : 'The sentence below makes'} that step clear.`
     : problemOf(pair);
-  /** Why one sentence to add is needed: what it does at its spot. */
-  const whyAdd = (item: RecommendationItem) => {
-    const here = item.section ? nameOf(item.section) : nameOf(pair.section_a);
-    const other = item.section && sectionDisplayName(item.section, sections) === nameOf(pair.section_b) ? nameOf(pair.section_a) : nameOf(pair.section_b);
-    return item.placement === 'end'
-      ? `${here} ends without pointing ahead. This sentence closes it by leading into ${other}, so the reader knows what comes next.`
-      : `${here} starts without saying how it follows from ${other}. This sentence opens it by linking back, so the reader sees why this part comes next.`;
-  };
   const tag = severity === 'Suggestion' ? { text: linkTag(pair), cls: 'text-sky-600' } : { text: `${level.label}: ${{ Critical: 'serious mismatch', Moderate: 'mismatch to review', Minor: 'small mismatch' }[severity]}`, cls: severity === 'Critical' ? 'text-rose-600' : severity === 'Moderate' ? 'text-orange-600' : 'text-sky-600' };
-  const chip = 'rounded-md bg-[#eeeefe] px-2 py-0.5 text-[11px] font-semibold text-[#2b25c8]';
-  const stepNumber = 'grid size-5 shrink-0 place-items-center rounded-full bg-[#eeeefe] text-[11px] font-bold text-[#2b25c8]';
   const outlineButton = 'inline-flex items-center gap-1.5 rounded-xl border border-[#d9d7f7] bg-white px-4 py-2 text-xs font-bold text-[#2b25c8] hover:bg-[#f6f6ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8]';
-  const copy = (id: string, text: string) => {
-    const failed = () => notify({ kind: 'error', title: "Couldn't copy", message: 'Select the sentence and copy it yourself.' });
-    if (!navigator.clipboard?.writeText) { failed(); return; }
-    navigator.clipboard.writeText(text).then(() => { setCopied(id); window.setTimeout(() => setCopied(current => current === id ? null : current), 1800); }).catch(failed);
-  };
   const collapsible = !!onSelect && !alwaysOpen;
+  // Only what a student needs: the problem, one line on what exactly is wrong, and how serious it is (2026-11-30: the chips,
+  // point costs and "X says" lines repeated the same thing several times).
   const head = <>
+    <p className={`text-[11px] font-bold ${tag.cls}`}>{tag.text}</p>
     <h3 className="text-lg font-extrabold leading-snug text-[#0b0f3d]">{title}</h3>
     <p className="text-sm leading-snug text-[#4b5275]">{why}</p>
-    <div className="flex flex-wrap items-center gap-2">
-      <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${items.length && items.length <= 2 ? 'bg-emerald-50 text-emerald-700' : 'bg-indigo-50 text-[#2b25c8]'}`}>
-        <span aria-hidden="true">✦</span>{!items.length ? 'Needs a look' : items.length <= 2 ? `Quick fix · ${quick ? `add ${adds.length} ${adds.length === 1 ? 'sentence' : 'sentences'}` : `change ${items.length} ${items.length === 1 ? 'part' : 'parts'}`}` : `${items.length} fixes`}
-      </span>
-      {category && <span className="text-[11px] font-medium text-gray-500">Category: {category}</span>}
-      {pair.adjacent === false && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-600" title="These two sections are not next to each other in your paper">Cross-chapter</span>}
-      {(pair.score_trace?.points_lost ?? 0) > 0 && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700" title="How much this pair lowered your overall score, before any cap">Costs {Number(pair.score_trace!.points_lost.toFixed(2))} {pair.score_trace!.points_lost === 1 ? 'point' : 'points'}</span>}
-    </div>
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span className={chip}>{nameOf(pair.section_a)}</span>
-      <span className={`text-[11px] font-bold ${tag.cls}`}>— {tag.text}</span>
-      <span className={chip}>{nameOf(pair.section_b)}</span>
-    </div>
   </>;
   const frame = `space-y-3 rounded-2xl border bg-white p-4 ${!!onSelect && selected ? 'border-[#2b25c8] shadow-[0_0_0_3px_rgba(43,37,200,.14)]' : 'border-[#e3e1fa] shadow-[0_1px_3px_rgba(26,31,204,.06)]'}`;
   if (collapsible && !selected) {
@@ -219,42 +185,25 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
   return <section data-pair-order={pair.order} aria-label={`${pair.section_a} and ${pair.section_b}`} className={frame}>
     {head}
     <div className="space-y-3 border-t border-[#eeedfb] pt-3">
-    {severity !== 'Suggestion' && <ul className="space-y-1 text-sm leading-snug text-[#303746]">
-      {(['a', 'b'] as const).map(side => { const says = saysOf(pair, side); return says && <li key={side}>&bull; <strong>{nameOf(side === 'a' ? pair.section_a : pair.section_b)}</strong> says: {says}</li>; })}
-    </ul>}
     {items.length > 0 && <div>
-      <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-gray-500">What to do</p>
       <ol className="space-y-4">
         {items.map((item, index) => {
           const sentence = plainText(item.revision);
           const where = item.placement === 'start' ? 'beginning' : 'end';
           return <li key={item.id} id={`recommendation-${item.id}`} tabIndex={-1} hidden={index >= VISIBLE_FIXES && !open} className="scroll-mt-12 space-y-2.5 text-sm leading-snug text-[#303746]">
-            {item.issue && item.kind !== 'add' && <p className="rounded-lg bg-[#f6f7fb] px-3 py-2 text-[13px] text-[#4b5275]"><strong className="text-[#0b0f3d]">Why this matters:</strong> {plainText(item.issue)}</p>}
             {item.kind === 'add'
               ? <div className={`space-y-2 ${index > 0 ? 'border-t border-[#eeedfb] pt-3' : ''}`}>
                   <p className="text-[12px] font-bold text-[#0b0f3d]">{adds.length > 1 ? `Sentence ${adds.indexOf(item) + 1} of ${adds.length}: ` : ''}add at the {where} of {item.section && nameOf(item.section)}</p>
                   <p className="rounded-lg border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2.5 font-serif text-[14px] leading-relaxed text-[#0b3d1f]">{sentence}</p>
                   {item.anchor && <p className="text-xs text-gray-500">Goes {item.placement === 'start' ? 'right before' : 'right after'} <span className="font-serif text-gray-700">“{clip(item.anchor.trim(), 90)}”</span></p>}
-                  <p className="text-[13px] text-[#4b5275]"><strong className="text-[#0b0f3d]">Why:</strong> {whyAdd(item)}</p>
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => copy(item.id, sentence)} className="inline-flex items-center gap-1.5 rounded-xl bg-[#2b25c8] px-4 py-2 text-xs font-bold text-white hover:bg-[#1f1aa6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8]">
-                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></svg>
-                      {copied === item.id ? 'Copied!' : 'Copy sentence'}</button>
-                    {(linkedIds.has(`${pair.order}:${item.id}`) || (onShowPlacement && item.section && item.placement)) && <button type="button" onClick={() => linkedIds.has(`${pair.order}:${item.id}`) ? onShowInManuscript(item.id) : onShowPlacement?.(item.section!, item.placement!, sentence)} className={outlineButton}>
-                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>
-                      Show it in my paper</button>}
-                  </div>
+                  {(linkedIds.has(`${pair.order}:${item.id}`) || (onShowPlacement && item.section && item.placement)) && <button type="button" onClick={() => linkedIds.has(`${pair.order}:${item.id}`) ? onShowInManuscript(item.id) : onShowPlacement?.(item.section!, item.placement!, sentence)} className={outlineButton}>Show me where</button>}
                 </div>
               : <>
-                  <p className="flex items-start gap-2"><span className={stepNumber}>1</span><span>{item.section ? <>Go to <strong className="text-[#0b0f3d]">{nameOf(item.section)}</strong> and find:</> : 'Find this part:'}</span></p>
-                  {item.quote ? <p className="ml-7 rounded-lg bg-[#f6f7fb] px-3 py-2 font-serif text-[13px] text-gray-700">“{clip(item.quote, 160)}”</p> : null}
-                  <p className="flex items-start gap-2"><span className={stepNumber}>2</span><span>Replace it with this sentence:</span></p>
-                  <p className="ml-7 rounded-lg border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2.5 font-serif text-[14px] leading-relaxed text-[#0b3d1f]">{sentence}</p>
-                  <button type="button" onClick={() => copy(item.id, sentence)} className="ml-7 rounded-xl bg-[#2b25c8] px-4 py-2 text-xs font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8]">{copied === item.id ? 'Copied!' : 'Copy sentence'}</button>
-                  {(linkedIds.has(`${pair.order}:${item.id}`) || (onShowPlacement && item.section) || (onShowPassage && item.evidence)) && <div className="ml-7 flex flex-wrap gap-2">
-                    {(linkedIds.has(`${pair.order}:${item.id}`) || (onShowPlacement && item.section)) && <button type="button" onClick={() => linkedIds.has(`${pair.order}:${item.id}`) ? onShowInManuscript(item.id) : onShowPlacement?.(item.section!, 'start')} className={outlineButton}>Show me where</button>}
-                    {onShowPassage && item.evidence && <button type="button" onClick={() => onShowPassage(item.evidence!.section, item.evidence!.text)} className={outlineButton} title={`“${clip(item.evidence.text, 120)}”`}>Show what it disagrees with ({nameOf(item.evidence.section)})</button>}
-                  </div>}
+                  <p className="text-[12px] font-bold text-[#0b0f3d]">{item.section ? <>In {nameOf(item.section)}, change:</> : 'Change:'}</p>
+                  {item.quote ? <p className="rounded-lg bg-[#f6f7fb] px-3 py-2 font-serif text-[13px] text-gray-700">“{clip(item.quote, 200)}”</p> : null}
+                  <p className="text-[12px] font-bold text-[#0b0f3d]">To:</p>
+                  <p className="rounded-lg border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2.5 font-serif text-[14px] leading-relaxed text-[#0b3d1f]">{sentence}</p>
+                  {(linkedIds.has(`${pair.order}:${item.id}`) || (onShowPlacement && item.section)) && <button type="button" onClick={() => linkedIds.has(`${pair.order}:${item.id}`) ? onShowInManuscript(item.id) : onShowPlacement?.(item.section!, 'start')} className={outlineButton}>Show me where</button>}
                 </>}
           </li>;
         })}
