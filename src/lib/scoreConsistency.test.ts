@@ -12,9 +12,9 @@ const breakdown = scan.dimension_breakdown!;
 
 test('the score steps shown on screen and in the PDF reproduce the backend uncapped score and cap', () => {
   const steps = overallSteps(scan, breakdown);
-  assert.equal(steps[0], 'Average of the 4 applicable categories: (100 + 92.31 + 100 + 92.31) ÷ 4 = 96.155');
+  assert.equal(steps[0], 'Average of the 4 applicable categories: (100 + 92.31 + 100 + 100) ÷ 4 = 98.078');
   assert.equal(steps[1], `Rounded up: ${scan.scoring!.score_cap!.uncapped}`);
-  assert.equal(steps[2], 'Overall Score: 69% (Capped from 97% due to Critical finding in P2)');
+  assert.equal(steps[2], 'Overall Score: 69% (Capped from 99% due to Critical finding in P2)');
   assert.equal(scan.overall_coherence_score, 69);
 });
 
@@ -36,8 +36,8 @@ test('the PDF pair points match the backend trace', () => {
   }
 });
 
-test('P1 in the PDF earns what the score counts: 3.5 of 4 (a missing link costs in Logical Support only)', () => {
-  assert.deepEqual(pairPoints(scan.manuscript_flow.find(pair => pair.order === 1)!), { earned: 3.5, total: 4 });
+test('P1 in the PDF earns what the score counts: 4 of 4 (a missing link is a writing tip)', () => {
+  assert.deepEqual(pairPoints(scan.manuscript_flow.find(pair => pair.order === 1)!), { earned: 4, total: 4 });
   assert.deepEqual(pairPoints(scan.manuscript_flow.find(pair => pair.order === 2)!), { earned: 3, total: 4 });   // the Critical check earns 0
   assert.deepEqual(pairPoints(scan.manuscript_flow.find(pair => pair.order === 5)!), { earned: 3, total: 3 });   // Evidence does not apply
   const abstract = sectionScores(scan.manuscript_flow).find(row => row.name === 'abstract')!;
@@ -46,8 +46,8 @@ test('P1 in the PDF earns what the score counts: 3.5 of 4 (a missing link costs 
 
 test('a report says which scoring rules made it, and flags older ones', () => {
   assert.equal(scan.scoring!.scoring_version, CURRENT_SCORING_VERSION);
-  assert.deepEqual(scoringVersionNote(scan), { text: 'Scored with the Resync rules of 29 Nov 2026 (scoring-2026-11-29.7).', outdated: false });
-  assert.equal(scoringVersionNote({ scoring: { ...scan.scoring!, scoring_version: 'scoring-2026-11-29.6' } }).outdated, true);   // before missing links cost in Logical only
+  assert.deepEqual(scoringVersionNote(scan), { text: 'Scored with the Resync rules of 29 Nov 2026 (scoring-2026-11-29.8).', outdated: false });
+  assert.equal(scoringVersionNote({ scoring: { ...scan.scoring!, scoring_version: 'scoring-2026-11-29.7' } }).outdated, true);   // before missing links became tips
   assert.equal(scoringVersionNote({ scoring: { ...scan.scoring!, scoring_version: 'scoring-2026-11-28' } }).outdated, true);
   assert.equal(scoringVersionNote({ scoring: undefined }).outdated, true);
 });

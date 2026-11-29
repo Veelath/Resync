@@ -5,6 +5,7 @@ import type { ManuscriptFlowPair, V7ScanResponse } from '../../services/v7Result
 import { sectionDisplayName } from './recommendationPresentation';
 import { Chip } from './PairAnalysisTab';
 import { plainText } from './helpers';
+import { missingLinkCostsPoints } from './traceability';
 
 const MAX_FINDINGS = 3;
 const CATEGORY_LABEL: Record<string, string> = {
@@ -46,7 +47,7 @@ export function KeyFindings({ result, onShowPassage, onFix, onOpenTrace, locked 
   const nameOf = (name: string) => sectionDisplayName(name, result.manuscript_sections ?? []);
   const all = result.manuscript_flow.filter(pair => pair.severity === 'Critical' || pair.severity === 'Moderate');
   const shown = keyFindings(result.manuscript_flow);
-  const minor = result.manuscript_flow.filter(pair => pair.severity === 'Minor' || Object.values(pair.score_trace?.checks ?? {}).some(check => check?.counted && check.rule === 'loose_link')).length;
+  const minor = result.manuscript_flow.filter(pair => pair.severity === 'Minor' || missingLinkCostsPoints(pair)).length;   // a missing link is a tip, not a finding
   if (!shown.length) return null;   // nothing serious: the score and the To fix tab say the rest
   return <section aria-label="Key findings" className="space-y-2.5">
     <div className="flex items-baseline justify-between gap-2">

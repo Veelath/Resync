@@ -117,40 +117,17 @@
    "deductions": []
   },
   "logical_support": {
-   "score": 92.31,
+   "score": 100.0,
    "halves": false,
    "items": 13,
-   "passed": 11,
+   "passed": 13,
    "issues": 0,
    "pairs": 13,
-   "failures": [
-    {
-     "order": 1,
-     "section_a": "abstract",
-     "section_b": "introduction",
-     "reason": "loose_link",
-     "rule": "loose_link",
-     "severity": "Minor",
-     "rating": 0.4358,
-     "credit": 0.5,
-     "kind": "flow"
-    },
-    {
-     "order": 13,
-     "section_a": "discussion",
-     "section_b": "conclusion",
-     "reason": "loose_link",
-     "rule": "loose_link",
-     "severity": "Minor",
-     "rating": 0.4169,
-     "credit": 0.5,
-     "kind": "flow"
-    }
-   ],
+   "failures": [],
    "flow": {
     "items": 6,
-    "passed": 4,
-    "credit": 5.0
+    "passed": 6,
+    "credit": 6.0
    },
    "cross": {
     "items": 7,
@@ -160,10 +137,10 @@
     "groups": 7
    },
    "points": {
-    "perfect": 11,
-    "partial": 2,
+    "perfect": 13,
+    "partial": 0,
     "zero": 0,
-    "earned": 12.0,
+    "earned": 13.0,
     "total": 13
    },
    "basis": "points_over_checks",
@@ -254,17 +231,17 @@
      "logical_support": {
       "status": "evaluated",
       "rule": "loose_link",
-      "credit": 0.5,
-      "severity": "Minor",
+      "credit": 1.0,
+      "severity": null,
       "rating": 0.4358,
       "kind": "flow",
       "counted": true,
-      "category_points": 3.8462,
-      "category_points_lost": 3.8462,
-      "overall_points_lost": 0.9616
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
      }
     },
-    "points_lost": 0.9616
+    "points_lost": 0
    }
   },
   {
@@ -1408,22 +1385,22 @@
      "logical_support": {
       "status": "evaluated",
       "rule": "loose_link",
-      "credit": 0.5,
-      "severity": "Minor",
+      "credit": 1.0,
+      "severity": null,
       "rating": 0.4169,
       "kind": "flow",
       "counted": true,
-      "category_points": 3.8462,
-      "category_points_lost": 3.8462,
-      "overall_points_lost": 0.9616
+      "category_points": 7.6923,
+      "category_points_lost": 0.0,
+      "overall_points_lost": 0.0
      }
     },
-    "points_lost": 0.9616
+    "points_lost": 0
    }
   }
  ],
  "scoring": {
-  "scoring_version": "scoring-2026-11-29.7",
+  "scoring_version": "scoring-2026-11-29.8",
   "no_score": false,
   "severity_rulebook": {
    "Critical": "Both sections are quoted and the two statements cannot both be true about the same study (for example a different sample size, design or answer to an objective), or the two sections are about different studies. Earns 0 of the point.",
@@ -1435,7 +1412,7 @@
    "contradiction": "The AI quoted an inconsistency in this category; it earns the share its grade allows (Critical 0, Moderate 0.25, Minor 0.5).",
    "pass_reviewed": "The AI reviewed the pair and found nothing it could quote in this category: full point.",
    "pass_model": "The model rated the pair 0.95 or more, so it counts as consistent without an AI review: full point.",
-   "loose_link": "The two neighbouring sections (each at least 40 words) are only loosely linked as a whole (overall model rating below 0.5) and no transition joins them: a Minor issue, 0.5 of the point in Context, Operational and Logical (not in Numbers & data). A linking sentence to add is recommended.",
+   "loose_link": "The two neighbouring sections (each at least 40 words) are only loosely linked as a whole (overall model rating below 0.5) and no transition joins them. A writing tip, recorded in Logical Support only: full point, because nothing disagrees. A linking sentence to add is suggested.",
    "no_figure_conflict": "Both sections hold figures, but not where the model reads. The headcount comparison, the AI review and the whole-paper check found no conflicting figures: full point.",
    "ai_failed": "The AI review did not finish, so the check rests on the model's rating alone: full point at 0.5 or more, otherwise the rating itself. Marked as an estimate.",
    "subject_not_checked": "The neighbouring sections are very loosely linked (model rating below 0.30), and the check that the two sections are about the same study did not run, so the check rests on the model's rating. Marked as an estimate.",
@@ -1461,7 +1438,7 @@
   "limitations": [],
   "score_cap": {
    "score": 69.0,
-   "uncapped": 97.0,
+   "uncapped": 99.0,
    "applied": true,
    "grade": "Critical",
    "ceiling": 69.0,
@@ -1469,7 +1446,7 @@
    "pairs": [
     "P2"
    ],
-   "note": "Overall Score: 69% (Capped from 97% due to Critical finding in P2)"
+   "note": "Overall Score: 69% (Capped from 99% due to Critical finding in P2)"
   },
   "caps": [
    {

@@ -180,7 +180,7 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
           <li><b className="text-[#0b0f3d]">{g}</b> {g === 1 ? 'check' : 'checks'} of parts that must agree <span className="text-gray-500">{farPairs > g ? `(${farPairs} pairs; pairs with the same two roles count once)` : '(such as Objectives and Conclusion)'}</span></li>
           {skipped.length > 0 && <li className="text-gray-500">{skipped.length} {skipped.length === 1 ? 'pair was' : 'pairs were'} not counted here: {name === 'evidence_consistency' ? 'no numbers to compare' : 'too little to judge'}.</li>}
         </ul>
-        <p className="mt-2 text-[13px]">Each check can earn <b className="text-[#0b0f3d]">1 point</b>: 1 if fine, 0.5 for a small problem or a missing link, 0.25 for a problem, 0 for a serious one.</p>
+        <p className="mt-2 text-[13px]">Each check can earn <b className="text-[#0b0f3d]">1 point</b>: 1 if the parts agree, 0.5 for a small difference, 0.25 for a mismatch, 0 for a serious one. A missing link is only a writing tip and keeps its point.</p>
         {current
           ? <p className="mt-2 text-[15px] font-extrabold tabular-nums text-[#0b0f3d]">{formatPoints(earned)} of {total} points = {formatPercent(score)}%</p>
           : <p className="mt-2 text-[14px] font-bold tabular-nums text-[#0b0f3d]">{areaFormula(entry)} <span className="block text-xs font-normal text-gray-500">Older report: the two kinds of checks counted for half each.</span></p>}

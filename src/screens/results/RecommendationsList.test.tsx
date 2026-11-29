@@ -68,3 +68,11 @@ test('a missing link with no suggested sentence is still listed in "To fix", wit
   assert.match(markup, /end of <strong[^>]*>Related Literature|end of Related Literature/);
   assert.doesNotMatch(markup, /No recommendations to show/);
 });
+
+test('since scoring-2026-11-29.8 a missing link is shown as a tip that costs no points', () => {
+  const tip = { ...pair, order: 4, section_a: 'Related Literature', section_b: 'Related Studies', severity: 'None', adjacent: true, scores: { overall_coherence: 0.38 },
+    score_trace: { checks: { logical_support: { counted: true, rule: 'loose_link', credit: 1 } } } } as unknown as ManuscriptFlowPair;
+  const markup = renderToStaticMarkup(createElement(RecommendationsList, { pairs: [tip], items: [], linkedIds: new Set<string>(), onShowInManuscript: () => {}, revealId: null }));
+  assert.match(markup, /Tip: missing link \(no points lost\)/);
+  assert.doesNotMatch(markup, /−0\.5 point/);
+});

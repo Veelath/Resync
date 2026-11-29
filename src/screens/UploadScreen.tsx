@@ -1044,7 +1044,6 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                           <li key={`${section.name}-${index}`}>
                             <span className="uf-outline-n">{index + 1}</span>
                             <span className="uf-outline-name">{section.name}</span>
-                            <span className="uf-outline-w">{section.words.toLocaleString("en-US")} words</span>
                           </li>
                         ))}
                       </ol>

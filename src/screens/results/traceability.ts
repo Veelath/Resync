@@ -3,7 +3,7 @@
 import type { ComparedPassage, DimensionBreakdown, DimensionName, ManuscriptFlowPair, TraceCheck, V7ScanResponse } from '../../services/v7Result';
 
 /** The scoring rules this app explains (backend services/v7_scan.SCORING_VERSION). Bump both together. */
-export const CURRENT_SCORING_VERSION = 'scoring-2026-11-29.7';
+export const CURRENT_SCORING_VERSION = 'scoring-2026-11-29.8';
 
 /** Which scoring rules a report was made with, in words, and whether they are older than the current ones. */
 export function scoringVersionNote(result: Pick<V7ScanResponse, 'scoring'>): { text: string; outdated: boolean } {
@@ -61,7 +61,7 @@ export const RULE_LABELS: Record<string, string> = {
   contradiction: 'Inconsistency quoted by the AI',
   pass_reviewed: 'AI reviewed: nothing to quote',
   pass_model: 'Model rated 0.95 or more',
-  loose_link: 'Missing link: the two parts are loosely linked overall (Minor, 0.5)',
+  loose_link: 'Missing link: the two parts are loosely linked overall (a writing tip)',
   no_figure_conflict: 'Figures agree',
   ai_failed: 'Estimated: the AI review did not finish, so the model rating was used',
   subject_not_checked: 'Estimated: the AI could not confirm both parts describe the same study, so the model rating was used',
@@ -85,7 +85,8 @@ export function pairVerdict(pair: ManuscriptFlowPair): { label: string; tone: To
   if (pair.severity === 'Moderate') return { label: 'Moderate', tone: 'orange' };
   if (pair.severity === 'Minor') return { label: 'Minor', tone: 'blue' };
   if (pair.severity == null) return { label: 'Not AI-reviewed', tone: 'grey' };
-  if (Object.values(pair.score_trace?.checks ?? {}).some(check => check?.counted && check.rule === 'loose_link')) return { label: 'Loose link (Minor)', tone: 'blue' };
+  if (missingLinkCostsPoints(pair)) return { label: 'Loose link (Minor)', tone: 'blue' };   // reports before scoring-2026-11-29.8
+  if (Object.values(pair.score_trace?.checks ?? {}).some(check => check?.counted && check.rule === 'loose_link')) return { label: 'Missing link (tip)', tone: 'green' };
   return { label: 'No issue found', tone: 'green' };
 }
 
@@ -143,4 +144,10 @@ export function roleGroups(flow: ManuscriptFlowPair[], name: DimensionName): { g
     groups.set(check.group, entry);
   }
   return [...groups.values()];
+}
+
+/** A missing link that cost points: reports scored before scoring-2026-11-29.8 took half a point for it. Since then it is a
+ *  writing tip that keeps its point, because the score only measures whether the parts agree. */
+export function missingLinkCostsPoints(pair: Pick<ManuscriptFlowPair, 'score_trace'>): boolean {
+  return Object.values(pair.score_trace?.checks ?? {}).some(check => check?.counted && check.rule === 'loose_link' && (check.credit ?? 1) < 1);
 }

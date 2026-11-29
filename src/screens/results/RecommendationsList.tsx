@@ -7,6 +7,7 @@ import { categoryColors, type RecommendationCategory } from './categoryColors';
 import { plainText } from './helpers';
 import type { Placement } from '../../lib/sectionNavigation';
 import { cardHeading, sectionDisplayName, severityRank, usablePair, type Sections } from './recommendationPresentation';
+import { missingLinkCostsPoints } from './traceability';
 
 export interface RecommendationItem {
   id: string;
@@ -26,7 +27,8 @@ export interface RecommendationItem {
 }
 
 export type Severity = 'Critical' | 'Moderate' | 'Minor';
-/** A pair with no contradiction but a loose link (no transition): a Minor issue worth half a point, with linking sentences to add. */
+/** A pair with no contradiction but a loose link (no transition): a writing tip with linking sentences to add. It costs no point
+ *  (scoring-2026-11-29.8); older reports took half a point for it. */
 export type CardLevel = Severity | 'Suggestion';
 
 export const severityTones = {
@@ -98,13 +100,16 @@ export function severityOf(pair: ManuscriptFlowPair, hasItems: boolean): Severit
   return pair.severity !== undefined ? pair.severity : hasItems ? 'Moderate' : null;
 }
 
-/** A pair that lost points for a missing link but came without a sentence to add (the AI did not write one). It is still shown
- *  in "To fix", with plain steps, so a score that lost points never comes with an empty list. */
+/** A missing link that came without a sentence to add (the AI did not write one). It is still shown in "To fix", with plain
+ *  steps, so a tip the scan found is never silently dropped. */
 export function missingLinkWithoutAdvice(pair: ManuscriptFlowPair, hasItems: boolean): boolean {
   if (hasItems || pair.adjacent === false || pair.scores.overall_coherence == null) return false;
   if (pair.severity === 'Critical' || pair.severity === 'Moderate' || pair.severity === 'Minor') return false;
   return Object.values(pair.score_trace?.checks ?? {}).some(check => check?.counted && check.rule === 'loose_link');
 }
+
+/** How a missing link is labelled: a tip that keeps its point, or the half point older reports took for it. */
+const linkTag = (pair: ManuscriptFlowPair) => missingLinkCostsPoints(pair) ? 'Minor: missing link (−0.5 point)' : 'Tip: missing link (no points lost)';
 
 /** A missing link with no suggested sentence: what is wrong and how to fix it by hand. */
 function MissingLinkCard({ pair, sections }: { pair: ManuscriptFlowPair; sections: Sections }) {
@@ -114,7 +119,7 @@ function MissingLinkCard({ pair, sections }: { pair: ManuscriptFlowPair; section
     <p className="text-sm leading-snug text-[#4b5275]">{b} comes right after {a}, but nothing tells the reader how one leads to the other, so the move between them feels sudden.</p>
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="rounded-md bg-[#eeeefe] px-2 py-0.5 text-[11px] font-semibold text-[#2b25c8]">{a}</span>
-      <span className="text-[11px] font-bold text-sky-600">— Minor: missing link (−0.5 point)</span>
+      <span className="text-[11px] font-bold text-sky-600">— {linkTag(pair)}</span>
       <span className="rounded-md bg-[#eeeefe] px-2 py-0.5 text-[11px] font-semibold text-[#2b25c8]">{b}</span>
     </div>
     <div className="space-y-1.5 border-t border-[#eeedfb] pt-3 text-sm leading-snug text-[#303746]">
@@ -175,7 +180,7 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
       ? `${here} ends without pointing ahead. This sentence closes it by leading into ${other}, so the reader knows what comes next.`
       : `${here} starts without saying how it follows from ${other}. This sentence opens it by linking back, so the reader sees why this part comes next.`;
   };
-  const tag = severity === 'Suggestion' ? { text: 'Minor: missing link (−0.5 point)', cls: 'text-sky-600' } : { text: `${level.label}: ${{ Critical: 'serious mismatch', Moderate: 'mismatch to review', Minor: 'small mismatch' }[severity]}`, cls: severity === 'Critical' ? 'text-rose-600' : severity === 'Moderate' ? 'text-orange-600' : 'text-sky-600' };
+  const tag = severity === 'Suggestion' ? { text: linkTag(pair), cls: 'text-sky-600' } : { text: `${level.label}: ${{ Critical: 'serious mismatch', Moderate: 'mismatch to review', Minor: 'small mismatch' }[severity]}`, cls: severity === 'Critical' ? 'text-rose-600' : severity === 'Moderate' ? 'text-orange-600' : 'text-sky-600' };
   const chip = 'rounded-md bg-[#eeeefe] px-2 py-0.5 text-[11px] font-semibold text-[#2b25c8]';
   const stepNumber = 'grid size-5 shrink-0 place-items-center rounded-full bg-[#eeeefe] text-[11px] font-bold text-[#2b25c8]';
   const outlineButton = 'inline-flex items-center gap-1.5 rounded-xl border border-[#d9d7f7] bg-white px-4 py-2 text-xs font-bold text-[#2b25c8] hover:bg-[#f6f6ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8]';
