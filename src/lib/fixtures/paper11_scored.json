@@ -29,15 +29,15 @@
     "earned": 13.0,
     "total": 13
    },
-   "basis": "points_over_checks",
+   "basis": "fixed_cost",
    "limited": false,
    "estimated": 0,
-   "baseline": null,
-   "penalty": 0,
+   "baseline": 100,
+   "penalty": 0.0,
    "deductions": []
   },
   "operational_alignment": {
-   "score": 92.31,
+   "score": 70.0,
    "halves": false,
    "items": 13,
    "passed": 12,
@@ -75,12 +75,20 @@
     "earned": 12.0,
     "total": 13
    },
-   "basis": "points_over_checks",
+   "basis": "fixed_cost",
    "limited": false,
    "estimated": 0,
-   "baseline": null,
-   "penalty": 0,
-   "deductions": []
+   "baseline": 100,
+   "penalty": 30.0,
+   "deductions": [
+    {
+     "order": 2,
+     "section_a": "abstract",
+     "section_b": "methodology",
+     "severity": "Critical",
+     "points": 30.0
+    }
+   ]
   },
   "evidence_consistency": {
    "score": 100.0,
@@ -109,11 +117,11 @@
     "earned": 11.0,
     "total": 11
    },
-   "basis": "points_over_checks",
+   "basis": "fixed_cost",
    "limited": false,
    "estimated": 0,
-   "baseline": null,
-   "penalty": 0,
+   "baseline": 100,
+   "penalty": 0.0,
    "deductions": []
   },
   "logical_support": {
@@ -143,11 +151,11 @@
     "earned": 13.0,
     "total": 13
    },
-   "basis": "points_over_checks",
+   "basis": "fixed_cost",
    "limited": false,
    "estimated": 0,
-   "baseline": null,
-   "penalty": 0,
+   "baseline": 100,
+   "penalty": 0.0,
    "deductions": []
   }
  },
@@ -200,8 +208,8 @@
       "rating": 0.4542,
       "kind": "flow",
       "counted": true,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "operational_alignment": {
@@ -212,8 +220,8 @@
       "rating": 0.4267,
       "kind": "flow",
       "counted": true,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "evidence_consistency": {
@@ -224,8 +232,8 @@
       "rating": 0.49,
       "kind": "flow",
       "counted": true,
-      "category_points": 9.0909,
       "category_points_lost": 0.0,
+      "category_points": 9.0909,
       "overall_points_lost": 0.0
      },
      "logical_support": {
@@ -236,8 +244,8 @@
       "rating": 0.4358,
       "kind": "flow",
       "counted": true,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      }
     },
@@ -294,8 +302,8 @@
       "counted": true,
       "group": "Abstract vs Methodology",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "operational_alignment": {
@@ -308,9 +316,9 @@
       "counted": true,
       "group": "Abstract vs Methodology",
       "group_size": 1,
-      "category_points": 0.0,
-      "category_points_lost": 7.6923,
-      "overall_points_lost": 1.9231
+      "category_points_lost": 30.0,
+      "category_points": -22.3077,
+      "overall_points_lost": 7.5
      },
      "evidence_consistency": {
       "status": "evaluated",
@@ -322,8 +330,8 @@
       "counted": true,
       "group": "Abstract vs Methodology",
       "group_size": 1,
-      "category_points": 9.0909,
       "category_points_lost": 0.0,
+      "category_points": 9.0909,
       "overall_points_lost": 0.0
      },
      "logical_support": {
@@ -336,12 +344,12 @@
       "counted": true,
       "group": "Abstract vs Methodology",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      }
     },
-    "points_lost": 1.9231
+    "points_lost": 7.5
    }
   },
   {
@@ -394,8 +402,8 @@
       "counted": true,
       "group": "Abstract vs Results",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "operational_alignment": {
@@ -408,8 +416,8 @@
       "counted": true,
       "group": "Abstract vs Results",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "evidence_consistency": {
@@ -422,8 +430,8 @@
       "counted": true,
       "group": "Abstract vs Results",
       "group_size": 1,
-      "category_points": 9.0909,
       "category_points_lost": 0.0,
+      "category_points": 9.0909,
       "overall_points_lost": 0.0
      },
      "logical_support": {
@@ -436,8 +444,8 @@
       "counted": true,
       "group": "Abstract vs Results",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      }
     },
@@ -494,8 +502,8 @@
       "counted": true,
       "group": "Abstract vs Conclusion",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "operational_alignment": {
@@ -508,8 +516,8 @@
       "counted": true,
       "group": "Abstract vs Conclusion",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "evidence_consistency": {
@@ -522,8 +530,8 @@
       "counted": true,
       "group": "Abstract vs Conclusion",
       "group_size": 1,
-      "category_points": 9.0909,
       "category_points_lost": 0.0,
+      "category_points": 9.0909,
       "overall_points_lost": 0.0
      },
      "logical_support": {
@@ -536,8 +544,8 @@
       "counted": true,
       "group": "Abstract vs Conclusion",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      }
     },
@@ -592,8 +600,8 @@
       "rating": 0.7231,
       "kind": "flow",
       "counted": true,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "operational_alignment": {
@@ -604,8 +612,8 @@
       "rating": 0.6977,
       "kind": "flow",
       "counted": true,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "evidence_consistency": {
@@ -625,8 +633,8 @@
       "rating": 0.7071,
       "kind": "flow",
       "counted": true,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      }
     },
@@ -683,8 +691,8 @@
       "counted": true,
       "group": "Conclusion vs Introduction",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "operational_alignment": {
@@ -697,8 +705,8 @@
       "counted": true,
       "group": "Conclusion vs Introduction",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "evidence_consistency": {
@@ -711,8 +719,8 @@
       "counted": true,
       "group": "Conclusion vs Introduction",
       "group_size": 1,
-      "category_points": 9.0909,
       "category_points_lost": 0.0,
+      "category_points": 9.0909,
       "overall_points_lost": 0.0
      },
      "logical_support": {
@@ -725,8 +733,8 @@
       "counted": true,
       "group": "Conclusion vs Introduction",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      }
     },
@@ -781,8 +789,8 @@
       "rating": 0.6417,
       "kind": "flow",
       "counted": true,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "operational_alignment": {
@@ -793,8 +801,8 @@
       "rating": 0.6417,
       "kind": "flow",
       "counted": true,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "evidence_consistency": {
@@ -814,8 +822,8 @@
       "rating": 0.5985,
       "kind": "flow",
       "counted": true,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      }
     },
@@ -870,8 +878,8 @@
       "rating": 0.7385,
       "kind": "flow",
       "counted": true,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "operational_alignment": {
@@ -882,8 +890,8 @@
       "rating": 0.7169,
       "kind": "flow",
       "counted": true,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "evidence_consistency": {
@@ -894,8 +902,8 @@
       "rating": 0.7971,
       "kind": "flow",
       "counted": true,
-      "category_points": 9.0909,
       "category_points_lost": 0.0,
+      "category_points": 9.0909,
       "overall_points_lost": 0.0
      },
      "logical_support": {
@@ -906,8 +914,8 @@
       "rating": 0.7492,
       "kind": "flow",
       "counted": true,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      }
     },
@@ -964,8 +972,8 @@
       "counted": true,
       "group": "Discussion vs Methodology",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "operational_alignment": {
@@ -978,8 +986,8 @@
       "counted": true,
       "group": "Discussion vs Methodology",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "evidence_consistency": {
@@ -992,8 +1000,8 @@
       "counted": true,
       "group": "Discussion vs Methodology",
       "group_size": 1,
-      "category_points": 9.0909,
       "category_points_lost": 0.0,
+      "category_points": 9.0909,
       "overall_points_lost": 0.0
      },
      "logical_support": {
@@ -1006,8 +1014,8 @@
       "counted": true,
       "group": "Discussion vs Methodology",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      }
     },
@@ -1064,8 +1072,8 @@
       "counted": true,
       "group": "Conclusion vs Methodology",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "operational_alignment": {
@@ -1078,8 +1086,8 @@
       "counted": true,
       "group": "Conclusion vs Methodology",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "evidence_consistency": {
@@ -1092,8 +1100,8 @@
       "counted": true,
       "group": "Conclusion vs Methodology",
       "group_size": 1,
-      "category_points": 9.0909,
       "category_points_lost": 0.0,
+      "category_points": 9.0909,
       "overall_points_lost": 0.0
      },
      "logical_support": {
@@ -1106,8 +1114,8 @@
       "counted": true,
       "group": "Conclusion vs Methodology",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      }
     },
@@ -1162,8 +1170,8 @@
       "rating": 0.6491,
       "kind": "flow",
       "counted": true,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "operational_alignment": {
@@ -1174,8 +1182,8 @@
       "rating": 0.627,
       "kind": "flow",
       "counted": true,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "evidence_consistency": {
@@ -1186,8 +1194,8 @@
       "rating": 0.7418,
       "kind": "flow",
       "counted": true,
-      "category_points": 9.0909,
       "category_points_lost": 0.0,
+      "category_points": 9.0909,
       "overall_points_lost": 0.0
      },
      "logical_support": {
@@ -1198,8 +1206,8 @@
       "rating": 0.6608,
       "kind": "flow",
       "counted": true,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      }
     },
@@ -1256,8 +1264,8 @@
       "counted": true,
       "group": "Conclusion vs Results",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "operational_alignment": {
@@ -1270,8 +1278,8 @@
       "counted": true,
       "group": "Conclusion vs Results",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "evidence_consistency": {
@@ -1284,8 +1292,8 @@
       "counted": true,
       "group": "Conclusion vs Results",
       "group_size": 1,
-      "category_points": 9.0909,
       "category_points_lost": 0.0,
+      "category_points": 9.0909,
       "overall_points_lost": 0.0
      },
      "logical_support": {
@@ -1298,8 +1306,8 @@
       "counted": true,
       "group": "Conclusion vs Results",
       "group_size": 1,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      }
     },
@@ -1354,8 +1362,8 @@
       "rating": 0.442,
       "kind": "flow",
       "counted": true,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "operational_alignment": {
@@ -1366,8 +1374,8 @@
       "rating": 0.4356,
       "kind": "flow",
       "counted": true,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      },
      "evidence_consistency": {
@@ -1378,8 +1386,8 @@
       "rating": 0.5058,
       "kind": "flow",
       "counted": true,
-      "category_points": 9.0909,
       "category_points_lost": 0.0,
+      "category_points": 9.0909,
       "overall_points_lost": 0.0
      },
      "logical_support": {
@@ -1390,8 +1398,8 @@
       "rating": 0.4169,
       "kind": "flow",
       "counted": true,
-      "category_points": 7.6923,
       "category_points_lost": 0.0,
+      "category_points": 7.6923,
       "overall_points_lost": 0.0
      }
     },
@@ -1400,7 +1408,7 @@
   }
  ],
  "scoring": {
-  "scoring_version": "scoring-2026-11-29.9",
+  "scoring_version": "scoring-2026-11-30",
   "no_score": false,
   "severity_rulebook": {
    "Critical": "Both sections are quoted and the two statements cannot both be true about the same study (for example a different sample size, design or answer to an objective), or the two sections are about different studies. Earns 0 of the point.",
@@ -1438,7 +1446,7 @@
   "limitations": [],
   "score_cap": {
    "score": 69.0,
-   "uncapped": 99.0,
+   "uncapped": 93.0,
    "applied": true,
    "grade": "Critical",
    "ceiling": 69.0,
@@ -1446,7 +1454,7 @@
    "pairs": [
     "P2"
    ],
-   "note": "Overall Score: 69% (Capped from 99% due to Critical finding in P2)"
+   "note": "Overall Score: 69% (Capped from 93% due to Critical finding in P2)"
   },
   "caps": [
    {

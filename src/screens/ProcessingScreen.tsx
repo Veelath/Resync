@@ -4,7 +4,7 @@ import { LottieLoader } from '../components/LottieLoader';
 import { askForDesktopAlerts, desktopAlertsState } from '../components/ScanNotifications';
 import type { Screen } from '../lib/appTypes';
 import { getScanStatus, subscribeScanStatus } from '../services/api';
-import { estimatedProgress, failureTitle } from '../lib/scanWait';
+import { estimatedProgress, failureTitle, scanProgress } from '../lib/scanWait';
 import './processing-screen.css';
 
 const steps = [
@@ -20,7 +20,9 @@ export function ProcessingScreen({ onNavigate, outcome, startedAt, words, sendin
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
   const [progress, setProgress] = useState(() => estimatedProgress(Date.now() - startedAt));
-  useEffect(() => { setProgress(previous => status?.completed ? 100 : Math.max(previous, estimatedProgress(now - startedAt))); }, [now, startedAt, status?.completed]);
+  // The backend's real progress when it reports one; the time curve only before that (an older backend, or right after a restart).
+  // The time curve alone crawled for minutes and then jumped from about 30% to 100% when a short scan finished.
+  useEffect(() => { setProgress(previous => status?.completed ? 100 : Math.max(previous, scanProgress(status?.progress, now - startedAt))); }, [now, startedAt, status?.completed, status?.progress]);
   const active = sending ? { label: 'Sending your manuscript', detail: 'Please keep this page open while your manuscript is sent.' } : { label: 'Your scan is in progress', detail: 'We will let you know when your report is ready.' };
   const info = sending ? null : outcome?.kind === 'info' ? outcome.message : status?.info || status?.message;
 

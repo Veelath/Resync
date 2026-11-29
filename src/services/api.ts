@@ -100,6 +100,8 @@ export interface ScanStatusNotice {
   level: 'info' | 'wait';
   completed?: boolean;
   elapsedSeconds?: number | null;
+  /** How far the scan really is (0-99), from the backend's steps; null when the backend does not know (older backend, restart). */
+  progress?: number | null;
   reconnecting?: boolean;
   info?: string;
   failure?: { message: string; kind?: string; scanId: string };
@@ -136,6 +138,7 @@ function readScanStatus(job: unknown): ScanStatusNotice | null {
   return {
     message: scanStatusMessage(message),
     elapsedSeconds: typeof record.elapsed_seconds === 'number' ? record.elapsed_seconds : null,
+    progress: typeof record.progress === 'number' ? record.progress : null,
     level: record.status_message_level === 'wait' ? 'wait' : 'info',
   };
 }

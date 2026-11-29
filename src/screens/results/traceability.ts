@@ -3,7 +3,7 @@
 import type { ComparedPassage, DimensionBreakdown, DimensionName, ManuscriptFlowPair, TraceCheck, V7ScanResponse } from '../../services/v7Result';
 
 /** The scoring rules this app explains (backend services/v7_scan.SCORING_VERSION). Bump both together. */
-export const CURRENT_SCORING_VERSION = 'scoring-2026-11-29.9';
+export const CURRENT_SCORING_VERSION = 'scoring-2026-11-30';
 
 /** Which scoring rules a report was made with, in words, and whether they are older than the current ones. */
 export function scoringVersionNote(result: Pick<V7ScanResponse, 'scoring'>): { text: string; outdated: boolean } {
@@ -26,11 +26,21 @@ const fmt2 = (value: number) => String(Number(value.toFixed(2)));
 
 /** True when the area was scored as points earned / checks counted (scoring-2026-11-29.2 and later). */
 export const pointsOverChecks = (entry: AreaEntry) => entry.basis === 'points_over_checks';
+/** scoring-2026-11-30: each area starts at 100 and every verified problem costs a fixed amount, however long the paper is. */
+export const fixedCost = (entry: AreaEntry) => entry.basis === 'fixed_cost';
+export const PROBLEM_COST = { Critical: 30, Moderate: 15, Minor: 5 } as const;
 
 /** The area's calculation with its real numbers, in the formula the report was scored with:
  *  points / checks for current reports, the average of the two kinds' rates for reports scored before scoring-2026-11-29.2. */
 export function areaFormula(entry: AreaEntry): string | null {
   if (typeof entry.score !== 'number') return null;
+  if (fixedCost(entry)) {
+    // "100 − 30 (Critical) − 5 (Minor) = 65%": every problem found, then what the estimated checks lost, if any.
+    const costs = (entry.deductions ?? []).map(d => `${fmt2(d.points)} (${d.severity})`);
+    const estimated = Math.max(0, (entry.penalty ?? 0) - (entry.deductions ?? []).reduce((sum, d) => sum + d.points, 0));
+    if (estimated > 0.005) costs.push(`${fmt2(estimated)} (estimated)`);
+    return costs.length ? `100 − ${costs.join(' − ')} = ${fmt2(entry.score)}%` : `100 − 0 = ${fmt2(entry.score)}%`;
+  }
   const flow = entry.flow?.items ? entry.flow : null;
   const cross = entry.cross?.items ? entry.cross : null;
   if (!flow && !cross) return null;

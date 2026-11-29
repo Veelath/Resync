@@ -1,6 +1,6 @@
 import { Fragment, useEffect } from 'react';
 import type { DimensionBreakdown, DimensionName, ManuscriptFlowPair, V7ScanResponse } from '../../services/v7Result';
-import { RULE_LABELS, areaFormula, pointsOverChecks, points as pointText } from './traceability';
+import { RULE_LABELS, areaFormula, fixedCost, pointsOverChecks, points as pointText } from './traceability';
 import { sectionDisplayName } from './recommendationPresentation';
 import { titleCase } from '../../lib/manuscriptBlocks';
 
@@ -120,11 +120,16 @@ export function BarLegend({ unknown = false }: { unknown?: boolean }) {
 
 /** One counted check in an area: the two parts, in plain words what it earned, and (for parts that must agree) how many pairs of the
  *  same kind it stands for. Pairs of the same kind are not listed one by one: they count once, at the lowest result. */
-function PairLine({ pair, check, kind, nameOf, alsoCovers = [] }: { pair: ManuscriptFlowPair; check: NonNullable<ManuscriptFlowPair['score_trace']>['checks'][DimensionName]; kind: Kind; nameOf: (value: string) => string; alsoCovers?: ManuscriptFlowPair[] }) {
+function PairLine({ pair, check, kind, nameOf, alsoCovers = [], fixed = false }: { pair: ManuscriptFlowPair; check: NonNullable<ManuscriptFlowPair['score_trace']>['checks'][DimensionName]; kind: Kind; nameOf: (value: string) => string; alsoCovers?: ManuscriptFlowPair[]; fixed?: boolean }) {
   const credit = check!.credit ?? 0;
-  const result = credit >= 1 ? { text: 'Full point', cls: 'bg-emerald-50 text-emerald-700' }
-    : credit > 0 ? { text: `${pointText(credit)} of 1 point`, cls: 'bg-amber-50 text-amber-800' }
-      : { text: 'No point', cls: 'bg-rose-50 text-rose-700' };
+  const cost = check!.category_points_lost ?? 0;
+  // Fixed cost (scoring-2026-11-30): what the check took off the area; before, what part of one point it earned.
+  const result = fixed
+    ? cost > 0.005 ? { text: `−${pointText(cost)}`, cls: check!.severity === 'Critical' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800' }
+      : { text: 'No problem', cls: 'bg-emerald-50 text-emerald-700' }
+    : credit >= 1 ? { text: 'Full point', cls: 'bg-emerald-50 text-emerald-700' }
+      : credit > 0 ? { text: `${pointText(credit)} of 1 point`, cls: 'bg-amber-50 text-amber-800' }
+        : { text: 'No point', cls: 'bg-rose-50 text-rose-700' };
   return <li className="flex items-start justify-between gap-3 py-2 text-[12.5px]">
     <span className="min-w-0">
       <span className="font-semibold text-[#0b0f3d]">{nameOf(pair.section_a)} {kind === 'cross' ? '↔' : '→'} {nameOf(pair.section_b)}</span>
@@ -155,7 +160,9 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
   const flowChecks = flowRows.filter(row => row.check!.counted);
   const crossChecks = crossRows.filter(row => row.check!.counted);
   const counted = [...flowChecks, ...crossChecks];
-  const lost = counted.filter(row => (row.check!.credit ?? 0) < 1);
+  const fixed = fixedCost(entry);
+  // With fixed costs every problem costs, also one found in a far-apart pair that its group's representative stands for.
+  const lost = fixed ? rows.filter(row => (row.check!.category_points_lost ?? 0) > 0.005) : counted.filter(row => (row.check!.credit ?? 0) < 1);
   const coveredBy = (pair: ManuscriptFlowPair) => crossRows.filter(row => row.check!.represented_by === `P${pair.order}`).map(row => row.pair);
   const n = entry.flow?.items ?? 0;
   const g = entry.cross?.items ?? 0;
@@ -180,8 +187,12 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
           <li><b className="text-[#0b0f3d]">{g}</b> {g === 1 ? 'check' : 'checks'} of parts that must agree <span className="text-gray-500">{farPairs > g ? `(${farPairs} pairs; pairs with the same two roles count once)` : '(such as Objectives and Conclusion)'}</span></li>
           {skipped.length > 0 && <li className="text-gray-500">{skipped.length} {skipped.length === 1 ? 'pair was' : 'pairs were'} not counted here: {name === 'evidence_consistency' ? 'no numbers to compare' : 'too little to judge'}.</li>}
         </ul>
-        <p className="mt-2 text-[13px]">Each check can earn <b className="text-[#0b0f3d]">1 point</b>: 1 if the parts agree, 0.5 for a small difference, 0.25 for a mismatch, 0 for a serious one. A missing link is only a writing tip and keeps its point.</p>
-        {current
+        {fixed
+          ? <p className="mt-2 text-[13px]">The area starts at <b className="text-[#0b0f3d]">100</b>. Every problem found costs a fixed amount, however long the paper is: <b className="text-[#0b0f3d]">Critical −30, Moderate −15, Minor −5</b>. A missing link is only a writing tip and costs nothing.</p>
+          : <p className="mt-2 text-[13px]">Each check can earn <b className="text-[#0b0f3d]">1 point</b>: 1 if the parts agree, 0.5 for a small difference, 0.25 for a mismatch, 0 for a serious one. A missing link is only a writing tip and keeps its point.</p>}
+        {fixed
+          ? <p className="mt-2 text-[15px] font-extrabold tabular-nums text-[#0b0f3d]">{areaFormula(entry)}</p>
+          : current
           ? <p className="mt-2 text-[15px] font-extrabold tabular-nums text-[#0b0f3d]">{formatPoints(earned)} of {total} points = {formatPercent(score)}%</p>
           : <p className="mt-2 text-[14px] font-bold tabular-nums text-[#0b0f3d]">{areaFormula(entry)} <span className="block text-xs font-normal text-gray-500">Older report: the two kinds of checks counted for half each.</span></p>}
         <div className="mt-2 h-3 w-full overflow-hidden rounded-full bg-gray-200" role="img" aria-label={`Score ${formatPercent(score)} percent`}>
@@ -193,20 +204,20 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
       {rows.length > 0 && <section className="mt-4 space-y-3">
         {lost.length > 0 && <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-gray-500">Where points were lost ({lost.length})</p>
-          <ul className="divide-y divide-[#eeedfb]">{lost.map(({ pair, check }) => <Fragment key={pair.order}><PairLine pair={pair} check={check} kind={check!.kind === 'cross' ? 'cross' : 'flow'} nameOf={nameOf} alsoCovers={coveredBy(pair)} /></Fragment>)}</ul>
+          <ul className="divide-y divide-[#eeedfb]">{lost.map(({ pair, check }) => <Fragment key={pair.order}><PairLine pair={pair} check={check} kind={check!.kind === 'cross' ? 'cross' : 'flow'} nameOf={nameOf} alsoCovers={coveredBy(pair)} fixed={fixed} /></Fragment>)}</ul>
         </div>}
-        {!lost.length && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-[12.5px] font-semibold text-emerald-800">Every check in this area earned its full point.</p>}
+        {!lost.length && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-[12.5px] font-semibold text-emerald-800">{fixed ? 'No problem was found in this area.' : 'Every check in this area earned its full point.'}</p>}
         {counted.length > 0 && <p className="text-[11.5px] leading-relaxed text-gray-500">All {counted.length} checks, by kind. Parts far apart that play the same roles (for example the abstract and each results part) count as one check, at the lowest result, so one problem is not counted many times.</p>}
         {([['Parts next to each other', flowChecks, 'flow'], ['Parts that must agree', crossChecks, 'cross']] as const).map(([title, list, kind]) => list.length > 0 && (
           <details key={kind} className="group rounded-xl border border-[#e3e1fa]">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-[12.5px] font-bold text-[#0b0f3d]">
               <span>{title} <span className="font-semibold text-gray-500">({list.length})</span></span>
               <span className="flex items-center gap-2">
-                <span className={`text-[11px] font-semibold ${list.some(row => (row.check!.credit ?? 0) < 1) ? 'text-amber-700' : 'text-emerald-700'}`}>{(() => { const lostHere = list.filter(row => (row.check!.credit ?? 0) < 1).length; return lostHere ? `${lostHere} lost points` : 'all full points'; })()}</span>
+                <span className={`text-[11px] font-semibold ${list.some(row => (row.check!.credit ?? 0) < 1) ? 'text-amber-700' : 'text-emerald-700'}`}>{(() => { const lostHere = list.filter(row => (row.check!.credit ?? 0) < 1).length; return lostHere ? `${lostHere} lost points` : fixed ? 'no problems' : 'all full points'; })()}</span>
                 <svg className="shrink-0 text-[#2b25c8] transition-transform group-open:rotate-180" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
               </span>
             </summary>
-            <ul className="divide-y divide-[#eeedfb] border-t border-[#eeedfb] px-3.5">{list.map(({ pair, check }) => <Fragment key={pair.order}><PairLine pair={pair} check={check} kind={kind} nameOf={nameOf} alsoCovers={kind === 'cross' ? coveredBy(pair) : []} /></Fragment>)}</ul>
+            <ul className="divide-y divide-[#eeedfb] border-t border-[#eeedfb] px-3.5">{list.map(({ pair, check }) => <Fragment key={pair.order}><PairLine pair={pair} check={check} kind={kind} nameOf={nameOf} alsoCovers={kind === 'cross' ? coveredBy(pair) : []} fixed={fixed} /></Fragment>)}</ul>
           </details>
         ))}
       </section>}

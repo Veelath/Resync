@@ -10,6 +10,10 @@ export const docxMessage = (name: string) => /\.doc$/i.test(name)
   : 'Only Word .docx files or a Google Docs link are accepted.';
 // shortcut: estimate uses elapsed time, replace it when the server reports progress.
 export const estimatedProgress = (elapsedMs: number) => Math.min(95, 1 + Math.floor(94 * (1 - Math.exp(-Math.max(0, elapsedMs) / 300000))));
+/** What the bar shows while a scan runs: the backend's real progress when it has one (never above 99 until the report is ready),
+ *  otherwise the time curve. */
+export const scanProgress = (serverProgress: number | null | undefined, elapsedMs: number) =>
+  typeof serverProgress === 'number' ? Math.max(1, Math.min(99, Math.round(serverProgress))) : estimatedProgress(elapsedMs);
 export const backoffMs = (failures: number) => [5000, 10000, 20000, 30000][Math.min(Math.max(failures - 1, 0), 3)];
 export const waitState = (now: number, started: number, unreachableSince: number | null) => now - started >= MAX_POLL_MS ? 'ceiling' : unreachableSince !== null && now - unreachableSince >= UNREACHABLE_MS ? 'unreachable' : 'waiting';
 export const notFoundIsFinal = (now: number, started: number) => now - started >= NOT_FOUND_GRACE_MS;

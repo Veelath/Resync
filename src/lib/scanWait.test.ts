@@ -45,3 +45,11 @@ test('explains old Word files and other unsupported file types', () => {
 });
 
 test('estimated progress rises and stays below completion', () => { assert.equal(estimatedProgress(0), 1); assert.ok(estimatedProgress(60000) > estimatedProgress(1000)); assert.equal(estimatedProgress(99999999), 95); });
+
+test('the bar follows the backend progress when it has one, and the time curve otherwise', async () => {
+  // 2026-11-30: the time curve alone stood near 30% after two minutes, then jumped to 100% when a short scan finished.
+  const { scanProgress } = await import('./scanWait');
+  assert.equal(scanProgress(62, 120000), 62);
+  assert.equal(scanProgress(100, 1000), 99);          // 100 only once the report is ready
+  assert.equal(scanProgress(null, 0), 1);             // older backend: the time curve
+});
