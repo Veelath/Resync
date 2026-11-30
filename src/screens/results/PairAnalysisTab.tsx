@@ -6,7 +6,7 @@ import type { ComparedPassage, ManuscriptFlowPair, ObjectiveAim, ObjectiveTrace,
 import type { Placement } from '../../lib/sectionNavigation';
 import { sectionDisplayName } from './recommendationPresentation';
 import { titleCase } from '../../lib/manuscriptBlocks';
-import { checkRows, pairVerdict, passageWhere, points, STATUS_LABELS, type Tone } from './traceability';
+import { pairVerdict, passageWhere, type Tone } from './traceability';
 
 export const TONE_CLASSES: Record<Tone, string> = {
   red: 'bg-rose-50 text-rose-800 ring-rose-200', orange: 'bg-orange-50 text-orange-800 ring-orange-200', blue: 'bg-sky-50 text-sky-800 ring-sky-200',
@@ -34,8 +34,6 @@ function PairCard({ pair, result, open, onToggle, onShowPassage, onOpenTrace }: 
 }) {
   const nameOf = (name: string) => sectionDisplayName(name, result.manuscript_sections ?? []);
   const verdict = pairVerdict(pair);
-  const id = pair.pair_id ?? `P${pair.order}`;
-  const lost = pair.score_trace?.points_lost ?? 0;
   const finding = pair.explanation?.highlighted_inconsistencies?.[0];
   const passages = pair.compared_passages;
   return <article data-pair-trace={pair.order} className={`rounded-2xl border bg-white ${open ? 'border-[#b9b6f2] shadow-[0_0_0_3px_rgba(43,37,200,.08)]' : 'border-[#e3e1fa]'}`}>
@@ -46,29 +44,16 @@ function PairCard({ pair, result, open, onToggle, onShowPassage, onOpenTrace }: 
     </button>
     {open && <div className="space-y-3 border-t border-[#eeedfb] px-3.5 pb-3.5 pt-3 text-[13px] leading-snug text-[#303746]">
       {pair.relationship_checked && <p><b className="text-[#0b0f3d]">What we checked:</b> {pair.relationship_checked}</p>}
-      {lost > 0 && <p className="text-[12px] text-rose-800">This cost your score {points(lost)} {lost === 1 ? 'point' : 'points'}.</p>}
       {finding && <div className="rounded-xl border border-rose-100 bg-rose-50/60 p-3">
         <p className="font-bold text-[#0b0f3d]">{finding.what}</p>
         <p className="mt-0.5 text-[12.5px]">{finding.why}</p>
-        {pair.explanation?.severity_rule && <p className="mt-1.5 text-[11.5px] text-gray-600"><b>Why {pair.severity}:</b> {pair.explanation.severity_rule.replace(/^\w+:\s*/, '')}</p>}
+        {pair.explanation?.severity_rule && <p className="mt-1.5 text-[11.5px] text-gray-600"><b>Why {pair.severity}:</b> {pair.explanation.severity_rule.replace(/^\w+:\s*/, '').replace(/\s*Costs its area \d+ points\.?/, '')}</p>}
       </div>}
       {passages && <div className="space-y-2">
         <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-gray-500">The text we read</p>
         {(['section_a', 'section_b'] as const).map(side => <Fragment key={side}><Passage passage={passages[side]} label={side === 'section_a' ? 'First' : 'Second'}
           onShow={onShowPassage && passages[side].text ? () => onShowPassage(passages[side].section, passages[side].text!, passages[side].part) : undefined} /></Fragment>)}
       </div>}
-      {pair.score_trace && <details className="rounded-xl bg-[#f6f7fb] px-3 py-2">
-        <summary className="cursor-pointer text-[12px] font-bold text-[#2b25c8]">Show the points in each area</summary>
-        <table className="w-full text-[12px]">
-          <thead><tr className="text-left text-[10.5px] uppercase tracking-wide text-gray-500"><th className="py-1 font-semibold">Category</th><th className="py-1 font-semibold">Rule</th><th className="py-1 text-right font-semibold">Points</th></tr></thead>
-          <tbody>{checkRows(pair).map(row => <tr key={row.name} className="border-t border-gray-100 align-top">
-            <td className="py-1.5 pr-2 font-semibold text-[#0b0f3d]">{row.label}</td>
-            <td className="py-1.5 pr-2">{row.rule}{row.check && !row.check.counted && <span className="block text-[11px] text-gray-500">{row.note || STATUS_LABELS[row.check.status]}</span>}{row.check?.counted && row.note && <span className="block text-[11px] text-gray-500">{row.note}</span>}</td>
-            <td className={`py-1.5 text-right tabular-nums font-bold ${row.check?.counted && (row.check.credit ?? 1) < 1 ? 'text-rose-700' : 'text-[#0b0f3d]'}`}>{row.check?.counted ? `${points(row.check.credit)} / 1` : '—'}</td>
-          </tr>)}</tbody>
-        </table>
-      </details>}
-      <button type="button" onClick={() => onOpenTrace(pair.order)} className="text-xs font-bold text-gray-500 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">Full details ({id})</button>
     </div>}
   </article>;
 }
@@ -96,8 +81,10 @@ const order = (tone: string) => ['red', 'orange', 'blue', 'grey', 'green', 'indi
 const PLAIN: Record<string, { text: string; icon: string; cls: string }> = {
   Critical: { text: 'Serious problem', icon: '✕', cls: 'text-rose-700' },
   Moderate: { text: 'Problem', icon: '!', cls: 'text-orange-700' },
-  Minor: { text: 'Small problem', icon: '!', cls: 'text-sky-700' },
-  'Loose link (Minor)': { text: 'Needs a linking sentence', icon: '!', cls: 'text-sky-700' },
+  Minor: { text: 'Small problem', icon: '●', cls: 'text-sky-700' },
+  'Missing link': { text: 'Needs a linking sentence', icon: '↔', cls: 'text-sky-700' },
+  'Missing link (tip)': { text: 'Needs a linking sentence', icon: '↔', cls: 'text-sky-700' },
+  'Loose link (Minor)': { text: 'Needs a linking sentence', icon: '↔', cls: 'text-sky-700' },
   'Not AI-reviewed': { text: 'Not fully checked', icon: '?', cls: 'text-gray-500' },
   'Not rated': { text: 'Too short to check', icon: '–', cls: 'text-gray-500' },
   'No issue found': { text: 'Fine', icon: '✓', cls: 'text-emerald-700' },
@@ -165,7 +152,6 @@ export function PairAnalysisTab({ result, onShowPassage, onOpenTrace }: {
         </div>;
       })}
     </CheckedList>}
-    <button type="button" onClick={() => onOpenTrace(null)} className="text-xs font-semibold text-gray-500 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">How the score was worked out</button>
   </div>;
 }
 
