@@ -46,8 +46,8 @@ test('P1 in the PDF earns what the score counts: 4 of 4 (a missing link is a wri
 
 test('a report says which scoring rules made it, and flags older ones', () => {
   assert.equal(scan.scoring!.scoring_version, CURRENT_SCORING_VERSION);
-  assert.deepEqual(scoringVersionNote(scan), { text: 'Scored with the Resync rules of 30 Nov 2026 (scoring-2026-11-30.3).', outdated: false });
-  assert.equal(scoringVersionNote({ scoring: { ...scan.scoring!, scoring_version: 'scoring-2026-11-30.2' } }).outdated, true);   // before missing links cost points
+  assert.deepEqual(scoringVersionNote(scan), { text: 'Scored with the Resync rules of 30 Nov 2026 (scoring-2026-11-30.4).', outdated: false });
+  assert.equal(scoringVersionNote({ scoring: { ...scan.scoring!, scoring_version: 'scoring-2026-11-30.3' } }).outdated, true);   // before the missing-part check
   assert.equal(scoringVersionNote({ scoring: { ...scan.scoring!, scoring_version: 'scoring-2026-11-28' } }).outdated, true);
   assert.equal(scoringVersionNote({ scoring: undefined }).outdated, true);
 });
