@@ -15,7 +15,9 @@ export interface RecommendationItem {
   section?: string;
   quote: string | null;
   issue?: string;
-  kind?: 'edit' | 'add';
+  kind?: 'edit' | 'add' | 'note';
+  /** Where the finding came from (a fixed rule, or the AI review), shown on the card. */
+  foundBy?: string;
   placement?: 'start' | 'end';
   /** For a sentence to add: the existing sentence it goes right after (end) or right before (start). */
   anchor?: string;
@@ -168,10 +170,12 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
   const collapsible = !!onSelect && !alwaysOpen;
   // Only what a student needs: the problem, one line on what exactly is wrong, and how serious it is (2026-11-30: the chips,
   // point costs and "X says" lines repeated the same thing several times).
+  const foundBy = items.map(item => item.foundBy).find(Boolean);
   const head = <>
     <p className={`text-[11px] font-bold ${tag.cls}`}>{tag.text}</p>
     <h3 className="text-lg font-extrabold leading-snug text-[#0b0f3d]">{title}</h3>
     <p className="text-sm leading-snug text-[#4b5275]">{why}</p>
+    {foundBy && <p className="text-[11.5px] leading-snug text-gray-500"><span className="font-semibold text-gray-600">Found by:</span> {foundBy.replace(/\s*\(fixed rule\)$/, '')}{/\(fixed rule\)$/.test(foundBy) ? ' · a fixed rule, the same on every scan' : ''}</p>}
   </>;
   const frame = `space-y-3 rounded-2xl border bg-white p-4 ${!!onSelect && selected ? 'border-[#2b25c8] shadow-[0_0_0_3px_rgba(43,37,200,.14)]' : 'border-[#e3e1fa] shadow-[0_1px_3px_rgba(26,31,204,.06)]'}`;
   if (collapsible && !selected) {
@@ -198,6 +202,15 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
                   {item.anchor && <p className="text-xs text-gray-500">Goes {item.placement === 'start' ? 'right before' : 'right after'} <span className="font-serif text-gray-700">“{clip(item.anchor.trim(), 90)}”</span></p>}
                   {(linkedIds.has(`${pair.order}:${item.id}`) || (onShowPlacement && item.section && item.placement)) && <button type="button" onClick={() => linkedIds.has(`${pair.order}:${item.id}`) ? onShowInManuscript(item.id) : onShowPlacement?.(item.section!, item.placement!, sentence)} className={outlineButton}>Show me where</button>}
                 </div>
+              : item.kind === 'note'
+              ? <>
+                  {/* Something to report or answer (an objective with no result): no sentence can be swapped in, so the step is said plainly. */}
+                  <p className="text-[12px] font-bold text-[#0b0f3d]">{item.section ? <>In {nameOf(item.section)}:</> : 'In your paper:'}</p>
+                  {item.quote ? <p className="rounded-lg bg-[#f6f7fb] px-3 py-2 font-serif text-[13px] text-gray-700">“{clip(item.quote, 200)}”</p> : null}
+                  <p className="text-[12px] font-bold text-[#0b0f3d]">What to do:</p>
+                  <p className="rounded-lg border-l-4 border-amber-500 bg-amber-50 px-3 py-2.5 text-[13.5px] leading-relaxed text-[#4a3407]">{sentence}</p>
+                  {(linkedIds.has(`${pair.order}:${item.id}`) || (onShowPlacement && item.section)) && <button type="button" onClick={() => linkedIds.has(`${pair.order}:${item.id}`) ? onShowInManuscript(item.id) : onShowPlacement?.(item.section!, 'start')} className={outlineButton}>Show me where</button>}
+                </>
               : <>
                   <p className="text-[12px] font-bold text-[#0b0f3d]">{item.section ? <>In {nameOf(item.section)}, change:</> : 'Change:'}</p>
                   {item.quote ? <p className="rounded-lg bg-[#f6f7fb] px-3 py-2 font-serif text-[13px] text-gray-700">“{clip(item.quote, 200)}”</p> : null}

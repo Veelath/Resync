@@ -48,9 +48,14 @@ export interface ScoringInfo {
   caps?: { grade: string; ceiling: number; band: string }[];
   formula: string;
 }
+export interface ObjectiveAim { kind: 'general' | 'abstract' | 'specific'; number: string | null; text: string; section: string; terms: string[];
+  found: { methods: boolean | null; results: boolean | null; conclusion: boolean | null }; answered: boolean | null }
+export interface ObjectiveTrace { aims: ObjectiveAim[]; sections: { methods: string[]; results: string[]; conclusion: string[] } }
 export interface PairingInfo {
   /** The sentence stating the paper's general objective and the section it is in, found by its wording (services/objectives.py). */
   general_objective?: { section: string; sentence: string } | null;
+  /** Every stated aim and where its key terms were found (services/objective_trace.py). Missing in older reports. */
+  objective_trace?: ObjectiveTrace;
   rules_version: string;
   chosen_by: string;
   neighbour_rule: string;
@@ -133,7 +138,10 @@ export interface V7Recommendation {
   pair_order: number;
   original_sentence: string | null;
   issue?: string;
-  kind?: 'edit' | 'add';
+  /** edit: replace a sentence; add: a linking sentence; note: something to report that no single sentence can carry. */
+  kind?: 'edit' | 'add' | 'note';
+  /** Where the finding came from: a named fixed rule, or the AI review of the two parts. Missing in older reports. */
+  found_by?: string;
   placement?: 'start' | 'end';
   /** For a linking sentence to add: the prose sentence it goes right after ("end") or right before ("start"). */
   anchor_sentence?: string;

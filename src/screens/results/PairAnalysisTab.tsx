@@ -2,7 +2,7 @@
 // and what it earned in each category. Each pair opens on demand; "Full trace" opens the detailed traceability view.
 import { CheckedList, checkedCounts } from './CheckedSummary';
 import { Fragment, useState, type ReactNode } from 'react';
-import type { ComparedPassage, ManuscriptFlowPair, V7ScanResponse } from '../../services/v7Result';
+import type { ComparedPassage, ManuscriptFlowPair, ObjectiveAim, ObjectiveTrace, V7ScanResponse } from '../../services/v7Result';
 import type { Placement } from '../../lib/sectionNavigation';
 import { sectionDisplayName } from './recommendationPresentation';
 import { titleCase } from '../../lib/manuscriptBlocks';
@@ -137,6 +137,7 @@ export function PairAnalysisTab({ result, onShowPassage, onOpenTrace }: {
       <p className="mt-1 font-serif text-[13.5px] leading-relaxed text-[#0b0f3d]">“{objective.sentence}”</p>
       <p className="mt-1 text-[11.5px] text-gray-500">Found in {titleCase(sectionDisplayName(objective.section, result.manuscript_sections ?? []))}. Every part is checked against it, and the parts that must agree include this part compared with the methods, results, discussion, conclusion and abstract.</p>
     </div>}
+    <ObjectiveTraceBox trace={result.pairing?.objective_trace} sections={result.manuscript_sections ?? []} />
     <CheckedList kind="next" title="Part to next part" counts={counts.next} open={openList === 'next'} onToggle={() => toggleList('next')}>
       {neighbours.map(card)}
     </CheckedList>
@@ -157,5 +158,37 @@ export function PairAnalysisTab({ result, onShowPassage, onOpenTrace }: {
       })}
     </CheckedList>}
     <button type="button" onClick={() => onOpenTrace(null)} className="text-xs font-semibold text-gray-500 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">How the score was worked out</button>
+  </div>;
+}
+
+/** The objective-first check: every aim the paper states, and where its key terms were found. An aim with no result is a finding in
+ *  "To fix"; this list is its basis, so a student or panel can see exactly what was looked for and where. */
+export function ObjectiveTraceBox({ trace, sections }: { trace?: ObjectiveTrace; sections: NonNullable<V7ScanResponse['manuscript_sections']> }) {
+  const [open, setOpen] = useState(false);
+  const aims = trace?.aims ?? [];
+  if (!aims.length) return null;
+  const missing = aims.filter(aim => aim.answered === false).length;
+  const label = (aim: ObjectiveAim) => aim.kind === 'general' ? 'General objective' : aim.kind === 'abstract' ? 'Aim in the abstract' : `Objective ${aim.number}`;
+  const mark = (value: boolean | null) => value == null ? <span className="text-gray-400" title="This part was not found in your paper">–</span>
+    : value ? <span className="font-bold text-emerald-600" title="Found">✓</span> : <span className="font-bold text-rose-600" title="Not found">✗</span>;
+  return <div className="rounded-2xl border border-[#e3e1fa] bg-white">
+    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-2.5 rounded-2xl px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8]">
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-bold text-[#0b0f3d]">Objectives traced through your paper <span className="font-normal text-gray-500">({aims.length})</span></span>
+        <span className={`block text-[12px] ${missing ? 'text-rose-700' : 'text-emerald-700'}`}>{missing ? `${missing} ${missing === 1 ? 'objective is' : 'objectives are'} never answered` : 'Every objective is answered in the Results or the Conclusion'}</span>
+      </span>
+      <svg className={`shrink-0 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+    </button>
+    {open && <div className="border-t border-[#eeedfb] px-4 py-3">
+      <p className="text-[11.5px] leading-relaxed text-gray-500">Each objective's key words are looked for in the Methodology, the Results and Discussion, and the Conclusion. An objective found in neither the Results nor the Conclusion is listed in "To fix".</p>
+      <table className="mt-2 w-full text-left text-[12px]">
+        <thead><tr className="text-[10.5px] uppercase tracking-[0.06em] text-gray-500"><th className="py-1 font-semibold">Objective</th><th className="w-12 py-1 text-center font-semibold">Methods</th><th className="w-12 py-1 text-center font-semibold">Results</th><th className="w-14 py-1 text-center font-semibold">Conclusion</th></tr></thead>
+        <tbody className="divide-y divide-[#eeedfb]">{aims.map((aim, index) => <tr key={index} className={aim.answered === false ? 'bg-rose-50/60' : ''}>
+          <td className="py-1.5 pr-2"><span className="font-semibold text-[#0b0f3d]">{label(aim)}</span> <span className="text-gray-600">{aim.text.length > 90 ? `${aim.text.slice(0, 90)}…` : aim.text}</span>
+            <span className="block text-[10.5px] text-gray-400">in {titleCase(sectionDisplayName(aim.section, sections))}</span></td>
+          <td className="text-center">{mark(aim.found.methods)}</td><td className="text-center">{mark(aim.found.results)}</td><td className="text-center">{mark(aim.found.conclusion)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>}
   </div>;
 }

@@ -89,3 +89,17 @@ test('since scoring-2026-11-29.8 a missing link is shown as a tip that costs no 
   assert.match(markup, /Tip: missing link \(no points lost\)/);
   assert.doesNotMatch(markup, /−0\.5 point/);
 });
+
+test('an unanswered objective is a note card that says what to do, and every card says where its finding came from', () => {
+  const objective = { ...pair, severity: 'Moderate', explanation: { ...pair.explanation, highlighted_inconsistencies: [{ section: 'Second', quote: '1.3. marital status?',
+    what: 'Objective 1.3 is never answered', why: 'Objective 1.3 is about "marital status", but the Results and the Conclusion never report it.' }] } } as unknown as ManuscriptFlowPair;
+  const item = { id: 'n1', pair: 1, pairLabel: '', section: 'Second', quote: '1.3. marital status?', kind: 'note' as const,
+    revision: 'Report what the study found about "marital status" in the Results and answer it in the Conclusion, or remove it from the objectives if it was not studied.',
+    foundBy: 'Objective trace: each objective is looked for in the Results, Discussion and Conclusion (fixed rule)' };
+  const markup = renderToStaticMarkup(createElement(PairIssueCard, { ...props, pair: objective, items: [item], severity: 'Moderate', onShowPlacement: () => {} }));
+  assert.match(markup, /<h3[^>]*>Objective 1.3 is never answered<\/h3>/);
+  assert.match(markup, /What to do:/);
+  assert.doesNotMatch(markup, /To:/);                       // no sentence is swapped in for a note
+  assert.match(markup, /Found by:.*Objective trace.*a fixed rule, the same on every scan/);
+  assert.match(markup, /Show me where/);
+});
