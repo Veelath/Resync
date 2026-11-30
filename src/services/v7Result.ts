@@ -2,7 +2,7 @@ import type { CitationReport, AITextIndicatorResponse } from './api';
 
 export type DimensionKey = 'objectives_alignment' | 'methodology_fit' | 'numeric_consistency' | 'claim_support';
 export type DimensionName = 'context_alignment' | 'operational_alignment' | 'evidence_consistency' | 'logical_support';
-export interface DimensionDeduction { order: number | null; section_a: string; section_b: string; severity: 'Critical' | 'Moderate' | 'Minor'; points: number }
+export interface DimensionDeduction { order: number | null; section_a: string; section_b: string; /** 'Missing link' since scoring-2026-11-30.3. */ severity: 'Critical' | 'Moderate' | 'Minor' | 'Missing link'; points: number }
 /** One failed check: a pair of sections that did not pass a category, because the AI review quoted a contradiction or because neighbors were only loosely linked (`rating` is the model's 0 to 1 rating). */
 export interface DimensionFailure { order: number | null; section_a: string; section_b: string; reason: 'contradiction' | 'loose_link' | 'estimate'; /** The scoring rule that decided the points. */ rule?: string; severity: 'Critical' | 'Moderate' | 'Minor' | null; rating: number; /** Points this check earned out of 1, and which kind of check it was. Missing in older reports. */ credit?: number; kind?: 'flow' | 'cross' }
 /** `score` is the percentage of the category's checks that passed. Reports saved before checks were counted carry `baseline`/`penalty` instead of `items`/`passed`/`failures`. */

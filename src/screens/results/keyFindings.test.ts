@@ -41,6 +41,6 @@ test('"To fix" says what was checked for both kinds of pairs (paper 11)', async 
   const { checkedCounts } = await import('./CheckedSummary');
   const scan = JSON.parse(readFileSync(new URL('../../lib/fixtures/paper11_scored.json', import.meta.url), 'utf8'));
   const counts = checkedCounts(scan.manuscript_flow);
-  assert.deepEqual(counts.next, { total: 6, reviewed: counts.next.reviewed, problems: 0, links: 2 });   // P1 and P13: missing links
+  assert.deepEqual(counts.next, { total: 6, reviewed: counts.next.reviewed, problems: 0, links: 1 });   // P13: a missing link (P1 starts at the Abstract, which stands on its own)
   assert.deepEqual(counts.far, { total: 7, reviewed: counts.far.reviewed, problems: 1, links: 0 });     // P2: the Critical conflict
 });

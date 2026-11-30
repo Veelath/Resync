@@ -125,17 +125,29 @@
    "deductions": []
   },
   "logical_support": {
-   "score": 100.0,
+   "score": 97.0,
    "halves": false,
    "items": 13,
-   "passed": 13,
+   "passed": 12,
    "issues": 0,
    "pairs": 13,
-   "failures": [],
+   "failures": [
+    {
+     "order": 13,
+     "section_a": "discussion",
+     "section_b": "conclusion",
+     "reason": "loose_link",
+     "rule": "loose_link",
+     "severity": null,
+     "rating": 0.4169,
+     "credit": 0.5,
+     "kind": "flow"
+    }
+   ],
    "flow": {
     "items": 6,
-    "passed": 6,
-    "credit": 6.0
+    "passed": 5,
+    "credit": 5.5
    },
    "cross": {
     "items": 7,
@@ -145,18 +157,26 @@
     "groups": 7
    },
    "points": {
-    "perfect": 13,
-    "partial": 0,
+    "perfect": 12,
+    "partial": 1,
     "zero": 0,
-    "earned": 13.0,
+    "earned": 12.5,
     "total": 13
    },
    "basis": "fixed_cost",
    "limited": false,
    "estimated": 0,
    "baseline": 100,
-   "penalty": 0.0,
-   "deductions": []
+   "penalty": 3.0,
+   "deductions": [
+    {
+     "order": 13,
+     "section_a": "discussion",
+     "section_b": "conclusion",
+     "severity": "Missing link",
+     "points": 3.0
+    }
+   ]
   }
  },
  "manuscript_flow": [
@@ -185,19 +205,8 @@
    "explanation": {
     "severity": "None",
     "failed_dimension": "none",
-    "also_failed": {},
-    "highlighted_inconsistencies": [],
-    "recommendations": [],
-    "reference_list": [],
-    "coherence_scores": {}
+    "also_failed": {}
    },
-   "pair_weight": 1,
-   "skipped_reason": null,
-   "culprit_sentences": {
-    "section_a": [],
-    "section_b": []
-   },
-   "pair_id": "P1",
    "score_trace": {
     "checks": {
      "context_alignment": {
@@ -238,7 +247,7 @@
      },
      "logical_support": {
       "status": "evaluated",
-      "rule": "loose_link",
+      "rule": "pass_reviewed",
       "credit": 1.0,
       "severity": null,
       "rating": 0.4358,
@@ -277,19 +286,8 @@
    "explanation": {
     "severity": "Critical",
     "failed_dimension": "methodology_fit",
-    "also_failed": {},
-    "highlighted_inconsistencies": [],
-    "recommendations": [],
-    "reference_list": [],
-    "coherence_scores": {}
+    "also_failed": {}
    },
-   "pair_weight": 1,
-   "skipped_reason": null,
-   "culprit_sentences": {
-    "section_a": [],
-    "section_b": []
-   },
-   "pair_id": "P2",
    "score_trace": {
     "checks": {
      "context_alignment": {
@@ -377,19 +375,8 @@
    "explanation": {
     "severity": "None",
     "failed_dimension": "none",
-    "also_failed": {},
-    "highlighted_inconsistencies": [],
-    "recommendations": [],
-    "reference_list": [],
-    "coherence_scores": {}
+    "also_failed": {}
    },
-   "pair_weight": 1,
-   "skipped_reason": null,
-   "culprit_sentences": {
-    "section_a": [],
-    "section_b": []
-   },
-   "pair_id": "P3",
    "score_trace": {
     "checks": {
      "context_alignment": {
@@ -477,19 +464,8 @@
    "explanation": {
     "severity": "None",
     "failed_dimension": "none",
-    "also_failed": {},
-    "highlighted_inconsistencies": [],
-    "recommendations": [],
-    "reference_list": [],
-    "coherence_scores": {}
+    "also_failed": {}
    },
-   "pair_weight": 1,
-   "skipped_reason": null,
-   "culprit_sentences": {
-    "section_a": [],
-    "section_b": []
-   },
-   "pair_id": "P4",
    "score_trace": {
     "checks": {
      "context_alignment": {
@@ -577,19 +553,8 @@
    "explanation": {
     "severity": "None",
     "failed_dimension": "none",
-    "also_failed": {},
-    "highlighted_inconsistencies": [],
-    "recommendations": [],
-    "reference_list": [],
-    "coherence_scores": {}
+    "also_failed": {}
    },
-   "pair_weight": 1,
-   "skipped_reason": null,
-   "culprit_sentences": {
-    "section_a": [],
-    "section_b": []
-   },
-   "pair_id": "P5",
    "score_trace": {
     "checks": {
      "context_alignment": {
@@ -666,19 +631,8 @@
    "explanation": {
     "severity": "None",
     "failed_dimension": "none",
-    "also_failed": {},
-    "highlighted_inconsistencies": [],
-    "recommendations": [],
-    "reference_list": [],
-    "coherence_scores": {}
+    "also_failed": {}
    },
-   "pair_weight": 1,
-   "skipped_reason": null,
-   "culprit_sentences": {
-    "section_a": [],
-    "section_b": []
-   },
-   "pair_id": "P6",
    "score_trace": {
     "checks": {
      "context_alignment": {
@@ -766,19 +720,8 @@
    "explanation": {
     "severity": "None",
     "failed_dimension": "none",
-    "also_failed": {},
-    "highlighted_inconsistencies": [],
-    "recommendations": [],
-    "reference_list": [],
-    "coherence_scores": {}
+    "also_failed": {}
    },
-   "pair_weight": 1,
-   "skipped_reason": null,
-   "culprit_sentences": {
-    "section_a": [],
-    "section_b": []
-   },
-   "pair_id": "P7",
    "score_trace": {
     "checks": {
      "context_alignment": {
@@ -855,19 +798,8 @@
    "explanation": {
     "severity": "None",
     "failed_dimension": "none",
-    "also_failed": {},
-    "highlighted_inconsistencies": [],
-    "recommendations": [],
-    "reference_list": [],
-    "coherence_scores": {}
+    "also_failed": {}
    },
-   "pair_weight": 1,
-   "skipped_reason": null,
-   "culprit_sentences": {
-    "section_a": [],
-    "section_b": []
-   },
-   "pair_id": "P8",
    "score_trace": {
     "checks": {
      "context_alignment": {
@@ -947,19 +879,8 @@
    "explanation": {
     "severity": "None",
     "failed_dimension": "none",
-    "also_failed": {},
-    "highlighted_inconsistencies": [],
-    "recommendations": [],
-    "reference_list": [],
-    "coherence_scores": {}
+    "also_failed": {}
    },
-   "pair_weight": 1,
-   "skipped_reason": null,
-   "culprit_sentences": {
-    "section_a": [],
-    "section_b": []
-   },
-   "pair_id": "P9",
    "score_trace": {
     "checks": {
      "context_alignment": {
@@ -1047,19 +968,8 @@
    "explanation": {
     "severity": "None",
     "failed_dimension": "none",
-    "also_failed": {},
-    "highlighted_inconsistencies": [],
-    "recommendations": [],
-    "reference_list": [],
-    "coherence_scores": {}
+    "also_failed": {}
    },
-   "pair_weight": 1,
-   "skipped_reason": null,
-   "culprit_sentences": {
-    "section_a": [],
-    "section_b": []
-   },
-   "pair_id": "P10",
    "score_trace": {
     "checks": {
      "context_alignment": {
@@ -1147,19 +1057,8 @@
    "explanation": {
     "severity": "None",
     "failed_dimension": "none",
-    "also_failed": {},
-    "highlighted_inconsistencies": [],
-    "recommendations": [],
-    "reference_list": [],
-    "coherence_scores": {}
+    "also_failed": {}
    },
-   "pair_weight": 1,
-   "skipped_reason": null,
-   "culprit_sentences": {
-    "section_a": [],
-    "section_b": []
-   },
-   "pair_id": "P11",
    "score_trace": {
     "checks": {
      "context_alignment": {
@@ -1239,19 +1138,8 @@
    "explanation": {
     "severity": "None",
     "failed_dimension": "none",
-    "also_failed": {},
-    "highlighted_inconsistencies": [],
-    "recommendations": [],
-    "reference_list": [],
-    "coherence_scores": {}
+    "also_failed": {}
    },
-   "pair_weight": 1,
-   "skipped_reason": null,
-   "culprit_sentences": {
-    "section_a": [],
-    "section_b": []
-   },
-   "pair_id": "P12",
    "score_trace": {
     "checks": {
      "context_alignment": {
@@ -1339,19 +1227,8 @@
    "explanation": {
     "severity": "None",
     "failed_dimension": "none",
-    "also_failed": {},
-    "highlighted_inconsistencies": [],
-    "recommendations": [],
-    "reference_list": [],
-    "coherence_scores": {}
+    "also_failed": {}
    },
-   "pair_weight": 1,
-   "skipped_reason": null,
-   "culprit_sentences": {
-    "section_a": [],
-    "section_b": []
-   },
-   "pair_id": "P13",
    "score_trace": {
     "checks": {
      "context_alignment": {
@@ -1393,34 +1270,34 @@
      "logical_support": {
       "status": "evaluated",
       "rule": "loose_link",
-      "credit": 1.0,
+      "credit": 0.5,
       "severity": null,
       "rating": 0.4169,
       "kind": "flow",
       "counted": true,
-      "category_points_lost": 0.0,
-      "category_points": 7.6923,
-      "overall_points_lost": 0.0
+      "category_points_lost": 3.0,
+      "category_points": 4.6923,
+      "overall_points_lost": 0.75
      }
     },
-    "points_lost": 0
+    "points_lost": 0.75
    }
   }
  ],
  "scoring": {
-  "scoring_version": "scoring-2026-11-30.2",
+  "scoring_version": "scoring-2026-11-30.3",
   "no_score": false,
   "severity_rulebook": {
    "Critical": "Both sections are quoted and the two statements cannot both be true about the same study (for example a different sample size, design or answer to an objective), or the two sections are about different studies. Costs its area 30 points.",
    "Moderate": "A specific claim, method, aim or figure is quoted from one section and is clearly inconsistent with, or unsupported by, what the other section says or promises. Costs its area 15 points.",
    "Minor": "A small but real difference in a quoted figure, term or name between the two sections. Costs its area 5 points.",
-   "None": "No quotable inconsistency. A low model rating alone is not an inconsistency. A missing transition between neighbouring sections is a writing tip with a linking sentence to add, and costs nothing."
+   "None": "No quotable inconsistency. A low model rating alone is not an inconsistency. A missing transition between neighbouring sections is not graded either: it costs Logical Support 3 points (at most 3 charged), with a linking sentence to add."
   },
   "check_rules": {
    "contradiction": "An inconsistency was quoted in this category; it costs the area a fixed amount by grade (Critical 30, Moderate 15, Minor 5).",
    "pass_reviewed": "The AI reviewed the pair and found nothing it could quote in this category: full point.",
    "pass_model": "The model rated the pair 0.95 or more, so it counts as consistent without an AI review: full point.",
-   "loose_link": "The two neighbouring sections (each at least 40 words) are only loosely linked as a whole (overall model rating below 0.5) and no transition joins them. A writing tip, recorded in Logical Support only: full point, because nothing disagrees. A linking sentence to add is suggested.",
+   "loose_link": "The two neighbouring sections (each at least 40 words) are only loosely linked as a whole (overall model rating below 0.5) and no transition joins them. Recorded in Logical Support only, where it costs 3 points (at most 3 missing links are charged, the weakest-rated first). A linking sentence to add is suggested.",
    "no_figure_conflict": "Both sections hold figures, but not where the model reads. The headcount comparison, the AI review and the whole-paper check found no conflicting figures: full point.",
    "ai_failed": "The AI review did not finish, so the check rests on the model's rating alone: full point at 0.5 or more, otherwise the rating itself. Marked as an estimate.",
    "subject_not_checked": "The neighbouring sections are very loosely linked (model rating below 0.30), and the check that the two sections are about the same study did not run, so the check rests on the model's rating. Marked as an estimate.",
@@ -1446,7 +1323,7 @@
   "limitations": [],
   "score_cap": {
    "score": 69.0,
-   "uncapped": 93.0,
+   "uncapped": 92.0,
    "applied": true,
    "grade": "Critical",
    "ceiling": 69.0,
@@ -1454,7 +1331,7 @@
    "pairs": [
     "P2"
    ],
-   "note": "Overall Score: 69% (Capped from 93% due to Critical finding in P2)"
+   "note": "Overall Score: 69% (Capped from 92% due to Critical finding in P2)"
   },
   "caps": [
    {

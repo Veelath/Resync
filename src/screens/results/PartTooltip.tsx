@@ -69,7 +69,7 @@ export function PartTooltip({ label, description, color, name, entry, rect, clic
               ? `Category Score = (${formatPercent(pct('flow'))}% + ${formatPercent(pct('cross'))}%) ÷ 2 = ${formatPercent(entry.score as number)}%`
               : `Category Score = (${groupName(name, 'flow')} % + ${groupName(name, 'cross')} %) ÷ 2 = ${formatPercent(entry.score as number)}%`}</p>
           : <p className="mt-1 font-bold tabular-nums text-[#0b0f3d]">Category Score = {formatPercent(entry.score as number)}%</p>}
-        {fixedCost(entry) ? <p className="text-gray-500">Starts at 100; each problem found costs Critical 30, Moderate 15, Minor 5.</p>
+        {fixedCost(entry) ? <p className="text-gray-500">Starts at 100; each problem found costs Critical 30, Moderate 15, Minor 5{name === 'logical_support' ? '; a missing link 3' : ''}.</p>
           : pointsOverChecks(entry) ? <p className="text-gray-500">Points earned ÷ checks counted: every check weighs the same.</p>
           : kinds.length === 2 && <p className="text-gray-500">Older report: each group counted for half.</p>}
         {!exact && <p className="text-amber-900">Older report: part-points were not saved. Scan again to see the exact numbers.</p>}

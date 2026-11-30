@@ -6,7 +6,7 @@ import type { RecommendationCategory } from './categoryColors';
 import { plainText } from './helpers';
 import type { Placement } from '../../lib/sectionNavigation';
 import { cardHeading, sectionDisplayName, severityRank, usablePair, type Sections } from './recommendationPresentation';
-import { missingLinkCostsPoints } from './traceability';
+import { missingLinkPoints } from './traceability';
 
 export interface RecommendationItem {
   id: string;
@@ -28,8 +28,8 @@ export interface RecommendationItem {
 }
 
 export type Severity = 'Critical' | 'Moderate' | 'Minor';
-/** A pair with no contradiction but a loose link (no transition): a writing tip with linking sentences to add. It costs no point
- *  (scoring-2026-11-29.8); older reports took half a point for it. */
+/** A pair with no contradiction but a loose link (no transition), with linking sentences to add. Since scoring-2026-11-30.3 it costs
+ *  Logical Support 3 points (at most 3 links charged); from 11-29.8 to 11-30.2 it cost nothing. */
 export type CardLevel = Severity | 'Suggestion';
 
 export const severityTones = {
@@ -105,8 +105,13 @@ export function missingLinkWithoutAdvice(pair: ManuscriptFlowPair, hasItems: boo
   return Object.values(pair.score_trace?.checks ?? {}).some(check => check?.counted && check.rule === 'loose_link');
 }
 
-/** How a missing link is labelled: a tip that keeps its point, or the half point older reports took for it. */
-const linkTag = (pair: ManuscriptFlowPair) => missingLinkCostsPoints(pair) ? 'Minor: missing link (−0.5 point)' : 'Tip: missing link (no points lost)';
+/** How a missing link is labelled, with what it cost Logical Support in this report. */
+const linkTag = (pair: ManuscriptFlowPair) => {
+  const lost = missingLinkPoints(pair);
+  if (lost <= 0.005) return 'Missing link (no points lost)';
+  const shown = Number(lost.toFixed(2));
+  return `Missing link (−${shown} ${shown === 1 ? 'point' : 'points'}, Logical Support)`;
+};
 
 /** A missing link with no suggested sentence: what is wrong and how to fix it by hand. */
 function MissingLinkCard({ pair, sections }: { pair: ManuscriptFlowPair; sections: Sections }) {

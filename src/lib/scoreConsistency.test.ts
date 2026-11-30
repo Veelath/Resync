@@ -12,9 +12,9 @@ const breakdown = scan.dimension_breakdown!;
 
 test('the score steps shown on screen and in the PDF reproduce the backend uncapped score and cap', () => {
   const steps = overallSteps(scan, breakdown);
-  assert.equal(steps[0], 'Average of the 4 applicable categories: (100 + 70 + 100 + 100) ÷ 4 = 92.5');
+  assert.equal(steps[0], 'Average of the 4 applicable categories: (100 + 70 + 100 + 97) ÷ 4 = 91.75');
   assert.equal(steps[1], `Rounded up: ${scan.scoring!.score_cap!.uncapped}`);
-  assert.equal(steps[2], 'Overall Score: 69% (Capped from 93% due to Critical finding in P2)');
+  assert.equal(steps[2], 'Overall Score: 69% (Capped from 92% due to Critical finding in P2)');
   assert.equal(scan.overall_coherence_score, 69);
 });
 
@@ -46,8 +46,8 @@ test('P1 in the PDF earns what the score counts: 4 of 4 (a missing link is a wri
 
 test('a report says which scoring rules made it, and flags older ones', () => {
   assert.equal(scan.scoring!.scoring_version, CURRENT_SCORING_VERSION);
-  assert.deepEqual(scoringVersionNote(scan), { text: 'Scored with the Resync rules of 30 Nov 2026 (scoring-2026-11-30.2).', outdated: false });
-  assert.equal(scoringVersionNote({ scoring: { ...scan.scoring!, scoring_version: 'scoring-2026-11-30' } }).outdated, true);   // before the objective-first check
+  assert.deepEqual(scoringVersionNote(scan), { text: 'Scored with the Resync rules of 30 Nov 2026 (scoring-2026-11-30.3).', outdated: false });
+  assert.equal(scoringVersionNote({ scoring: { ...scan.scoring!, scoring_version: 'scoring-2026-11-30.2' } }).outdated, true);   // before missing links cost points
   assert.equal(scoringVersionNote({ scoring: { ...scan.scoring!, scoring_version: 'scoring-2026-11-28' } }).outdated, true);
   assert.equal(scoringVersionNote({ scoring: undefined }).outdated, true);
 });

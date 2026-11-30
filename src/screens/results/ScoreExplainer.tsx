@@ -188,7 +188,7 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
           {skipped.length > 0 && <li className="text-gray-500">{skipped.length} {skipped.length === 1 ? 'pair was' : 'pairs were'} not counted here: {name === 'evidence_consistency' ? 'no numbers to compare' : 'too little to judge'}.</li>}
         </ul>
         {fixed
-          ? <p className="mt-2 text-[13px]">The area starts at <b className="text-[#0b0f3d]">100</b>. Every problem found costs a fixed amount, however long the paper is: <b className="text-[#0b0f3d]">Critical −30, Moderate −15, Minor −5</b>. A missing link is only a writing tip and costs nothing.</p>
+          ? <p className="mt-2 text-[13px]">The area starts at <b className="text-[#0b0f3d]">100</b>. Every problem found costs a fixed amount, however long the paper is: <b className="text-[#0b0f3d]">Critical −30, Moderate −15, Minor −5</b>.{name === 'logical_support' && (entry.deductions ?? []).some(d => d.severity === 'Missing link') ? ' A missing link between two neighbouring parts costs −3 (at most 3 are charged).' : ''}</p>
           : <p className="mt-2 text-[13px]">Each check can earn <b className="text-[#0b0f3d]">1 point</b>: 1 if the parts agree, 0.5 for a small difference, 0.25 for a mismatch, 0 for a serious one. A missing link is only a writing tip and keeps its point.</p>}
         {fixed
           ? <p className="mt-2 text-[15px] font-extrabold tabular-nums text-[#0b0f3d]">{areaFormula(entry)}</p>

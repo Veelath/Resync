@@ -3,7 +3,7 @@
 import type { ComparedPassage, DimensionBreakdown, DimensionName, ManuscriptFlowPair, TraceCheck, V7ScanResponse } from '../../services/v7Result';
 
 /** The scoring rules this app explains (backend services/v7_scan.SCORING_VERSION). Bump both together. */
-export const CURRENT_SCORING_VERSION = 'scoring-2026-11-30.2';
+export const CURRENT_SCORING_VERSION = 'scoring-2026-11-30.3';
 
 /** Which scoring rules a report was made with, in words, and whether they are older than the current ones. */
 export function scoringVersionNote(result: Pick<V7ScanResponse, 'scoring'>): { text: string; outdated: boolean } {
@@ -29,6 +29,9 @@ export const pointsOverChecks = (entry: AreaEntry) => entry.basis === 'points_ov
 /** scoring-2026-11-30: each area starts at 100 and every verified problem costs a fixed amount, however long the paper is. */
 export const fixedCost = (entry: AreaEntry) => entry.basis === 'fixed_cost';
 export const PROBLEM_COST = { Critical: 30, Moderate: 15, Minor: 5 } as const;
+/** scoring-2026-11-30.3: a missing link costs Logical Support this much, for at most MAX_CHARGED_LINKS of them. */
+export const LINK_COST = 3;
+export const MAX_CHARGED_LINKS = 3;
 
 /** The area's calculation with its real numbers, in the formula the report was scored with:
  *  points / checks for current reports, the average of the two kinds' rates for reports scored before scoring-2026-11-29.2. */
@@ -71,7 +74,7 @@ export const RULE_LABELS: Record<string, string> = {
   contradiction: 'Inconsistency quoted by the AI',
   pass_reviewed: 'AI reviewed: nothing to quote',
   pass_model: 'Model rated 0.95 or more',
-  loose_link: 'Missing link: the two parts are loosely linked overall (a writing tip)',
+  loose_link: 'Missing link: the two parts are loosely linked overall, with no sentence joining them',
   no_figure_conflict: 'Figures agree',
   ai_failed: 'Estimated: the AI review did not finish, so the model rating was used',
   subject_not_checked: 'Estimated: the AI could not confirm both parts describe the same study, so the model rating was used',
@@ -95,7 +98,7 @@ export function pairVerdict(pair: ManuscriptFlowPair): { label: string; tone: To
   if (pair.severity === 'Moderate') return { label: 'Moderate', tone: 'orange' };
   if (pair.severity === 'Minor') return { label: 'Minor', tone: 'blue' };
   if (pair.severity == null) return { label: 'Not AI-reviewed', tone: 'grey' };
-  if (missingLinkCostsPoints(pair)) return { label: 'Loose link (Minor)', tone: 'blue' };   // reports before scoring-2026-11-29.8
+  if (missingLinkCostsPoints(pair)) return { label: 'Missing link', tone: 'blue' };
   if (Object.values(pair.score_trace?.checks ?? {}).some(check => check?.counted && check.rule === 'loose_link')) return { label: 'Missing link (tip)', tone: 'green' };
   return { label: 'No issue found', tone: 'green' };
 }
@@ -156,8 +159,16 @@ export function roleGroups(flow: ManuscriptFlowPair[], name: DimensionName): { g
   return [...groups.values()];
 }
 
-/** A missing link that cost points: reports scored before scoring-2026-11-29.8 took half a point for it. Since then it is a
- *  writing tip that keeps its point, because the score only measures whether the parts agree. */
+/** What a missing link cost its area: LINK_COST since scoring-2026-11-30.3 (0 for links past the first MAX_CHARGED_LINKS), nothing
+ *  from scoring-2026-11-29.8 to 11-30.2, and part of a point before that. 0 when the pair has no missing link. */
+export function missingLinkPoints(pair: Pick<ManuscriptFlowPair, 'score_trace'>): number {
+  const check = Object.values(pair.score_trace?.checks ?? {}).find(c => c?.counted && c.rule === 'loose_link');
+  if (!check) return 0;
+  if (check.category_points_lost != null) return check.category_points_lost;
+  return (check.credit ?? 1) < 1 ? 1 - (check.credit ?? 1) : 0;
+}
+
+/** True when the pair's missing link took points off its area. */
 export function missingLinkCostsPoints(pair: Pick<ManuscriptFlowPair, 'score_trace'>): boolean {
-  return Object.values(pair.score_trace?.checks ?? {}).some(check => check?.counted && check.rule === 'loose_link' && (check.credit ?? 1) < 1);
+  return missingLinkPoints(pair) > 0.005;
 }

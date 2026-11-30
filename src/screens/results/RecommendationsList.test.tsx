@@ -77,17 +77,24 @@ test('a missing link with no suggested sentence is still listed in "To fix", wit
   const loose = { ...pair, order: 4, section_a: 'Related Literature', section_b: 'Related Studies', severity: 'None', adjacent: true, scores: { overall_coherence: 0.38 },
     score_trace: { checks: { context_alignment: { counted: true, rule: 'loose_link', credit: 0.5 } } } } as unknown as ManuscriptFlowPair;
   const markup = renderToStaticMarkup(createElement(RecommendationsList, { pairs: [loose], items: [], linkedIds: new Set<string>(), onShowInManuscript: () => {}, revealId: null }));
-  assert.match(markup, /missing link \(−0\.5 point\)/);
+  assert.match(markup, /Missing link \(−0\.5 points, Logical Support\)/);
   assert.match(markup, /end of <strong[^>]*>Related Literature|end of Related Literature/);
   assert.doesNotMatch(markup, /No recommendations to show/);
 });
 
-test('since scoring-2026-11-29.8 a missing link is shown as a tip that costs no points', () => {
+test('a report from scoring-2026-11-29.8 to 11-30.2 shows a missing link that cost no points', () => {
   const tip = { ...pair, order: 4, section_a: 'Related Literature', section_b: 'Related Studies', severity: 'None', adjacent: true, scores: { overall_coherence: 0.38 },
     score_trace: { checks: { logical_support: { counted: true, rule: 'loose_link', credit: 1 } } } } as unknown as ManuscriptFlowPair;
   const markup = renderToStaticMarkup(createElement(RecommendationsList, { pairs: [tip], items: [], linkedIds: new Set<string>(), onShowInManuscript: () => {}, revealId: null }));
-  assert.match(markup, /Tip: missing link \(no points lost\)/);
+  assert.match(markup, /Missing link \(no points lost\)/);
   assert.doesNotMatch(markup, /−0\.5 point/);
+});
+
+test('since scoring-2026-11-30.3 a missing link says it cost Logical Support 3 points', () => {
+  const link = { ...pair, order: 4, section_a: 'Related Literature', section_b: 'Related Studies', severity: 'None', adjacent: true, scores: { overall_coherence: 0.38 },
+    score_trace: { checks: { logical_support: { counted: true, rule: 'loose_link', credit: 0.5, category_points_lost: 3 } } } } as unknown as ManuscriptFlowPair;
+  const markup = renderToStaticMarkup(createElement(RecommendationsList, { pairs: [link], items: [], linkedIds: new Set<string>(), onShowInManuscript: () => {}, revealId: null }));
+  assert.match(markup, /Missing link \(−3 points, Logical Support\)/);
 });
 
 test('an unanswered objective is a note card that says what to do, and every card says where its finding came from', () => {
