@@ -7,6 +7,7 @@ import { plainText } from './helpers';
 import type { Placement } from '../../lib/sectionNavigation';
 import { cardHeading, sectionDisplayName, severityRank, usablePair, type Sections } from './recommendationPresentation';
 import { missingLinkPoints } from './traceability';
+import { manuscriptPosition } from './recommendationPresentation';
 
 export interface RecommendationItem {
   id: string;
@@ -139,8 +140,11 @@ export function levelOf(pair: ManuscriptFlowPair, hasItems: boolean): CardLevel 
 }
 
 /** One pair with a real issue: why, the lines involved, and the suggested edits. Shared by the list and the dimension view. */
-export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManuscript, onShowPlacement, onShowPassage, revealId, showAll = false, selected = false, onSelect, alwaysOpen = false, sections = [] }: {
+export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManuscript, onShowPlacement, onShowPassage, revealId, showAll = false, selected = false, onSelect, alwaysOpen = false, sections = [], number, total }: {
   pair: ManuscriptFlowPair;
+  /** Its place in "To fix", which runs in the order the problems come in the paper ("2 of 5"). */
+  number?: number;
+  total?: number;
   sections?: Sections;
   items: RecommendationItem[];
   severity: CardLevel;
@@ -177,7 +181,7 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
   // point costs and "X says" lines repeated the same thing several times).
   const foundBy = items.map(item => item.foundBy).find(Boolean);
   const head = <>
-    <p className={`text-[11px] font-bold ${tag.cls}`}>{tag.text}</p>
+    <p className={`text-[11px] font-bold ${tag.cls}`}>{number != null && total != null && <span className="mr-1.5 text-gray-500">{number} of {total} ·</span>}{tag.text}</p>
     <h3 className="text-lg font-extrabold leading-snug text-[#0b0f3d]">{title}</h3>
     <p className="text-sm leading-snug text-[#4b5275]">{why}</p>
     {foundBy && <p className="text-[11.5px] leading-snug text-gray-500"><span className="font-semibold text-gray-600">Found by:</span> {foundBy.replace(/\s*\(fixed rule\)$/, '')}{/\(fixed rule\)$/.test(foundBy) ? ' · a fixed rule, the same on every scan' : ''}</p>}
@@ -259,7 +263,11 @@ export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscrip
       return { pair, pairItems, severity: mode === 'clear' && classified.clear.includes(pair) ? 'None' as const : levelOf(pair, pairItems.length > 0) };
     })
     .filter(row => mode === 'issues' ? row.pairItems.length > 0 && row.severity !== null && row.severity !== 'None' : classified.clear.includes(row.pair))
-    .sort((a, b) => severityRank(a.severity === 'Suggestion' ? 'None' : a.severity) - severityRank(b.severity === 'Suggestion' ? 'None' : b.severity) || a.pair.order - b.pair.order);
+    // "To fix" reads like the paper, from the first page to the last (2026-11-30), so "Show me where" moves forward through it; the
+    // severity is on every card. The "All clear" list keeps the pair order.
+    .map(row => ({ ...row, position: manuscriptPosition(row.pair, row.pairItems, sections) }))
+    .sort((a, b) => mode === 'issues' ? a.position - b.position || a.pair.order - b.pair.order
+      : severityRank(a.severity === 'Suggestion' ? 'None' : a.severity) - severityRank(b.severity === 'Suggestion' ? 'None' : b.severity) || a.pair.order - b.pair.order);
   // Missing links the AI wrote no sentence for: still something to fix, never an empty list.
   const linksWithoutAdvice = mode === 'issues' ? pairs
     .filter(pair => usablePair(pair, sections) && (!onlyOrders || onlyOrders.has(pair.order)))
@@ -270,8 +278,16 @@ export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscrip
     .filter(pair => usablePair(pair, sections) && pair.scores.overall_coherence != null && (!onlyOrders || onlyOrders.has(pair.order)))
     .filter(pair => severityOf(pair, items.some(item => item.pair === pair.order)) === null);
 
+  // Missing links with no sentence are placed among the cards by where they are in the paper too, and every card is numbered.
+  const ordered: ({ kind: 'card'; row: typeof rows[number] } | { kind: 'link'; pair: ManuscriptFlowPair })[] = [
+    ...rows.map(row => ({ kind: 'card' as const, row, at: row.position })),
+    ...linksWithoutAdvice.map(pair => ({ kind: 'link' as const, pair, at: manuscriptPosition(pair, [], sections) })),
+  ].sort((a, b) => mode === 'issues' ? a.at - b.at : 0);
+  const total = ordered.length;
   return <div className="space-y-3">
-    {rows.map(({ pair, pairItems, severity }) => {
+    {ordered.map((entry, index) => entry.kind === 'link'
+      ? <Fragment key={`link-${entry.pair.order}`}><MissingLinkCard pair={entry.pair} sections={sections} /></Fragment>
+      : (({ pair, pairItems, severity }) => {
       const names = <><span>{sectionDisplayName(pair.section_a, sections)}</span> <span aria-label="and" className="text-gray-400">↔</span> <span>{sectionDisplayName(pair.section_b, sections)}</span></>;
       if (severity === 'None') {
         // A pair the AI reviewed and judged fine: say so plainly (it used to claim a "minor vocabulary difference" that was never found).
@@ -285,9 +301,9 @@ export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscrip
         </div>;
       }
       return <Fragment key={pair.order}><PairIssueCard sections={sections} pair={pair} items={pairItems} severity={severity} linkedIds={linkedIds} onShowInManuscript={id => onShowInManuscript(id, pair.order)} onShowPlacement={onShowPlacement} onShowPassage={onShowPassage} revealId={revealId} showAll={showAll}
-        selected={selectedOrder === pair.order} onSelect={onSelect && (() => onSelect(pair.order))} alwaysOpen /></Fragment>;
-    })}
-    {linksWithoutAdvice.map(pair => <Fragment key={`link-${pair.order}`}><MissingLinkCard pair={pair} sections={sections} /></Fragment>)}
+        selected={selectedOrder === pair.order} onSelect={onSelect && (() => onSelect(pair.order))} alwaysOpen
+        number={mode === 'issues' && total > 1 ? index + 1 : undefined} total={mode === 'issues' && total > 1 ? total : undefined} /></Fragment>;
+    })(entry.row))}
     {mode === 'clear' && classified.small.length > 0 && <SmallIssues small={classified.small} sections={sections} title="Small issues that cost points" />}
     {mode === 'issues' && !rows.length && !linksWithoutAdvice.length && classified.small.length > 0 && <SmallIssues small={classified.small} sections={sections} limit={3} title="No recommendations. The weakest connections that cost points:" />}
     {mode === 'issues' && unreviewed.length > 0 && <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">

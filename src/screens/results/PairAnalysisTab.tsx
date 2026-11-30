@@ -1,6 +1,6 @@
 // The pair analysis view: every compared pair, why it was compared, what it checks, the text that was compared, what was found,
 // and what it earned in each category. Each pair opens on demand; "Full trace" opens the detailed traceability view.
-import { CheckedList, checkedCounts } from './CheckedSummary';
+import { CheckedList, checkedCounts, isObjectivePair } from './CheckedSummary';
 import { Fragment, useState, type ReactNode } from 'react';
 import type { ComparedPassage, ManuscriptFlowPair, ObjectiveAim, ObjectiveTrace, V7ScanResponse } from '../../services/v7Result';
 import type { Placement } from '../../lib/sectionNavigation';
@@ -118,11 +118,15 @@ export function PairAnalysisTab({ result, onShowPassage, onOpenTrace }: {
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const flow = result.manuscript_flow;
   const counts = checkedCounts(flow);
-  const [openList, setOpenList] = useState<'next' | 'far' | null>(null);   // both lists start closed, so the tab is short
-  const toggleList = (kind: 'next' | 'far') => setOpenList(current => current === kind ? null : kind);
+  const [openList, setOpenList] = useState<'next' | 'objective' | 'far' | null>(null);   // the lists start closed, so the tab is short
+  const toggleList = (kind: 'next' | 'objective' | 'far') => setOpenList(current => current === kind ? null : kind);
+  // Every list runs in the order of the paper: the first part first, then the part it is paired with.
   const byPosition = (a: ManuscriptFlowPair, b: ManuscriptFlowPair) => (a.index_a ?? a.order) - (b.index_a ?? b.order) || (a.index_b ?? 0) - (b.index_b ?? 0);
+  // Against the objective: ordered by the part the objective is checked against (Methodology, then Results, Discussion, Conclusion).
+  const otherPart = (pair: ManuscriptFlowPair) => pair.roles?.section_a === 'objectives' ? (pair.index_b ?? pair.order) : (pair.index_a ?? pair.order);
   const neighbours = flow.filter(pair => pair.adjacent !== false).sort(byPosition);
-  const cross = flow.filter(pair => pair.adjacent === false).sort(byPosition);
+  const againstObjective = flow.filter(isObjectivePair).sort((a, b) => otherPart(a) - otherPart(b) || byPosition(a, b));
+  const cross = flow.filter(pair => pair.adjacent === false && !isObjectivePair(pair)).sort(byPosition);
   const groups = new Map<string, ManuscriptFlowPair[]>();
   for (const pair of cross) groups.set(roleGroupOf(pair), [...(groups.get(roleGroupOf(pair)) ?? []), pair]);
   // "Conclusion vs Introduction" -> "Introduction and Conclusion": the two parts in the order they come in a paper.
@@ -135,15 +139,19 @@ export function PairAnalysisTab({ result, onShowPassage, onOpenTrace }: {
     {objective?.sentence && <div className="rounded-2xl border border-[#e3e1fa] bg-white px-4 py-3">
       <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-gray-500">Your paper's general objective</p>
       <p className="mt-1 font-serif text-[13.5px] leading-relaxed text-[#0b0f3d]">“{objective.sentence}”</p>
-      <p className="mt-1 text-[11.5px] text-gray-500">Found in {titleCase(sectionDisplayName(objective.section, result.manuscript_sections ?? []))}. Every part is checked against it, and the parts that must agree include this part compared with the methods, results, discussion, conclusion and abstract.</p>
+      <p className="mt-1 text-[11.5px] text-gray-500">Found in {titleCase(sectionDisplayName(objective.section, result.manuscript_sections ?? []))}. The Methodology, Results, Discussion and Conclusion are each checked against it (see "Checked against your objective").</p>
     </div>}
     <ObjectiveTraceBox trace={result.pairing?.objective_trace} sections={result.manuscript_sections ?? []} />
-    <CheckedList kind="next" title="Part to next part" counts={counts.next} open={openList === 'next'} onToggle={() => toggleList('next')}>
+    <CheckedList kind="next" title="Part by part, in order" counts={counts.next} open={openList === 'next'} onToggle={() => toggleList('next')}>
       {neighbours.map(card)}
     </CheckedList>
 
-    {!cross.length && <p className="px-1 text-[12.5px] text-gray-500">Your paper has no far-apart parts that must agree.</p>}
-    {cross.length > 0 && <CheckedList kind="far" title="Parts that must agree" counts={counts.far} open={openList === 'far'} onToggle={() => toggleList('far')}>
+    {againstObjective.length > 0 && <CheckedList kind="objective" title="Checked against your objective" counts={counts.objective} open={openList === 'objective'} onToggle={() => toggleList('objective')}>
+      {againstObjective.map(card)}
+    </CheckedList>}
+
+    {!cross.length && !againstObjective.length && <p className="px-1 text-[12.5px] text-gray-500">Your paper has no far-apart parts that must match.</p>}
+    {cross.length > 0 && <CheckedList kind="far" title="Other parts that must match" counts={counts.other} open={openList === 'far'} onToggle={() => toggleList('far')}>
       {[...groups.entries()].map(([name, pairs]) => {
         if (pairs.length === 1) return card(pairs[0]);
         const open = openGroup === name;

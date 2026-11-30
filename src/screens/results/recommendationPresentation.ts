@@ -32,6 +32,23 @@ export function usablePair(pair: ManuscriptFlowPair, sections: Sections = []): b
   });
 }
 
+/** Where a finding sits in the paper, so "To fix" reads from the first page to the last: the section of its first quoted sentence
+ *  (or of its first part), then how far into that section the sentence is. Lower comes first. */
+export function manuscriptPosition(pair: Pick<ManuscriptFlowPair, 'section_a' | 'section_b'>, items: { section?: string; quote: string | null; placement?: 'start' | 'end' }[],
+                                   sections: Sections = []): number {
+  const names = sections.map(section => section.name);
+  const at = (name: string, quote: string | null, placement?: 'start' | 'end') => {
+    const index = sectionIndex(names, name);
+    if (index < 0) return Number.MAX_SAFE_INTEGER;
+    const text = sections[index].text ?? '';
+    const found = quote ? text.indexOf(quote.trim().slice(0, 60)) : -1;
+    const offset = found >= 0 ? found : placement === 'end' ? text.length : 0;
+    return index * 10_000_000 + Math.min(offset, 9_999_999);
+  };
+  const positions = items.filter(item => item.section).map(item => at(item.section!, item.quote, item.placement));
+  return Math.min(...(positions.length ? positions : [at(pair.section_a, null), at(pair.section_b, null)]));
+}
+
 export const severityRank = (severity: ManuscriptFlowPair['severity']) => ({ Critical: 0, Moderate: 1, Minor: 2, None: 3 }[severity ?? 'None']);
 
 export function cardHeading(a: string, b: string, suggestion: boolean): string {

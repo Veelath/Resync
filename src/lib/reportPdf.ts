@@ -286,11 +286,13 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
   });
 
   heading('How the score is made');
-  text('Every pair of sections is checked on four categories. Each check is worth 1 point: a pass earns 1, a Minor contradiction 0.5, a Moderate one 0.25, a Critical one 0, '
-    + 'and a pair the AI review could not check keeps its own model rating (up to 0.5). A pair the AI review cleared earns a full point, except two neighbouring sections only loosely linked with no transition, which is a Minor issue (0.5 of the point) with a linking sentence to add. Every other deduction needs a problem the AI verified with an exact quote. Each category has two groups, checks between neighbouring sections (flow) and checks between far-apart '
-    + 'sections that must agree (cross-sections). Category score = points earned / checks counted, so every check weighs the same. The overall score is the average of the applicable '
-    + 'categories, rounded up. Far-apart pairs with the same two roles form one group that counts once, at its lowest score. Finally, any verified Critical finding caps the overall score at 69 and any '
-    + 'verified Moderate finding at 84. Bands: 85 or more is Strong, 70 to 84 is Solid, below 70 is Needs Revision. A finding only counts when it has an exact quote from the manuscript.',
+  text('Your paper is checked part by part, in order (each part with the part right after it), then against your objective (the Methodology, '
+    + 'Results, Discussion and Conclusion must answer it), then for other parts that must match (for example the Methods and the Results). '
+    + 'Each of the four areas starts at 100. Every problem found costs a fixed amount, however long the paper is: Critical 30, Moderate 15, '
+    + 'Minor 5, and a missing link between two neighbouring parts 3 (at most 3 are charged, in Logical Support). A problem only counts when it '
+    + 'quotes your paper word for word, whether the AI review or a fixed rule found it. The overall score is the average of the areas that '
+    + 'apply, at most 99 when anything was found. A Critical finding caps it at 69 and a Moderate finding at 84. Bands: 85 or more is Strong, '
+    + '70 to 84 is Solid, below 70 is Needs Revision.',
     { size: 9.5, color: GREY, gap: 6 });
 
   // ---------------------------------------------------------------- scores by section
@@ -486,7 +488,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
       text('Sections left out and pairs not compared', { size: 11, bold: true, gap: 2 });
       if (!pairing.excluded_sections.length) text('No section was left out.', { size: 9, gap: 1 });
       pairing.excluded_sections.forEach(item => text(`${item.name}: ${item.reason}`, { size: 9, gap: 1 }));
-      text(`${pairing.pairs_not_compared.length} possible pairs were not compared, each for a stated reason (for example: not neighbours, and their roles are not roles that must agree).`, { size: 9, color: GREY, gap: 6 });
+      text(`${pairing.pairs_not_compared.length} possible pairs were not compared, each for a stated reason (for example: not next to each other, and not parts that must match).`, { size: 9, color: GREY, gap: 6 });
     }
     if (scoring?.limitations.length) {
       text('What this score could not cover', { size: 11, bold: true, gap: 2 });

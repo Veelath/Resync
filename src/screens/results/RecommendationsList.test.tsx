@@ -110,3 +110,18 @@ test('an unanswered objective is a note card that says what to do, and every car
   assert.match(markup, /Found by:.*Objective trace.*a fixed rule, the same on every scan/);
   assert.match(markup, /Show me where/);
 });
+
+test('"To fix" runs in the order of the paper, numbered, whatever the severity (2026-11-30)', () => {
+  const sections = [{ name: 'Introduction', text: 'Intro text. An early sentence here.' }, { name: 'Methods', text: 'We surveyed 50 students.' },
+    { name: 'Conclusion', text: 'All students improved a lot.' }];
+  const finding = (order: number, severity: string, section: string, quote: string) => ({ ...pair, order, severity, section_a: section, section_b: 'Conclusion', adjacent: true,
+    scores: { overall_coherence: 0.6 }, explanation: { ...pair.explanation, highlighted_inconsistencies: [{ section, quote, what: `Problem in ${section}`, why: 'Because.' }] } }) as unknown as ManuscriptFlowPair;
+  const pairs = [{ ...finding(1, 'Critical', 'Conclusion', 'All students improved a lot.'), section_a: 'Methods' } as ManuscriptFlowPair, finding(2, 'Minor', 'Introduction', 'An early sentence here.'),
+    finding(3, 'Moderate', 'Methods', 'We surveyed 50 students.')];
+  const items = pairs.map(p => ({ id: String(p.order), pair: p.order, pairLabel: '', section: p.explanation!.highlighted_inconsistencies![0].section, quote: p.explanation!.highlighted_inconsistencies![0].quote, revision: 'Fix it.', issue: 'x' }));
+  const markup = renderToStaticMarkup(createElement(RecommendationsList, { pairs, items, sections, linkedIds: new Set<string>(), onShowInManuscript: () => {}, revealId: null }));
+  const at = (text: string) => markup.indexOf(text);
+  assert.ok(at('Problem in Introduction') < at('Problem in Methods') && at('Problem in Methods') < at('Problem in Conclusion'));
+  assert.match(markup, /1 of 3 ·/);
+  assert.match(markup, /3 of 3 ·/);
+});
