@@ -1,6 +1,6 @@
 import { Fragment, useEffect } from 'react';
 import type { DimensionBreakdown, DimensionName, ManuscriptFlowPair, V7ScanResponse } from '../../services/v7Result';
-import { RULE_LABELS, areaFormula, fixedCost, pairsLostText, pointsOverChecks, points as pointText, wholePercent } from './traceability';
+import { areaFormula, fixedCost, pairsLostText, pointsOverChecks, points as pointText, wholePercent } from './traceability';
 import { areaPercent, areaValue, creditFormula, decimalFormula, fmtCredit, trim2 } from './areaDecimals';
 import { sectionDisplayName } from './recommendationPresentation';
 import { titleCase } from '../../lib/manuscriptBlocks';
@@ -136,7 +136,6 @@ function PairLine({ pair, check, kind, nameOf, alsoCovers = [], fixed = false }:
   return <li className="flex items-start justify-between gap-3 py-2 text-[12.5px]">
     <span className="min-w-0">
       <span className="font-semibold text-[#0b0f3d]">{nameOf(pair.section_a)} {kind === 'cross' ? '↔' : '→'} {nameOf(pair.section_b)}</span>
-      {credit < 1 && <span className="block text-[11.5px] text-gray-600">{check!.severity && !fixed ? `${check!.severity}: ` : ''}{RULE_LABELS[check!.rule] ?? check!.rule}{!fixed && cost > 0.005 ? ` · −${trim2(cost)} points of this area` : ''}</span>}
       {alsoCovers.length > 0 && <span className="block text-[11.5px] text-gray-500" title={alsoCovers.map(other => `${nameOf(other.section_a)} ↔ ${nameOf(other.section_b)}`).join(', ')}>
         Also stands for {alsoCovers.length} similar {alsoCovers.length === 1 ? 'pair' : 'pairs'}</span>}
     </span>
