@@ -114,9 +114,12 @@ const linkTag = (pair: ManuscriptFlowPair) => {
 };
 
 /** A missing link with no suggested sentence: what is wrong and how to fix it by hand. */
-function MissingLinkCard({ pair, sections }: { pair: ManuscriptFlowPair; sections: Sections }) {
+function MissingLinkCard({ pair, sections, onShowPlacement, number, total }: { pair: ManuscriptFlowPair; sections: Sections;
+  onShowPlacement?: (section: string, placement: Placement, sentence?: string) => void; number?: number; total?: number }) {
   const a = sectionDisplayName(pair.section_a, sections), b = sectionDisplayName(pair.section_b, sections);
+  const button = 'inline-flex items-center gap-1.5 rounded-xl border border-[#d9d7f7] bg-white px-4 py-2 text-xs font-bold text-[#2b25c8] hover:bg-[#f6f6ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8]';
   return <section data-pair-order={pair.order} aria-label={`${a} and ${b}`} className="space-y-3 rounded-2xl border border-[#e3e1fa] bg-white p-4 shadow-[0_1px_3px_rgba(26,31,204,.06)]">
+    {number != null && total != null && <p className="text-[11px] font-bold text-gray-500">{number} of {total}</p>}
     <h3 className="text-lg font-extrabold leading-snug text-[#0b0f3d]">{cardHeading(a, b, true)}</h3>
     <p className="text-sm leading-snug text-[#4b5275]">{b} comes right after {a}, but nothing tells the reader how one leads to the other, so the move between them feels sudden.</p>
     <div className="flex flex-wrap items-center gap-1.5">
@@ -128,6 +131,11 @@ function MissingLinkCard({ pair, sections }: { pair: ManuscriptFlowPair; section
       <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-gray-500">What to do</p>
       <p>Add one sentence at the <strong className="text-[#0b0f3d]">end of {a}</strong> that says what {b} covers next, or at the <strong className="text-[#0b0f3d]">start of {b}</strong> that says how it follows from {a}.</p>
       <p className="text-xs text-gray-500">No suggested sentence was written for this pair this time. Scan again to get one.</p>
+      {/* 2026-12-01: this card had no way to find the two places in the paper */}
+      {onShowPlacement && <div className="flex flex-wrap gap-2 pt-1">
+        <button type="button" onClick={() => onShowPlacement(pair.section_a, 'end')} className={button}>Show me the end of {a}</button>
+        <button type="button" onClick={() => onShowPlacement(pair.section_b, 'start')} className={button}>Show me the start of {b}</button>
+      </div>}
     </div>
   </section>;
 }
@@ -282,7 +290,8 @@ export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscrip
   const total = ordered.length;
   return <div className="space-y-3">
     {ordered.map((entry, index) => entry.kind === 'link'
-      ? <Fragment key={`link-${entry.pair.order}`}><MissingLinkCard pair={entry.pair} sections={sections} /></Fragment>
+      ? <Fragment key={`link-${entry.pair.order}`}><MissingLinkCard pair={entry.pair} sections={sections} onShowPlacement={onShowPlacement}
+          number={mode === 'issues' && total > 1 ? index + 1 : undefined} total={mode === 'issues' && total > 1 ? total : undefined} /></Fragment>
       : (({ pair, pairItems, severity }) => {
       const names = <><span>{sectionDisplayName(pair.section_a, sections)}</span> <span aria-label="and" className="text-gray-400">↔</span> <span>{sectionDisplayName(pair.section_b, sections)}</span></>;
       if (severity === 'None') {

@@ -135,3 +135,13 @@ test('every step of a card is shown at once, and a linking-sentence card has no 
   const suggestion = renderToStaticMarkup(createElement(PairIssueCard, { ...props, items: [link], severity: 'Suggestion' }));
   assert.doesNotMatch(suggestion, /Found by/);
 });
+
+test('a missing-link card with no suggested sentence still has "Show me where" for both parts (2026-12-01)', () => {
+  const loose = { ...pair, order: 4, section_a: 'Related Literature', section_b: 'Related Studies', severity: 'None', adjacent: true, scores: { overall_coherence: 0.38 },
+    score_trace: { checks: { logical_support: { counted: true, rule: 'loose_link', credit: 0.5, category_points_lost: 3 } } } } as unknown as ManuscriptFlowPair;
+  const shown: string[] = [];
+  const markup = renderToStaticMarkup(createElement(RecommendationsList, { pairs: [loose], items: [], linkedIds: new Set<string>(), onShowInManuscript: () => {}, revealId: null,
+    onShowPlacement: (section: string, placement: string) => shown.push(`${section}:${placement}`) }));
+  assert.match(markup, /Show me the end of Related Literature/);
+  assert.match(markup, /Show me the start of Related Studies/);
+});

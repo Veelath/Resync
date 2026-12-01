@@ -43,7 +43,7 @@ function PairCard({ pair, result, open, onToggle, onShowPassage, onOpenTrace }: 
       <svg className={`shrink-0 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
     </button>
     {open && <div className="space-y-3 border-t border-[#eeedfb] px-3.5 pb-3.5 pt-3 text-[13px] leading-snug text-[#303746]">
-      {pair.relationship_checked && <p><b className="text-[#0b0f3d]">What we checked:</b> {pair.relationship_checked}</p>}
+      {pair.relationship_checked && <p><b className="text-[#0b0f3d]">What was checked:</b> {pair.relationship_checked}</p>}
       {finding && <div className="rounded-xl border border-rose-100 bg-rose-50/60 p-3">
         <p className="font-bold text-[#0b0f3d]">{finding.what}</p>
         <p className="mt-0.5 text-[12.5px]">{finding.why}</p>

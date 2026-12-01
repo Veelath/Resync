@@ -1,4 +1,4 @@
-// What was checked and on what basis, shown at the top of each list in "What we checked": how many pairs, that the AI read
+// What was checked and on what basis, shown at the top of each list in "Pairings": how many pairs, that the AI read
 // both parts in full, what it looked for, and what it found.
 import type { ReactNode } from 'react';
 import type { ManuscriptFlowPair } from '../../services/v7Result';
@@ -25,7 +25,7 @@ const BASIS = {
   far: 'Parts that are far apart but must say the same thing: the Methods and the Results, the Results and the Conclusion, the Abstract and the rest of the paper. The AI read both parts in full and looked for methods, numbers or claims that disagree.',
 };
 
-/** One list in "What we checked", closed by default so the tab stays short: its title and result on one line; opening it shows on
+/** One list in "Pairings", closed by default so the tab stays short: its title and result on one line; opening it shows on
  *  what basis the pairs were checked, then the pairs. */
 export function CheckedList({ kind, title, counts, open, onToggle, children }: { kind: keyof typeof BASIS; title: string; counts: Counts; open: boolean; onToggle: () => void; children: ReactNode }) {
   const found = [counts.problems ? `${counts.problems} with a problem` : '', counts.links ? `${counts.links} ${counts.links === 1 ? 'needs' : 'need'} a linking sentence` : '']

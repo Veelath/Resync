@@ -406,10 +406,10 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
       notify({ kind: 'error', title: "Couldn't prepare the PDF", message: 'Please try again.' });
     }
   }
-  // "No issues" was merged into "What we checked" (2026-11-29): that tab already lists every pair with its result, fine ones included.
+  // "No issues" was merged into "What we checked", now "Pairings" (2026-11-29): that tab already lists every pair with its result, fine ones included.
   const tabs: { id: Tab; label: string }[] = [
     { id: 'recommendations', label: `To fix (${issueCount})` },
-    { id: 'pairs', label: 'What we checked' },
+    { id: 'pairs', label: 'Pairings' },
     { id: 'citations', label: `Citations (${citations.length + (locked ? result.access!.locked_counts.citations : 0)})` },
   ];
 
