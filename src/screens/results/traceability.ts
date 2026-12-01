@@ -32,6 +32,29 @@ export const wholePercent = (value: number) => { const whole = Math.round(value)
 export const wholePoints = (value: number) => (value > 0.005 ? Math.max(1, Math.round(value)) : 0);
 /** "−2 points", "−1 point". */
 export const lostText = (value: number) => { const n = wholePoints(value); return `−${n} ${n === 1 ? 'point' : 'points'}`; };
+/** Whole points each check of an area is shown to have lost, by pair order, shared out so that together they are exactly what
+ *  the area shows as lost (100 minus its whole score). Rounding each check on its own showed "−5" and "−5" under "100 − 9 = 91".
+ *  Each check gets its whole points; the spare ones go to the largest remainders, in paper order when equal. Empty for reports
+ *  scored another way (fixed costs, or the two halves), which keep their own numbers. */
+export function shownLosses(flow: ManuscriptFlowPair[], name: DimensionName, entry: AreaEntry | undefined): Map<number, number> {
+  const shown = new Map<number, number>();
+  if (!entry || !pointsOverChecks(entry) || typeof entry.score !== 'number') return shown;
+  const lost = flow.flatMap(pair => {
+    const check = pair.score_trace?.checks?.[name];
+    const value = check?.counted ? check.category_points_lost ?? 0 : 0;
+    return value > 0.005 ? [{ order: pair.order, value }] : [];
+  });
+  let spare = 100 - Number(wholePercent(entry.score));
+  for (const item of lost) { shown.set(item.order, Math.floor(item.value)); spare -= Math.floor(item.value); }
+  [...lost].sort((a, b) => (b.value % 1) - (a.value % 1) || a.order - b.order).slice(0, Math.max(0, spare))
+    .forEach(item => shown.set(item.order, shown.get(item.order)! + 1));
+  return shown;
+}
+/** What one check lost: the area's shared-out whole points when there are some, else its own rounded points. */
+export const checkLostText = (shown: number | undefined, cost: number) =>
+  shown === undefined ? lostText(cost) : shown === 0 ? 'under 1 point' : `−${shown} ${shown === 1 ? 'point' : 'points'}`;
+/** "1 pair lost points", "2 pairs lost points". */
+export const pairsLostText = (count: number) => `${count} ${count === 1 ? 'pair' : 'pairs'} lost points`;
 /** A model rating (0 to 1) as a whole percentage, "42%". */
 export const ratingPercent = (value: number | null | undefined) => (value == null ? '—' : `${Math.round(value * 100)}%`);
 

@@ -183,11 +183,11 @@ export function ObjectiveTraceBox({ trace, sections }: { trace?: ObjectiveTrace;
     {open && <div className="border-t border-[#eeedfb] px-4 py-3">
       <p className="text-[11.5px] leading-relaxed text-gray-500">Each objective's key words are looked for in the Methodology, the Results and Discussion, and the Conclusion. An objective found in neither the Results nor the Conclusion is listed in "To fix".</p>
       <table className="mt-2 w-full text-left text-[12px]">
-        <thead><tr className="text-[10.5px] uppercase tracking-[0.06em] text-gray-500"><th className="py-1 font-semibold">Objective</th><th className="w-12 py-1 text-center font-semibold">Methods</th><th className="w-12 py-1 text-center font-semibold">Results</th><th className="w-14 py-1 text-center font-semibold">Conclusion</th></tr></thead>
+        <thead><tr className="text-[11px] text-gray-500"><th className="py-1 pr-3 font-semibold">Objective</th>{['Methods', 'Results', 'Conclusion'].map(part => <th key={part} scope="col" className="w-px whitespace-nowrap px-2 py-1 text-center font-semibold">{part}</th>)}</tr></thead>
         <tbody className="divide-y divide-[#eeedfb]">{aims.map((aim, index) => <tr key={index} className={aim.answered === false ? 'bg-rose-50/60' : ''}>
-          <td className="py-1.5 pr-2"><span className="font-semibold text-[#0b0f3d]">{label(aim)}</span> <span className="text-gray-600">{aim.text.length > 90 ? `${aim.text.slice(0, 90)}…` : aim.text}</span>
+          <td className="py-1.5 pr-3"><span className="font-semibold text-[#0b0f3d]">{label(aim)}</span> <span className="text-gray-600">{aim.text.length > 90 ? `${aim.text.slice(0, 90)}…` : aim.text}</span>
             <span className="block text-[10.5px] text-gray-400">in {titleCase(sectionDisplayName(aim.section, sections))}</span></td>
-          <td className="text-center">{mark(aim.found.methods)}</td><td className="text-center">{mark(aim.found.results)}</td><td className="text-center">{mark(aim.found.conclusion)}</td>
+          {[aim.found.methods, aim.found.results, aim.found.conclusion].map((found, part) => <td key={part} className="px-2 text-center">{mark(found)}</td>)}
         </tr>)}</tbody>
       </table>
     </div>}

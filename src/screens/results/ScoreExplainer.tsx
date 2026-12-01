@@ -1,6 +1,6 @@
 import { Fragment, useEffect } from 'react';
 import type { DimensionBreakdown, DimensionName, ManuscriptFlowPair, V7ScanResponse } from '../../services/v7Result';
-import { RULE_LABELS, areaFormula, fixedCost, pointsOverChecks, points as pointText, wholePercent, lostText } from './traceability';
+import { RULE_LABELS, areaFormula, checkLostText, fixedCost, pairsLostText, pointsOverChecks, points as pointText, shownLosses, wholePercent, lostText } from './traceability';
 import { sectionDisplayName } from './recommendationPresentation';
 import { titleCase } from '../../lib/manuscriptBlocks';
 
@@ -121,7 +121,7 @@ export function BarLegend({ unknown = false }: { unknown?: boolean }) {
 
 /** One counted check in an area: the two parts, in plain words what it earned, and (for parts that must agree) how many pairs of the
  *  same kind it stands for. Pairs of the same kind are not listed one by one: they count once, at the lowest result. */
-function PairLine({ pair, check, kind, nameOf, alsoCovers = [], fixed = false }: { pair: ManuscriptFlowPair; check: NonNullable<ManuscriptFlowPair['score_trace']>['checks'][DimensionName]; kind: Kind; nameOf: (value: string) => string; alsoCovers?: ManuscriptFlowPair[]; fixed?: boolean }) {
+function PairLine({ pair, check, kind, nameOf, alsoCovers = [], fixed = false, shown }: { pair: ManuscriptFlowPair; check: NonNullable<ManuscriptFlowPair['score_trace']>['checks'][DimensionName]; kind: Kind; nameOf: (value: string) => string; alsoCovers?: ManuscriptFlowPair[]; fixed?: boolean; shown?: number }) {
   const credit = check!.credit ?? 0;
   const cost = check!.category_points_lost ?? 0;
   // Fixed cost (scoring-2026-11-30): what the check took off the area; before, what part of one point it earned.
@@ -132,7 +132,7 @@ function PairLine({ pair, check, kind, nameOf, alsoCovers = [], fixed = false }:
     ? cost > 0.005 ? { text: lostText(cost), cls: lostBadge }
       : { text: 'No problem', cls: 'bg-emerald-50 text-emerald-700' }
     : credit >= 1 ? { text: 'No points lost', cls: 'bg-emerald-50 text-emerald-700' }
-      : { text: lostText(cost), cls: lostBadge };
+      : { text: checkLostText(shown, cost), cls: lostBadge };
   return <li className="flex items-start justify-between gap-3 py-2 text-[12.5px]">
     <span className="min-w-0">
       <span className="font-semibold text-[#0b0f3d]">{nameOf(pair.section_a)} {kind === 'cross' ? '↔' : '→'} {nameOf(pair.section_b)}</span>
@@ -166,6 +166,8 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
   const fixed = fixedCost(entry);
   // With fixed costs every problem costs, also one found in a far-apart pair that its group's representative stands for.
   const lost = fixed ? rows.filter(row => (row.check!.category_points_lost ?? 0) > 0.005) : counted.filter(row => (row.check!.credit ?? 0) < 1);
+  // The points beside each pair add up to the points the area shows as lost.
+  const losses = shownLosses(pairs ?? [], name, entry);
   const coveredBy = (pair: ManuscriptFlowPair) => crossRows.filter(row => row.check!.represented_by === `P${pair.order}`).map(row => row.pair);
   const n = entry.flow?.items ?? 0;
   const g = entry.cross?.items ?? 0;
@@ -207,7 +209,7 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
       {rows.length > 0 && <section className="mt-4 space-y-3">
         {lost.length > 0 && <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-gray-500">Where points were lost ({lost.length})</p>
-          <ul className="divide-y divide-[#eeedfb]">{lost.map(({ pair, check }) => <Fragment key={pair.order}><PairLine pair={pair} check={check} kind={check!.kind === 'cross' ? 'cross' : 'flow'} nameOf={nameOf} alsoCovers={coveredBy(pair)} fixed={fixed} /></Fragment>)}</ul>
+          <ul className="divide-y divide-[#eeedfb]">{lost.map(({ pair, check }) => <Fragment key={pair.order}><PairLine pair={pair} check={check} kind={check!.kind === 'cross' ? 'cross' : 'flow'} nameOf={nameOf} alsoCovers={coveredBy(pair)} fixed={fixed} shown={losses.get(pair.order)} /></Fragment>)}</ul>
         </div>}
         {!lost.length && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-[12.5px] font-semibold text-emerald-800">{fixed ? 'No problem was found in this area.' : 'No check in this area lost points.'}</p>}
         {counted.length > 0 && <p className="text-[11.5px] leading-relaxed text-gray-500">All {counted.length} checks, by kind. Parts far apart that play the same roles (for example the abstract and each results part) count as one check, at the lowest result, so one problem is not counted many times.</p>}
@@ -216,11 +218,11 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-[12.5px] font-bold text-[#0b0f3d]">
               <span>{title} <span className="font-semibold text-gray-500">({list.length})</span></span>
               <span className="flex items-center gap-2">
-                <span className={`text-[11px] font-semibold ${list.some(row => (row.check!.credit ?? 0) < 1) ? 'text-amber-700' : 'text-emerald-700'}`}>{(() => { const lostHere = list.filter(row => (row.check!.credit ?? 0) < 1).length; return lostHere ? `${lostHere} lost points` : fixed ? 'no problems' : 'no points lost'; })()}</span>
+                <span className={`text-[11px] font-semibold ${list.some(row => (row.check!.credit ?? 0) < 1) ? 'text-amber-700' : 'text-emerald-700'}`}>{(() => { const lostHere = list.filter(row => (row.check!.credit ?? 0) < 1).length; return lostHere ? pairsLostText(lostHere) : fixed ? 'no problems' : 'no points lost'; })()}</span>
                 <svg className="shrink-0 text-[#2b25c8] transition-transform group-open:rotate-180" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
               </span>
             </summary>
-            <ul className="divide-y divide-[#eeedfb] border-t border-[#eeedfb] px-3.5">{list.map(({ pair, check }) => <Fragment key={pair.order}><PairLine pair={pair} check={check} kind={kind} nameOf={nameOf} alsoCovers={kind === 'cross' ? coveredBy(pair) : []} fixed={fixed} /></Fragment>)}</ul>
+            <ul className="divide-y divide-[#eeedfb] border-t border-[#eeedfb] px-3.5">{list.map(({ pair, check }) => <Fragment key={pair.order}><PairLine pair={pair} check={check} kind={kind} nameOf={nameOf} alsoCovers={kind === 'cross' ? coveredBy(pair) : []} fixed={fixed} shown={losses.get(pair.order)} /></Fragment>)}</ul>
           </details>
         ))}
       </section>}

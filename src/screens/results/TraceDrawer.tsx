@@ -2,7 +2,7 @@
 // Every block starts collapsed, so the reader opens only what they want to check.
 import { useEffect, type ReactNode } from 'react';
 import type { DimensionBreakdown, ManuscriptFlowPair, V7ScanResponse } from '../../services/v7Result';
-import { CATEGORY_ORDER, areaFormula, checkRows, PAIR_TYPE_LABELS, pairVerdict, passageWhere, points, roleGroups, STATUS_LABELS, overallSteps, wholePercent, lostText, ratingPercent } from './traceability';
+import { CATEGORY_ORDER, areaFormula, checkRows, PAIR_TYPE_LABELS, pairVerdict, passageWhere, points, roleGroups, STATUS_LABELS, overallSteps, wholePercent, lostText, ratingPercent, checkLostText, shownLosses } from './traceability';
 import { Chip } from './PairAnalysisTab';
 
 function Block({ title, children, open = false }: { title: string; children: ReactNode; open?: boolean }) {
@@ -35,12 +35,13 @@ function ReportTrace({ result, breakdown, onPair }: { result: V7ScanResponse; br
         if (!entry) return null;
         if (entry.score === 'N/A') return <p key={name}><b>{label}:</b> {entry.na_reason ?? 'Not applicable'}.</p>;
         const groups = roleGroups(result.manuscript_flow, name);
+        const losses = shownLosses(result.manuscript_flow, name, entry);
         return <div key={name} className="space-y-1">
           <p><b>{label}: {wholePercent(entry.score as number)}%</b>{areaFormula(entry) ? ` · ${areaFormula(entry)}` : ''}</p>
           {groups.length > 0 && (groups.some(group => group.pairs.length > 1)
             ? <p className="text-[11.5px] text-gray-600">Grouped far-apart pairs: {groups.filter(group => group.pairs.length > 1).map(group => `${group.group} (${group.pairs.join(', ')}; counted once through ${group.counted || '—'}, keeping ${ratingPercent(group.credit)} of its share)`).join('; ')}.</p>
             : <p className="text-[11.5px] text-gray-600">Each far-apart pair is its own role group ({groups.length} {groups.length === 1 ? 'group' : 'groups'}).</p>)}
-          {!!entry.failures?.length && <p className="text-[11.5px] text-rose-800">Lost points: {entry.failures.map(failure => `P${failure.order} (${lostText((1 - (failure.credit ?? 0)) * 100 / Math.max(1, entry.items ?? 1))})`).join(', ')}.</p>}
+          {!!entry.failures?.length && <p className="text-[11.5px] text-rose-800">Lost points: {entry.failures.map(failure => `P${failure.order} (${checkLostText(losses.get(failure.order), (1 - (failure.credit ?? 0)) * 100 / Math.max(1, entry.items ?? 1))})`).join(', ')}.</p>}
         </div>;
       })}
     </Block>}
@@ -75,7 +76,7 @@ function ReportTrace({ result, breakdown, onPair }: { result: V7ScanResponse; br
   </>;
 }
 
-function PairTrace({ pair }: { pair: ManuscriptFlowPair }) {
+function PairTrace({ pair, flow, breakdown }: { pair: ManuscriptFlowPair; flow: ManuscriptFlowPair[]; breakdown?: DimensionBreakdown }) {
   const verdict = pairVerdict(pair);
   const explanation = pair.explanation;
   const scores = pair.scores;
@@ -93,7 +94,7 @@ function PairTrace({ pair }: { pair: ManuscriptFlowPair }) {
           <td className="py-1.5 pr-2 font-semibold">{row.label}</td>
           <td className="py-1.5 pr-2">{row.check ? `${STATUS_LABELS[row.check.status]} · ${row.rule}` : row.rule}{row.note && <span className="block text-[11px] text-gray-500">{row.note}</span>}</td>
           <td className="py-1.5 text-right tabular-nums">{row.check?.credit != null ? ratingPercent(row.check.credit) : '—'}</td>
-          <td className="py-1.5 text-right tabular-nums">{row.check?.counted && (row.check.category_points_lost ?? 0) > 0.005 ? `${lostText(row.check.category_points_lost ?? 0)} in category` : '—'}</td>
+          <td className="py-1.5 text-right tabular-nums">{row.check?.counted && (row.check.category_points_lost ?? 0) > 0.005 ? `${checkLostText(shownLosses(flow, row.name, breakdown?.[row.name]).get(pair.order), row.check.category_points_lost ?? 0)} in category` : '—'}</td>
         </tr>)}</tbody></table>
     </Block>
     <Block title="Model ratings (0 to 100%)">
@@ -148,7 +149,7 @@ export function TraceDrawer({ result, breakdown, pairOrder, onPair, onClose }: {
         <button type="button" autoFocus onClick={onClose} aria-label="Close" className="shrink-0 rounded-md px-2 py-1 text-sm font-semibold text-gray-600 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2">Close</button>
       </div>
       <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
-        {pair ? <PairTrace pair={pair} /> : <ReportTrace result={result} breakdown={breakdown} onPair={order => onPair(order)} />}
+        {pair ? <PairTrace pair={pair} flow={result.manuscript_flow} breakdown={breakdown} /> : <ReportTrace result={result} breakdown={breakdown} onPair={order => onPair(order)} />}
       </div>
     </div>
   </div>;

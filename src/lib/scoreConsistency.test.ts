@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import type { V7ScanResponse } from '../services/v7Result';
-import { CURRENT_SCORING_VERSION, areaFormula, hasNoScore, overallSteps, scoringVersionNote } from '../screens/results/traceability';
+import { CURRENT_SCORING_VERSION, areaFormula, checkLostText, hasNoScore, overallSteps, pairsLostText, scoringVersionNote, shownLosses } from '../screens/results/traceability';
 import { pairPoints, sectionScores } from './reportPdf';
 
 const scan = JSON.parse(readFileSync(new URL('./fixtures/paper11_scored.json', import.meta.url), 'utf8')) as V7ScanResponse;
@@ -73,4 +73,29 @@ test('the area formula shown on screen and in the PDF is 100 minus the cost of e
 test('a report scored before Option A still shows the formula it was scored with', () => {
   const older = { ...breakdown.operational_alignment, basis: 'balanced' as const, score: 84.52 };
   assert.equal(areaFormula(older), '100 − 15 points lost = 85%');
+});
+
+test('the points shown beside each pair add up to what the area shows as lost', () => {
+  // The report in question: 11 checks, two small differences, each worth 4.5455 points; the area shows 91%.
+  const flow = [1, 2].map(order => ({ order, score_trace: { points_lost: 0, checks: { operational_alignment: { status: 'evaluated', rule: 'contradiction', credit: 0.5, counted: true, category_points_lost: 4.5455 } } } })) as never[];
+  const entry = { score: 91, basis: 'points_over_checks' } as never;
+  const shown = shownLosses(flow, 'operational_alignment', entry);
+  assert.deepEqual([...shown.values()], [5, 4]);
+  assert.deepEqual([checkLostText(shown.get(1), 4.5455), checkLostText(shown.get(2), 4.5455)], ['−5 points', '−4 points']);
+});
+
+test('shared-out points follow the largest remainders, count only counted checks, and say "under 1 point"', () => {
+  const check = (value: number, counted = true) => ({ status: 'evaluated', rule: 'loose_link', credit: 0.5, counted, category_points_lost: value });
+  const flow = [0.6, 7.7, 0.6, 3].map((value, index) => ({ order: index + 1, score_trace: { points_lost: 0, checks: { logical_support: check(value, index !== 3) } } })) as never[];
+  const shown = shownLosses(flow, 'logical_support', { score: 91, basis: 'points_over_checks' } as never);   // 8.9 lost, shown 9
+  assert.deepEqual([...shown.entries()], [[1, 1], [2, 8], [3, 0]]);
+  assert.equal(checkLostText(shown.get(3), 0.6), 'under 1 point');
+  assert.equal(checkLostText(shown.get(1), 0.6), '−1 point');
+  // an older report scored with fixed costs keeps its own numbers
+  assert.equal(shownLosses(flow, 'logical_support', { score: 91, basis: 'fixed_cost' } as never).size, 0);
+  assert.equal(checkLostText(undefined, 5), '−5 points');
+});
+
+test('the count of pairs that lost points says "pair" and "pairs"', () => {
+  assert.deepEqual([pairsLostText(1), pairsLostText(2)], ['1 pair lost points', '2 pairs lost points']);
 });
