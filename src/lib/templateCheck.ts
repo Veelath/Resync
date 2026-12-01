@@ -24,6 +24,22 @@ const withoutNumbering = (line: string) => line.toLowerCase().trim()
   .replace(/^chapter\s+(\d+|[ivxl]+|one|two|three|four|five|six)\b[\s.:\-–—]*/, '')
   .replace(/^(\d+(\.\d+)*[.)]?|[ivxl]+[.)])\s+/, '');
 
+// A template is headings with little under them; a paper is writing. Same rule as the backend (services/template_check.py).
+export const MAX_TEMPLATE_BYTES = 5 * 1024 * 1024;   // the file as chosen, pictures included
+export const TEMPLATE_TOO_LARGE_MESSAGE = 'This template is larger than 5 MB. Please use a smaller file.';
+export const MANUSCRIPT_AS_TEMPLATE_MESSAGE = 'Could not read this template because it looks like a written paper, not a template. A template lists the headings a paper must have, with little writing under them. Upload your school\u2019s template here and your paper in the next step. No template will be sent.';
+const PARAGRAPH_WORDS = 40;
+const WRITTEN_PARAGRAPHS = 2;
+const WRITTEN_SHARE = 0.2;
+
+/** `lines` are all of the document's paragraphs. True when long paragraphs make up a good part of its words. */
+export function looksLikeManuscript(lines: string[]): boolean {
+  const sizes = lines.map(line => line.split(/\s+/).filter(Boolean).length);
+  const total = sizes.reduce((sum, size) => sum + size, 0);
+  const long = sizes.filter(size => size >= PARAGRAPH_WORDS);
+  return long.length >= WRITTEN_PARAGRAPHS && long.reduce((sum, size) => sum + size, 0) >= total * WRITTEN_SHARE;
+}
+
 const isHeadingLike = (line: string) => line.trim().split(/\s+/).length <= MAX_HEADING_WORDS && !/[.?!]$/.test(line.trim());
 
 /** `lines` are the document's headings and other short lines; `mostlyHeadings` demands that nearly every line be one

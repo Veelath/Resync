@@ -25,7 +25,7 @@ const WORD_MIME_TYPES = [
 ];
 import { isDocx, docxMessage } from '../lib/scanWait';
 import { slimDocx } from '../lib/slimDocx';
-import { looksLikeTemplate, NOT_A_TEMPLATE_MESSAGE } from '../lib/templateCheck';
+import { looksLikeManuscript, looksLikeTemplate, MANUSCRIPT_AS_TEMPLATE_MESSAGE, MAX_TEMPLATE_BYTES, NOT_A_TEMPLATE_MESSAGE, TEMPLATE_TOO_LARGE_MESSAGE } from '../lib/templateCheck';
 import { fileToData, readSavedTemplate, savedFile, SAVED_TEMPLATE_KEY, type SavedTemplate, type TemplateChapter } from '../lib/savedTemplate';
 import { TemplateViewer } from './TemplateViewer';
 import { isBoldLine, parseTemplateOutline } from '../lib/templateOutline';
@@ -36,7 +36,7 @@ const GOOGLE_READ_ERROR = "We could not open this Google document. Check the lin
 const WORD_READ_ERROR = 'This file could not be read as a Word document. Check that it is a real .docx file, or paste your Google Docs link instead.';
 
 const MAX_MANUSCRIPT_BYTES = 25 * 1024 * 1024;
-const MAX_TEMPLATE_BYTES = 1024 * 1024;
+const SLIM_TEMPLATE_BYTES = 1024 * 1024;   // a larger template is kept without its pictures, so it can be saved in this browser
 const WORD_ACCEPT = ".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const TEMPLATE_ACCEPT = ".doc,.docx," + WORD_MIME_TYPES.join(",") + ",.txt,text/plain";
 
@@ -345,14 +345,20 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
     }
   }
 
-  function handleUseSavedTemplate() {
+  async function handleUseSavedTemplate() {
     try {
       const saved = readSavedTemplate(localStorage);
       if (!saved) throw new Error('Saved template missing or invalid');
       // A template saved before files were checked may be any document.
       const headings = saved.chapters.flatMap(chapter => [chapter.title, ...chapter.sections]);
       if (!saved.checked && !looksLikeTemplate(headings)) { rejectTemplate(NOT_A_TEMPLATE_MESSAGE); return; }
-      setCustomTemplateFile(savedFile(saved));
+      // A paper saved as a template before papers were refused is refused now. The saved copy itself is left alone.
+      const kept = savedFile(saved);
+      if (kept) {
+        const parsed = await (/\.txt$/i.test(kept.name) ? parseTextTemplate(kept) : parseDocxTemplate(kept)).catch(() => null);
+        if (parsed && looksLikeManuscript(parsed.lines)) { rejectTemplate(MANUSCRIPT_AS_TEMPLATE_MESSAGE); return; }
+      }
+      setCustomTemplateFile(kept);
       setTemplateParseError(null);
       setTemplateChapters(saved.chapters);
       showTemplateToast("Saved template loaded.");
@@ -400,19 +406,16 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
       setTemplateParseError('Unsupported template file. Please upload a Word document (.docx) or a text file (.txt).');
       return;
     }
-    // Only the writing of a template is read, so a large Word file is first judged without its pictures.
-    if (file.size > MAX_TEMPLATE_BYTES && !isTextTemplate) file = await slimDocx(file, true);
-    if (file.size > MAX_TEMPLATE_BYTES) {
-      setCustomTemplateFile(null);
-      setTemplateChapters([]);
-      setTemplateParseError('This template is larger than 1 MB even without its pictures. Please use a smaller file.');
-      return;
-    }
+    if (file.size > MAX_TEMPLATE_BYTES) { rejectTemplate(TEMPLATE_TOO_LARGE_MESSAGE); return; }
+    // Only the writing of a template is read, so pictures are not kept with a larger Word file.
+    if (file.size > SLIM_TEMPLATE_BYTES && !isTextTemplate) file = await slimDocx(file, true);
     setCustomTemplateFile(file);
     setTemplateParseError(null);
     try {
       const parsed = isTextTemplate ? await parseTextTemplate(file) : await parseDocxTemplate(file);
-      if (!looksLikeTemplate(parsed.lines, isTextTemplate)) {
+      if (looksLikeManuscript(parsed.lines)) {
+        rejectTemplate(MANUSCRIPT_AS_TEMPLATE_MESSAGE);
+      } else if (!looksLikeTemplate(parsed.lines, isTextTemplate)) {
         rejectTemplate(NOT_A_TEMPLATE_MESSAGE);
       } else if (parsed.chapters.length === 0) {
         rejectTemplate('No headings found in the template. No template will be sent.');
@@ -771,7 +774,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                   <button type="button" className={`uf-dz ${customTemplateFile ? "has-file" : ""}`} onClick={() => customTemplateInputRef.current?.click()} style={{ font: "inherit", color: "inherit" }}>
                     <span className="uf-up um-float"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-6 h-6" aria-hidden="true"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg></span>
                     <b style={{ fontSize: 16 }}>{customTemplateFile ? customTemplateFile.name : "Attach your school's template"}</b>
-                    <span style={{ fontSize: 13.5, color: "#6b6890" }}>{customTemplateFile ? "Click to replace this file" : "Syllabus or format document · .docx or .txt"}</span>
+                    <span style={{ fontSize: 13.5, color: "#6b6890" }}>{customTemplateFile ? "Click to replace this file" : "Syllabus or format document · .docx or .txt · max 5 MB"}</span>
                   </button>
                   {templateParseError && <p style={{ margin: 0, fontSize: 12.5, color: "#b7791f" }}>{templateParseError}</p>}
                   <input ref={customTemplateInputRef} type="file" accept={TEMPLATE_ACCEPT} className="hidden"

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { looksLikeTemplate } from './templateCheck';
+import { looksLikeManuscript, looksLikeTemplate, MAX_TEMPLATE_BYTES } from './templateCheck';
 
 test('a school template with chapter headings is accepted, however it is numbered', () => {
   assert.equal(looksLikeTemplate(['CHAPTER 1: INTRODUCTION', 'Background of the Study', 'Statement of the Problem',
@@ -31,3 +31,26 @@ test('a text file that is mostly sentences is not a template', () => {
     'Nobody saw it leave.', 'We looked for it everywhere.', 'It came back in the morning.', 'Everyone was glad.', 'The end.', 'Really, that was all.'];
   assert.equal(looksLikeTemplate(story, true), false);
 });
+
+const written = (words: number) => Array.from({ length: words }, (_, index) => `word${index}`).join(' ');
+
+test('a written paper is not a template, even with every heading a template needs', () => {
+  const paper = ['Introduction', written(120), 'Methodology', written(90), 'Results', written(60), 'Conclusion', 'References'];
+  assert.equal(looksLikeTemplate(paper), true);        // its headings alone would pass
+  assert.equal(looksLikeManuscript(paper), true);      // its writing does not
+  assert.equal(looksLikeManuscript(['Introduction', written(40), 'Methodology', written(40)]), true);
+});
+
+test('a template with headings, short notes, or a single long instruction is not taken for a paper', () => {
+  assert.equal(looksLikeManuscript(['CHAPTER 1', 'Introduction', 'Methodology', 'Results', 'Conclusion']), false);
+  assert.equal(looksLikeManuscript(['Introduction', written(39), 'Methodology', written(39), 'Results', written(39)]), false);
+  assert.equal(looksLikeManuscript(['Introduction', written(60), ...Array.from({ length: 30 }, () => 'A short heading here')]), false);
+  // two long notes that are only a small part of a long list of headings
+  assert.equal(looksLikeManuscript([written(40), written(40), ...Array.from({ length: 100 }, () => 'A short heading here')]), false);
+  assert.equal(looksLikeManuscript([]), false);
+});
+
+test('a template may be up to 5 MB', () => {
+  assert.equal(MAX_TEMPLATE_BYTES, 5 * 1024 * 1024);
+});
+
