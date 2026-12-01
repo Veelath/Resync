@@ -9,9 +9,7 @@ export function checkedCounts(flow: ManuscriptFlowPair[]) {
   const problem = (pair: ManuscriptFlowPair) => pair.severity === 'Critical' || pair.severity === 'Moderate' || pair.severity === 'Minor';
   const reviewed = (pair: ManuscriptFlowPair) => pair.ai_review?.reviewed ?? pair.explanation != null;
   const of = (pairs: ManuscriptFlowPair[]) => ({ total: pairs.length, reviewed: pairs.filter(reviewed).length, problems: pairs.filter(problem).length, links: pairs.filter(pair => !problem(pair) && looseLink(pair)).length });
-  const far = rated.filter(pair => pair.adjacent === false);
-  return { next: of(rated.filter(pair => pair.adjacent !== false)), far: of(far),
-           objective: of(far.filter(isObjectivePair)), other: of(far.filter(pair => !isObjectivePair(pair))) };
+  return { next: of(rated.filter(pair => pair.adjacent !== false)), far: of(rated.filter(pair => pair.adjacent === false)) };
 }
 
 /** A far-apart pair that checks a part against the paper's objective (one of its two parts holds the objectives). */
@@ -21,8 +19,7 @@ type Counts = ReturnType<typeof checkedCounts>['next'];
 
 const BASIS = {
   next: 'Your paper is read from its first part to its last. Each part is checked with the part right after it: does it lead into the next one, and does anything in the two disagree? Table labels and short statements (funding, consent) are not parts of the argument, so they are left out.',
-  objective: 'Your objective says what the study set out to do. It is checked against every part that must answer it, in the order they come: does the Methodology plan for it, do the Results report on it, do the Discussion and the Conclusion answer it?',
-  far: 'Parts that are far apart but must say the same thing: the Methods and the Results, the Results and the Conclusion, the Abstract and the rest of the paper. The AI read both parts in full and looked for methods, numbers or claims that disagree.',
+  far: 'Parts that are far apart but must say the same thing. Your objective or purpose comes first: does the Methodology plan for it, do the Results report on it, do the Discussion and the Conclusion answer it? Then the others, such as the Methods and the Results, or the Abstract and the rest of the paper. The AI read both parts in full and looked for aims, methods, numbers or claims that disagree.',
 };
 
 /** One list in "Pairings", closed by default so the tab stays short: its title and result on one line; opening it shows on

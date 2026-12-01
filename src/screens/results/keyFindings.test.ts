@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import type { ManuscriptFlowPair } from '../../services/v7Result';
 import { keyFindings, sideQuotes } from './KeyFindings';
-import { roleGroupOf } from './PairAnalysisTab';
+import { compareFarPairs, roleGroupOf } from './PairAnalysisTab';
 
 const scores = { overall_coherence: 0.6, objectives_alignment: 0.6, methodology_fit: 0.6, numeric_consistency: 0.6, claim_support: 0.6 };
 const pair = (order: number, extra: Partial<ManuscriptFlowPair> = {}): ManuscriptFlowPair => ({
@@ -44,3 +44,11 @@ test('"To fix" says what was checked for both kinds of pairs (paper 11)', async 
   assert.deepEqual(counts.next, { total: 6, reviewed: counts.next.reviewed, problems: 0, links: 1 });   // P13: a missing link (P1 starts at the Abstract, which stands on its own)
   assert.deepEqual(counts.far, { total: 7, reviewed: counts.far.reviewed, problems: 1, links: 0 });     // P2: the Critical conflict
 });
+
+test('Cross-Section Pairs list the objective first, in the order it is answered, then the others in paper order', () => {
+  const far = (order: number, a: string, b: string, index_a: number, index_b: number) => pair(order, { adjacent: false, index_a, index_b, roles: { section_a: a, section_b: b } });
+  const flow = [far(1, 'methodology', 'results', 2, 4), far(2, 'objectives', 'conclusion', 1, 6), far(3, 'abstract', 'conclusion', 0, 6),
+    far(4, 'objectives', 'discussion', 1, 5), far(5, 'methodology', 'objectives', 0, 1), far(6, 'objectives', 'results', 1, 4)];
+  assert.deepEqual([...flow].sort(compareFarPairs).map(item => item.order), [5, 6, 4, 2, 3, 1]);
+});
+

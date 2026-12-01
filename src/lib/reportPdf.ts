@@ -287,8 +287,9 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
   });
 
   heading('How the score is made');
-  text('Your paper is checked in Neighbor Pairs (each part with the part right after it), in Objective Pairs (the Methodology, '
-    + 'Results, Discussion and Conclusion against your objective), and in Cross-Section Pairs (for example the Methods and the Results). '
+  text('Your paper is checked in Neighbor Pairs (each part with the part right after it) and in Cross-Section Pairs (your '
+    + 'objective against the Methodology, Results, Discussion and Conclusion, and other parts that must agree, such as the Methods '
+    + 'and the Results). '
     + 'Each of the four areas has 100 points, shared equally by its checks. A check loses nothing when the parts agree, half its share '
     + 'for a small difference, three quarters for a mismatch and all of it for a serious one; two neighbouring parts rated below 50% in an '
     + 'area are weakly connected and lose most of their share. A problem only counts when it quotes your paper word for word, whether the AI review or a fixed '
@@ -490,7 +491,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
       text('Sections left out and pairs not compared', { size: 11, bold: true, gap: 2 });
       if (!pairing.excluded_sections.length) text('No section was left out.', { size: 9, gap: 1 });
       pairing.excluded_sections.forEach(item => text(`${item.name}: ${item.reason}`, { size: 9, gap: 1 }));
-      text(`${pairing.pairs_not_compared.length} possible pairs were not compared, each for a stated reason (for example: not a Neighbor, Objective or Cross-Section Pair).`, { size: 9, color: GREY, gap: 6 });
+      text(`${pairing.pairs_not_compared.length} possible pairs were not compared, each for a stated reason (for example: not a Neighbor or Cross-Section Pair).`, { size: 9, color: GREY, gap: 6 });
     }
     if (scoring?.limitations.length) {
       text('What this score could not cover', { size: 11, bold: true, gap: 2 });
