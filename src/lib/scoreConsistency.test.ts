@@ -46,8 +46,8 @@ test('P1 in the PDF earns what the score counts: 4 of 4 (a missing link is a wri
 
 test('a report says which scoring rules made it, and flags older ones', () => {
   assert.equal(scan.scoring!.scoring_version, CURRENT_SCORING_VERSION);
-  assert.deepEqual(scoringVersionNote(scan), { text: 'Scored with the Resync rules of 1 Dec 2026 (scoring-2026-12-01.3).', outdated: false });
-  assert.equal(scoringVersionNote({ scoring: { ...scan.scoring!, scoring_version: 'scoring-2026-12-01.2' } }).outdated, true);   // area scores with decimals
+  assert.deepEqual(scoringVersionNote(scan), { text: 'Scored with the Resync rules of 2 Dec 2026 (scoring-2026-12-02.1).', outdated: false });
+  assert.equal(scoringVersionNote({ scoring: { ...scan.scoring!, scoring_version: 'scoring-2026-12-01.3' } }).outdated, true);   // before table-only advice was dropped
   assert.equal(scoringVersionNote({ scoring: { ...scan.scoring!, scoring_version: 'scoring-2026-11-28' } }).outdated, true);
   assert.equal(scoringVersionNote({ scoring: undefined }).outdated, true);
 });

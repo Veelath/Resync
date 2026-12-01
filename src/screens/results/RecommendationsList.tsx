@@ -192,6 +192,9 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
     <h3 className="text-lg font-extrabold leading-snug text-[#0b0f3d]">{title}</h3>
     <p className="text-sm leading-snug text-[#4b5275]">{why}</p>
     {foundBy && <p className="text-[11.5px] leading-snug text-gray-500"><span className="font-semibold text-gray-600">Found by:</span> {foundBy.replace(/\s*\(fixed rule\)$/, '')}{/\(fixed rule\)$/.test(foundBy) ? ' · a fixed rule, the same on every scan' : ''}</p>}
+    {/* The same pair can also be a weak link, which loses points in other areas: say so here, so every point the pair lost is
+        explained on its one card (audit 2026-12-02: a Minor card left its −3 Logical Support weak link unexplained). */}
+    {severity !== 'Suggestion' && weakAreas(pair).length > 0 && <p className="text-[11.5px] leading-snug text-sky-700"><span className="font-semibold">Also a weak link:</span> {weakAreas(pair).join(', ')}. The two parts need a sentence that connects them{adds.length ? '; see the suggested sentences below.' : '.'}</p>}
   </>;
   const frame = `space-y-3 rounded-2xl border bg-white p-4 ${!!onSelect && selected ? 'border-[#2b25c8] shadow-[0_0_0_3px_rgba(43,37,200,.14)]' : 'border-[#e3e1fa] shadow-[0_1px_3px_rgba(26,31,204,.06)]'}`;
   if (collapsible && !selected) {

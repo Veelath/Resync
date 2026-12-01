@@ -28,8 +28,15 @@ export function tableTexts(sections: Section[]): string[] {
   return found.map(normalize).filter(cell => cell.length >= 8);
 }
 
-/** A sentence belongs to a table when it is, or contains, a table row or cell. */
+/** A cell this long is a sentence of its own: a prose sentence that contains it is quoting the table. A shorter cell
+ *  ("manuscript", "Web-based", "Turnitin") is an ordinary phrase that prose uses too. */
+const LONG_CELL_WORDS = 6;
+
+/** A sentence belongs to a table when it IS a cell or row, lies inside a cell, or contains a long cell. Before
+ *  2026-12-02 any sentence that merely contained a cell of 8+ characters counted, so a data-dictionary cell such as
+ *  "manuscript" hid 29 of the 35 prose sentences of a Related Studies section, and their findings cost points with no card. */
 export function quotesTable(sentence: string | null | undefined, cells: string[]): boolean {
   const text = normalize(sentence ?? '');
-  return !!text && cells.some(cell => text.includes(cell) || (text.length >= 8 && cell.includes(text)));
+  return !!text && cells.some(cell => text === cell || (text.length >= 8 && cell.includes(text))
+    || (cell.split(' ').length >= LONG_CELL_WORDS && text.includes(cell)));
 }

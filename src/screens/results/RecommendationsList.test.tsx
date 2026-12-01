@@ -146,3 +146,11 @@ test('a missing-link card with no suggested sentence still has "Show me where" f
   assert.match(markup, /Show me the end of Related Literature/);
   assert.match(markup, /Show me the start of Related Studies/);
 });
+
+test('a problem card whose pair is also a weak link says so, so every point the pair lost is explained (audit 2026-12-02)', () => {
+  const weak = { ...pair, severity: 'Minor', score_trace: { checks: { operational_alignment: { counted: true, rule: 'contradiction', credit: 0.5 }, logical_support: { counted: true, rule: 'loose_link', credit: 0.4 } } } } as unknown as ManuscriptFlowPair;
+  const card = renderToStaticMarkup(createElement(PairIssueCard, { ...props, pair: weak, severity: 'Minor' }));
+  assert.match(card, /Also a weak link:<\/span> Logical Support/);
+  const plainMinor = renderToStaticMarkup(createElement(PairIssueCard, { ...props, pair: { ...weak, score_trace: { checks: {} } } as unknown as ManuscriptFlowPair, severity: 'Minor' }));
+  assert.doesNotMatch(plainMinor, /Also a weak link/);
+});

@@ -19,3 +19,13 @@ test('a finding that quotes a table row is recognised, prose is not', () => {
   assert.equal(quotesTable('Only prose here.', cells), false);
   assert.equal(quotesTable('', cells), false);
 });
+
+test('a prose sentence that only uses a word that is also a table cell is not table content (audit 2026-12-02)', () => {
+  const dictionary = { text: 'x', blocks: [{ type: 'table', rows: [['manuscript', 'VARCHAR(100)', 'The manuscript title entered by the researcher'], ['platform', 'TEXT', 'Web or mobile']] }] };
+  const cells = tableTexts([dictionary]);
+  assert.equal(quotesTable('Turnitin does not examine whether a manuscript is logically consistent.', cells), false);   // "manuscript" is only a word here
+  assert.equal(quotesTable('The platform compares a submitted document against its repository.', cells), false);
+  assert.equal(quotesTable('The manuscript title entered by the researcher', cells), true);                        // the cell itself
+  assert.equal(quotesTable('manuscript title entered', cells), true);                                              // inside a cell
+  assert.equal(quotesTable('As the table says, the manuscript title entered by the researcher is required.', cells), true);   // quotes a long cell
+});
