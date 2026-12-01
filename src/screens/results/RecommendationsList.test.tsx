@@ -154,3 +154,13 @@ test('a problem card whose pair is also a weak link says so, so every point the 
   const plainMinor = renderToStaticMarkup(createElement(PairIssueCard, { ...props, pair: { ...weak, score_trace: { checks: {} } } as unknown as ManuscriptFlowPair, severity: 'Minor' }));
   assert.doesNotMatch(plainMinor, /Also a weak link/);
 });
+
+test('a pair that lost points on an estimate is listed in To fix as not fully checked, next to the other cards (audit 2026-12-02)', () => {
+  const card = { ...pair, order: 1, section_a: 'Introduction', section_b: 'Methods', severity: 'Minor', adjacent: true, scores: { overall_coherence: 0.6 } } as unknown as ManuscriptFlowPair;
+  const estimate = { ...pair, order: 2, section_a: 'Methods', section_b: 'Results', severity: 'None', adjacent: true, scores: { overall_coherence: 0.2 },
+    score_trace: { checks: { context_alignment: { counted: true, rule: 'subject_not_checked', credit: 0.2 } } } } as unknown as ManuscriptFlowPair;
+  const items = [{ id: 'r-1-1', pair: 1, pairLabel: '', quote: null, revision: 'A revision', issue: 'An issue' }];
+  const markup = renderToStaticMarkup(createElement(RecommendationsList, { pairs: [card, estimate], items, linkedIds: new Set<string>(), onShowInManuscript: () => {}, revealId: null }));
+  assert.match(markup, /1 section pair could not be fully checked by the AI/);
+  assert.match(markup, /Methods ↔ Results/);
+});

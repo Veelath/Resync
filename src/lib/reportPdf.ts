@@ -293,7 +293,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
     + 'for a small difference, three quarters for a mismatch and all of it for a serious one; two neighbouring parts rated below 50% in an '
     + 'area are weakly connected and lose most of their share. A problem only counts when it quotes your paper word for word, whether the AI review or a fixed '
     + 'rule found it. The overall score is the average of the areas that '
-    + 'apply, at most 99 when anything was found. A Critical finding caps it at 69 and a Moderate finding at 84. Bands: 85 or more is Strong, '
+    + 'apply, rounded up, and at most 99 when anything was found. Bands: 85 or more is Strong, '
     + '70 to 84 is Solid, below 70 is Needs Revision.',
     { size: 9.5, color: GREY, gap: 6 });
 

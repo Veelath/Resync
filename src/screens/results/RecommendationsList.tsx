@@ -99,6 +99,11 @@ export function severityOf(pair: ManuscriptFlowPair, hasItems: boolean): Severit
 
 /** A missing link that came without a sentence to add (the AI did not write one). It is still shown in "To fix", with plain
  *  steps, so a tip the scan found is never silently dropped. */
+/** The pair lost points on an estimate: the AI review or the same-study check did not answer, so the model's rating was used. */
+export function lostOnEstimate(pair: ManuscriptFlowPair): boolean {
+  return Object.values(pair.score_trace?.checks ?? {}).some(check => check?.counted && (check.rule === 'ai_failed' || check.rule === 'subject_not_checked') && (check.credit ?? 1) < 1);
+}
+
 export function missingLinkWithoutAdvice(pair: ManuscriptFlowPair, hasItems: boolean): boolean {
   if (hasItems || pair.adjacent === false || pair.scores.overall_coherence == null) return false;
   if (pair.severity === 'Critical' || pair.severity === 'Moderate' || pair.severity === 'Minor') return false;
@@ -282,10 +287,13 @@ export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscrip
     .filter(pair => usablePair(pair, sections) && (!onlyOrders || onlyOrders.has(pair.order)))
     .filter(pair => missingLinkWithoutAdvice(pair, items.some(item => item.pair === pair.order && plainText(item.revision).trim())))
     .sort((x, y) => x.order - y.order) : [];
-  // Pairs the AI could not judge are not "fine": they are shown with the recommendations as something still to do.
+  // Pairs the AI could not judge are not "fine": they are shown with the recommendations as something still to do. So is a pair
+  // that lost points on an estimate (the AI review or the same-study check did not answer, so its points rest on the model's
+  // rating): it has no card of its own, and was listed nowhere in To fix while other cards existed (audit 2026-12-02).
   const unreviewed = pairs
     .filter(pair => usablePair(pair, sections) && pair.scores.overall_coherence != null && (!onlyOrders || onlyOrders.has(pair.order)))
-    .filter(pair => severityOf(pair, items.some(item => item.pair === pair.order)) === null);
+    .filter(pair => severityOf(pair, items.some(item => item.pair === pair.order)) === null
+      || (!items.some(item => item.pair === pair.order) && lostOnEstimate(pair)));
 
   // Missing links with no sentence are placed among the cards by where they are in the paper too, and every card is numbered.
   const ordered: ({ kind: 'card'; row: typeof rows[number] } | { kind: 'link'; pair: ManuscriptFlowPair })[] = [
@@ -319,7 +327,7 @@ export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscrip
     {mode === 'issues' && unreviewed.length > 0 && <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
       <p className="text-sm font-semibold text-amber-900">{rateLimited
         ? provisionalMessage
-        : `${unreviewed.length} section ${unreviewed.length === 1 ? 'pair' : 'pairs'} could not be reviewed by the AI, so we can’t say whether ${unreviewed.length === 1 ? 'it is' : 'they are'} fine. Scan again to retry.`}</p>
+        : `${unreviewed.length} section ${unreviewed.length === 1 ? 'pair' : 'pairs'} could not be fully checked by the AI, so ${unreviewed.length === 1 ? 'its points rest' : 'their points rest'} on the model's rating and we can’t say whether ${unreviewed.length === 1 ? 'it is' : 'they are'} fine. Scan again to retry.`}</p>
       <ul className="space-y-1 text-xs text-amber-900">{unreviewed.map(pair => <li key={pair.order} >{sectionDisplayName(pair.section_a, sections)} ↔ {sectionDisplayName(pair.section_b, sections)}</li>)}</ul>
     </div>}
     {!rows.length && !linksWithoutAdvice.length && !classified.small.length && !(mode === 'issues' && unreviewed.length > 0) && <p className="text-sm text-gray-500">{mode === 'issues' ? 'No recommendations to show.' : 'Nothing here yet.'}</p>}

@@ -20,6 +20,8 @@ export function OverallExplainer({ result, breakdown, onClose, onArea }: {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   const cap = result.scoring?.score_cap;
+  // Reports made before scoring-2026-12-02.2 had score caps; newer ones are the plain average of the areas (owner decision 2026-12-02).
+  const capsApply = !!cap?.ceiling || (result.scoring?.caps?.length ?? 0) > 0;
   const noScore = hasNoScore(result, breakdown);
   const applicable = CATEGORY_ORDER.filter(({ name }) => typeof breakdown[name]?.score === 'number');
   const values = applicable.map(({ name }) => breakdown[name].score as number);
@@ -45,12 +47,12 @@ export function OverallExplainer({ result, breakdown, onClose, onArea }: {
             </button>;
           })}
           {average != null && uncapped != null && <div className={row}><span>Average of {values.length} {values.length === 1 ? 'area' : 'areas'}, rounded up</span><span className="tabular-nums">({values.map(formatPercent).join(' + ')}) ÷ {values.length} → <b>{uncapped}</b></span></div>}
-          <div className={row}><span>Cap</span><span className="text-right">{cap?.applied
+          {capsApply && <div className={row}><span>Cap</span><span className="text-right">{cap?.applied
             ? <b className="text-rose-700">at most {cap.ceiling}: {cap.grade} finding in {cap.pairs.join(', ')}</b>
-            : cap?.grade ? `none needed (already at or below ${cap.ceiling})` : 'none (no Critical or Moderate finding)'}</span></div>
+            : cap?.grade ? `none needed (already at or below ${cap.ceiling})` : 'none (no Critical or Moderate finding)'}</span></div>}
           <div className={`${row} text-[15px]`}><b className="text-[#0b0f3d]">Final score</b><b className="tabular-nums text-[#0b0f3d]">{Math.round(result.overall_coherence_score)}</b></div>
         </div>
-        <p className="mt-2 text-xs text-gray-500">Any Critical finding caps the score at 69 and any Moderate finding at 84, whatever the other checks earned.</p>
+        {capsApply && <p className="mt-2 text-xs text-gray-500">Any Critical finding caps the score at 69 and any Moderate finding at 84, whatever the other checks earned.</p>}
       </>}
       <p className="mt-3 text-[11px] text-gray-400">{scoringVersionNote(result).text}</p>
     </div>
