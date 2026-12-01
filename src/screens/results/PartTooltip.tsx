@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { DimensionBreakdown, DimensionName } from '../../services/v7Result';
 import { BarLegend, HalfBar, formatPercent, formatPoints, groupName } from './ScoreExplainer';
 import { areaFormula, fixedCost, pointsOverChecks } from './traceability';
-import { areaPercent, decimalFormula } from './areaDecimals';
+import { areaPercent, creditFormula, decimalFormula } from './areaDecimals';
 
 export { formatPercent, formatPoints };
 
@@ -63,15 +63,15 @@ export function PartTooltip({ label, description, color, name, entry, rect, clic
         <p className="font-bold text-[#0b0f3d]">How are these computed</p>
         <p className="mt-1 tabular-nums">Total Checks = {kinds.map(kind => entry[kind]!.items).join(' + ')}{kinds.length > 1 ? ` = ${total}` : ''}</p>
         {exact && kinds.map(kind => <p key={kind} className="tabular-nums">{groupName(name, kind)}: {formatPoints(pct(kind))}%</p>)}
-        {(pointsOverChecks(entry) || fixedCost(entry)) && (decimalFormula(entry) ?? areaFormula(entry))
-          ? <p className="mt-1 font-bold tabular-nums text-[#0b0f3d]">Category Score = {(decimalFormula(entry) ?? areaFormula(entry))}</p>
+        {(pointsOverChecks(entry) || fixedCost(entry)) && (creditFormula(entry) ?? decimalFormula(entry) ?? areaFormula(entry))
+          ? <p className="mt-1 font-bold tabular-nums text-[#0b0f3d]">Category Score = {(creditFormula(entry) ?? decimalFormula(entry) ?? areaFormula(entry))}</p>
           : kinds.length === 2
           ? <p className="mt-1 font-bold tabular-nums text-[#0b0f3d]">{exact
               ? `Category Score = (${formatPoints(pct('flow'))}% + ${formatPoints(pct('cross'))}%) ÷ 2 = ${areaPercent(entry)}%`
               : `Category Score = (${groupName(name, 'flow')} % + ${groupName(name, 'cross')} %) ÷ 2 = ${areaPercent(entry)}%`}</p>
           : <p className="mt-1 font-bold tabular-nums text-[#0b0f3d]">Category Score = {areaPercent(entry)}%</p>}
         {fixedCost(entry) ? <p className="text-gray-500">Starts at 100; each problem found costs Critical 30, Moderate 15, Minor 5{name === 'logical_support' ? '; a missing link 3' : ''}.</p>
-          : pointsOverChecks(entry) ? <p className="text-gray-500">100 points shared equally by the checks: every check weighs the same.</p>
+          : pointsOverChecks(entry) ? <p className="text-gray-500">Each check earns up to 1 point: 1.0 = Perfect, 0.5 = Minor, 0.25 = Moderate, 0.0 = Critical. A weak link earns the model's rating, at most 0.5.</p>
           : kinds.length === 2 && <p className="text-gray-500">Older report: each group counted for half.</p>}
         {!exact && <p className="text-amber-900">Older report: part-points were not saved. Scan again to see the exact numbers.</p>}
       </div>

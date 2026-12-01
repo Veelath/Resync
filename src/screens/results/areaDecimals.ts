@@ -38,7 +38,30 @@ export function decimalFormula(entry: AreaEntry): string | null {
 
 /** The same formula for a narrow place (the PDF card holds two short lines): when it is too long it says the total instead of each cost. */
 export function compactFormula(entry: AreaEntry): string | null {
+  const credit = creditFormula(entry);
+  if (credit !== null && credit.length <= 90) return credit;
   const full = decimalFormula(entry);
   if (full === null || full.length <= 90) return full;
   return `100 − ${trim2(100 - areaValue(entry))} points lost = ${areaPercent(entry)}%`;
+}
+
+/** What one check earned, as the rules name it: 1.0 (perfect), 0.5 (Minor), 0.25 (Moderate), 0.0 (Critical), or a weak link's rating. */
+export const fmtCredit = (value: number) => (value >= 1 ? '1.0' : value <= 0 ? '0.0' : Math.abs(value - 0.5) < 0.005 ? '0.5' : value.toFixed(2));
+
+/** The actual scoring formula, with the report's own numbers: every check earns up to 1 point, the area is the points earned out of the
+ *  checks counted. "22 × 1.0 + 2 × 0.5 + 0.37 = 23.37 of 25 points = 93.48%". Null for reports that did not save each check's credit. */
+export function creditFormula(entry: AreaEntry): string | null {
+  const points = entry.points;
+  const failures = entry.failures;
+  if (entry.basis !== 'points_over_checks' || !points || !failures || typeof entry.score !== 'number') return null;
+  if (failures.some(item => typeof item.credit !== 'number') || points.perfect + failures.length !== points.total || !points.total) return null;
+  const credits = failures.map(item => item.credit as number).sort((a, b) => b - a);
+  const partial = credits.reduce((sum, credit) => sum + credit, 0);
+  const earned = points.perfect + partial;
+  const groups = new Map<string, number>();
+  for (const credit of credits) groups.set(fmtCredit(credit), (groups.get(fmtCredit(credit)) ?? 0) + 1);
+  const terms: string[] = points.perfect > 0 ? [`${points.perfect} × 1.0`] : [];
+  if (groups.size > 4) terms.push(`${credits.length} partial credits (${trim2(partial)})`);
+  else groups.forEach((count, credit) => terms.push(count > 1 ? `${count} × ${credit}` : credit));
+  return `${terms.join(' + ')} = ${trim2(earned)} of ${points.total} points = ${areaPercent(entry)}%`;
 }

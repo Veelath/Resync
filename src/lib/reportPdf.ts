@@ -8,7 +8,7 @@ import type { DocxBlock } from './docxStructure';
 import { clearPairs } from '../screens/results/clearPairs';
 import { plainText } from '../screens/results/helpers';
 import { CATEGORY_ORDER, PAIR_TYPE_LABELS, RULE_LABELS, areaFormula, hasNoScore, overallSteps, pairVerdict, passageWhere, roleGroups, scoringVersionNote, wholePercent, wholePoints } from '../screens/results/traceability';
-import { areaPercent, areaValue, compactFormula, decimalFormula, lostPoints2, trim2 } from '../screens/results/areaDecimals';
+import { areaPercent, areaValue, compactFormula, creditFormula, decimalFormula, lostPoints2, trim2 } from '../screens/results/areaDecimals';
 
 export const RESYNC_SITE = 'https://resync-web-m.onrender.com';
 
@@ -291,9 +291,8 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
   text('Your paper is checked in Neighbor Pairs (each part with the part right after it) and in Cross-Section Pairs (your '
     + 'objective against the Methodology, Results, Discussion and Conclusion, and other parts that must agree, such as the Methods '
     + 'and the Results). '
-    + 'Each of the four areas has 100 points, shared equally by its checks. A check loses nothing when the parts agree, half its share '
-    + 'for a small difference, three quarters for a mismatch and all of it for a serious one; two neighbouring parts rated below 50% in an '
-    + 'area are weakly connected and lose most of their share. A problem only counts when it quotes your paper word for word, whether the AI review or a fixed '
+    + 'Every check earns up to 1 point: 1.0 = Perfect, 0.5 = Minor, 0.25 = Moderate, 0.0 = Critical. Two neighbouring parts rated below 50% in an '
+    + 'area are weakly connected, and that check earns the model\'s rating instead, at most 0.5. An area\'s score is the points earned out of its checks. A problem only counts when it quotes your paper word for word, whether the AI review or a fixed '
     + 'rule found it. The overall score is the average of the areas that '
     + 'apply, rounded up, and at most 99 when anything was found. Bands: 85 or more is Strong, '
     + '70 to 84 is Solid, below 70 is Needs Revision.',
@@ -434,7 +433,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
         const entry = breakdown[name];
         if (!entry) continue;
         if (entry.score === 'N/A') { text(`${label}: ${entry.na_reason ?? 'Not applicable'}.`, { size: 9.5, gap: 2 }); continue; }
-        const formula = decimalFormula(entry) ?? areaFormula(entry);
+        const formula = creditFormula(entry) ?? decimalFormula(entry) ?? areaFormula(entry);
         text(`${label}: ${areaPercent(entry)}%${formula ? ` = ${formula.replace(/ = [\d.]+%$/, '')}` : ''}`, { size: 9.5, bold: true, gap: 1 });
         const grouped = roleGroups(result.manuscript_flow, name).filter(group => group.pairs.length > 1);
         if (grouped.length) text(`Grouped far-apart pairs (each group counts once, at its lowest score): ${grouped.map(group => `${group.group}: ${group.pairs.join(', ')} via ${group.counted}`).join('; ')}.`, { size: 8.5, color: GREY, gap: 1 });

@@ -1,7 +1,7 @@
 import { Fragment, useEffect } from 'react';
 import type { DimensionBreakdown, DimensionName, ManuscriptFlowPair, V7ScanResponse } from '../../services/v7Result';
 import { RULE_LABELS, areaFormula, fixedCost, pairsLostText, pointsOverChecks, points as pointText, wholePercent } from './traceability';
-import { areaPercent, areaValue, decimalFormula, lostPoints2, trim2 } from './areaDecimals';
+import { areaPercent, areaValue, creditFormula, decimalFormula, fmtCredit, trim2 } from './areaDecimals';
 import { sectionDisplayName } from './recommendationPresentation';
 import { titleCase } from '../../lib/manuscriptBlocks';
 
@@ -130,14 +130,13 @@ function PairLine({ pair, check, kind, nameOf, alsoCovers = [], fixed = false }:
   // grey line under the pair, not the badge's colour.
   const lostBadge = 'bg-amber-50 text-amber-800';
   const result = fixed
-    ? cost > 0.005 ? { text: lostPoints2(cost), cls: lostBadge }
+    ? cost > 0.005 ? { text: `−${trim2(cost)} ${Number(trim2(cost)) === 1 ? 'point' : 'points'}`, cls: lostBadge }
       : { text: 'No problem', cls: 'bg-emerald-50 text-emerald-700' }
-    : credit >= 1 ? { text: 'No points lost', cls: 'bg-emerald-50 text-emerald-700' }
-      : { text: cost > 0.005 ? lostPoints2(cost) : 'under 0.01 point', cls: lostBadge };
+    : { text: `${fmtCredit(credit)} of 1.0`, cls: credit >= 1 ? 'bg-emerald-50 text-emerald-700' : lostBadge };
   return <li className="flex items-start justify-between gap-3 py-2 text-[12.5px]">
     <span className="min-w-0">
       <span className="font-semibold text-[#0b0f3d]">{nameOf(pair.section_a)} {kind === 'cross' ? '↔' : '→'} {nameOf(pair.section_b)}</span>
-      {credit < 1 && <span className="block text-[11.5px] text-gray-600">{RULE_LABELS[check!.rule] ?? check!.rule}</span>}
+      {credit < 1 && <span className="block text-[11.5px] text-gray-600">{check!.severity && !fixed ? `${check!.severity}: ` : ''}{RULE_LABELS[check!.rule] ?? check!.rule}{!fixed && cost > 0.005 ? ` · −${trim2(cost)} points of this area` : ''}</span>}
       {alsoCovers.length > 0 && <span className="block text-[11.5px] text-gray-500" title={alsoCovers.map(other => `${nameOf(other.section_a)} ↔ ${nameOf(other.section_b)}`).join(', ')}>
         Also stands for {alsoCovers.length} similar {alsoCovers.length === 1 ? 'pair' : 'pairs'}</span>}
     </span>
@@ -192,11 +191,22 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
         </ul>
         {fixed
           ? <p className="mt-2 text-[13px]">The area starts at <b className="text-[#0b0f3d]">100</b>. Every problem found costs a fixed amount, however long the paper is: <b className="text-[#0b0f3d]">Critical −30, Moderate −15, Minor −5</b>.{name === 'logical_support' && (entry.deductions ?? []).some(d => d.severity === 'Missing link') ? ' A missing link between two neighbouring parts costs −3 (at most 3 are charged).' : ''}</p>
+          : current
+          ? <div className="mt-2 text-[13px]">
+              <p>The area is worth <b className="text-[#0b0f3d]">{total} {total === 1 ? 'point' : 'points'}</b>: each of its {total} {total === 1 ? 'check' : 'checks'} earns up to 1 point.</p>
+              <ul className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-0.5 tabular-nums">
+                <li><b className="text-[#0b0f3d]">1.0</b> = Perfect</li>
+                <li><b className="text-[#0b0f3d]">0.5</b> = Minor</li>
+                <li><b className="text-[#0b0f3d]">0.25</b> = Moderate</li>
+                <li><b className="text-[#0b0f3d]">0.0</b> = Critical</li>
+              </ul>
+              <p className="mt-1.5">Two neighbouring parts the model rates below 50% in this area are weakly connected: that check earns the model's rating instead, at most 0.5.</p>
+            </div>
           : <p className="mt-2 text-[13px]">The area has <b className="text-[#0b0f3d]">100 points</b>, shared equally by its {total} {total === 1 ? 'check' : 'checks'}{total > 1 ? <> (about {trim2(100 / total)} each)</> : null}. A check loses nothing when the parts agree, half its share for a small difference, three quarters for a mismatch and all of it for a serious one. Two neighbouring parts the model rates below 50% in this area are weakly connected and lose most of their share.</p>}
         {fixed
           ? <p className="mt-2 text-[15px] font-extrabold tabular-nums text-[#0b0f3d]">{decimalFormula(entry) ?? areaFormula(entry)}</p>
           : current
-          ? <p className="mt-2 text-[15px] font-extrabold tabular-nums text-[#0b0f3d]">{decimalFormula(entry) ?? areaFormula(entry)}</p>
+          ? <p className="mt-2 text-[15px] font-extrabold tabular-nums text-[#0b0f3d]">{creditFormula(entry) ?? decimalFormula(entry) ?? areaFormula(entry)}</p>
           : <p className="mt-2 text-[14px] font-bold tabular-nums text-[#0b0f3d]">{decimalFormula(entry) ?? areaFormula(entry)} <span className="block text-xs font-normal text-gray-500">Older report: the two kinds of checks counted for half each.</span></p>}
         <div className="mt-2 h-3 w-full overflow-hidden rounded-full bg-gray-200" role="img" aria-label={`Score ${areaPercent(entry)} percent`}>
           <div className="h-full rounded-full" style={{ width: `${areaValue(entry)}%`, backgroundColor: color }} />

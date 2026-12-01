@@ -58,3 +58,29 @@ test('a formula too long for the PDF card is shortened to the total, never cut',
     deductions: Array.from({ length: 6 }, (_, i) => ({ order: i + 1, severity: 'Moderate', points: 6.65 })) });
   assert.equal(compactFormula(many), '100 − 39.88 points lost = 60.12%');
 });
+
+test('the actual scoring formula: every check earns 1.0, 0.5, 0.25, 0.0 or a weak link rating, and they add up to the score', async () => {
+  const { creditFormula, fmtCredit } = await import('./areaDecimals');
+  // The report in the screenshot: 26 checks, 24 perfect, two weak links that lost 2.44 and 2.69 of the area's 100 points.
+  const area = entry({ basis: 'points_over_checks', score: 95, exact: 94.87, points: { perfect: 24, partial: 2, zero: 0, earned: 24.67, total: 26 },
+    failures: [{ order: 4, credit: 0.3662 }, { order: 7, credit: 0.3006 }] });
+  assert.equal(creditFormula(area), '24 × 1.0 + 0.37 + 0.30 = 24.67 of 26 points = 94.87%');
+  const graded = entry({ basis: 'points_over_checks', score: 93, exact: 93.33, points: { perfect: 10, partial: 2, zero: 1, earned: 10.75, total: 13 },
+    failures: [{ order: 1, credit: 0.5 }, { order: 2, credit: 0.25 }, { order: 3, credit: 0 }] });
+  assert.equal(creditFormula(graded), '10 × 1.0 + 0.5 + 0.25 + 0.0 = 10.75 of 13 points = 93.33%');
+  assert.equal([1, 0.5, 0.25, 0, 0.3662].map(fmtCredit).join(' '), '1.0 0.5 0.25 0.0 0.37');
+});
+
+test('the credit formula is left out when the report did not save every check, or is not scored by checks', async () => {
+  const { creditFormula } = await import('./areaDecimals');
+  assert.equal(creditFormula(entry({ basis: 'fixed_cost', score: 95 })), null);
+  assert.equal(creditFormula(entry({ basis: 'points_over_checks', score: 95, points: { perfect: 3, partial: 1, zero: 0, earned: 3.5, total: 5 }, failures: [{ order: 1, credit: 0.5 }] })), null);
+  assert.equal(creditFormula(entry({ basis: 'points_over_checks', score: 95, points: { perfect: 3, partial: 1, zero: 0, earned: 3.5, total: 4 }, failures: [{ order: 1 }] })), null);
+});
+
+test('many different partial credits are summed so the line stays short', async () => {
+  const { creditFormula } = await import('./areaDecimals');
+  const failures = [0.9, 0.8, 0.7, 0.6, 0.4].map((credit, i) => ({ order: i + 1, credit }));
+  const area = entry({ basis: 'points_over_checks', score: 90, exact: 90.1, points: { perfect: 5, partial: 5, zero: 0, earned: 8.4, total: 10 }, failures });
+  assert.equal(creditFormula(area), '5 × 1.0 + 5 partial credits (3.4) = 8.4 of 10 points = 90.1%');
+});
