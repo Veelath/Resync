@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import type { DimensionBreakdown, DimensionKey, DimensionName, V7ScanResponse } from '../../services/v7Result';
 import { categoryColors } from './categoryColors';
-import { PartTooltip, formatPercent } from './PartTooltip';
+import { PartTooltip } from './PartTooltip';
+import { areaPercent, areaValue } from './areaDecimals';
 import { ScoreExplainer } from './ScoreExplainer';
 import { OverallExplainer } from './OverallExplainer';
 import { hasNoScore, scoringVersionNote } from './traceability';
@@ -138,24 +139,24 @@ export function ResultsScorePanel({ result, large = false, items = [], linkedIds
           {DIMENSIONS.map(({ name, label, color, description }) => {
             const entry = breakdown[name];
             const applicable = entry.score !== 'N/A';
-            const value = applicable ? entry.score as number : 0;
+            const value = applicable ? areaValue(entry) : 0;
             const caption = applicable ? null : name === 'evidence_consistency' ? 'Your paper has no numbers to compare.' : 'Not enough text to check.';
             const line = applicable ? cardLine(entry) : null;
             const checks = line ?? '';
             const explainable = applicable && entry.items != null && entry.passed != null;
-            const title = `${description} ${applicable ? `${formatPercent(value)} percent${checks ? `, ${checks}` : ''}.` : 'Not applicable.'}`;
+            const title = `${description} ${applicable ? `${areaPercent(entry)} percent${checks ? `, ${checks}` : ''}.` : 'Not applicable.'}`;
             return <div key={name} tabIndex={0} onMouseEnter={event => setTip({ name, rect: event.currentTarget.getBoundingClientRect() })} onFocus={event => setTip({ name, rect: event.currentTarget.getBoundingClientRect() })} onMouseLeave={() => setTip(null)} onBlur={() => setTip(null)}
               onClick={() => { if (explainable) { setTip(null); setExplainName(name); } }}
               onKeyDown={event => { if (explainable && (event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget) { event.preventDefault(); setTip(null); setExplainName(name); } }}
-              className={`rp-card min-w-0 outline-none ${explainable ? 'cursor-pointer' : ''}`} role={explainable ? 'button' : 'group'} aria-haspopup={explainable ? 'dialog' : undefined} aria-label={`${label}: ${applicable ? `${formatPercent(value)} percent` : 'Not applicable'}. ${title}${explainable ? ' Press Enter to see how this score was made.' : ''}`}>
+              className={`rp-card min-w-0 outline-none ${explainable ? 'cursor-pointer' : ''}`} role={explainable ? 'button' : 'group'} aria-haspopup={explainable ? 'dialog' : undefined} aria-label={`${label}: ${applicable ? `${areaPercent(entry)} percent` : 'Not applicable'}. ${title}${explainable ? ' Press Enter to see how this score was made.' : ''}`}>
               <div className="flex flex-col gap-1 text-xs text-gray-700">
                 <div className="flex min-h-[2.5rem] items-center gap-2">
                   <span className={`mt-1 size-2 shrink-0 rounded-full ${applicable ? '' : 'bg-gray-300'}`} style={applicable ? { backgroundColor: color } : undefined} aria-hidden="true" />
                   <span className="min-w-0 leading-tight">{label}</span>
                 </div>
-                <span className="font-bold tabular-nums text-[#0b0f3d]">{applicable ? <>{formatPercent(value)}<span className="text-xs font-semibold text-gray-400">%</span></> : 'Not applicable'}</span>
+                <span className="font-bold tabular-nums text-[#0b0f3d]">{applicable ? <>{areaPercent(entry)}<span className="text-xs font-semibold text-gray-400">%</span></> : 'Not applicable'}</span>
               </div>
-              <div className="mt-3 h-1.5 rounded-full bg-gray-100 overflow-hidden" role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-valuetext={applicable ? `${formatPercent(value)} percent` : 'Not applicable'}>
+              <div className="mt-3 h-1.5 rounded-full bg-gray-100 overflow-hidden" role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-valuetext={applicable ? `${areaPercent(entry)} percent` : 'Not applicable'}>
                 <div className="h-full rounded-full" style={{ width: `${value}%`, backgroundColor: applicable ? color : undefined }} />
               </div>
               {caption && <p className="mt-2 text-[11px] text-gray-500">{caption}</p>}
