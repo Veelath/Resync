@@ -23,7 +23,7 @@ function ProofForm({ method, amount, credits, error, setError, onBack, onSubmit 
     void onSubmit({ method, referenceNumber, payerName, file });
   }
   return (
-    <form onSubmit={submit} className="p-6 pt-4 space-y-4">
+    <form onSubmit={submit} className="px-5 pb-4 pt-3 space-y-3">
       <div className="flex items-center justify-between pb-3 border-b border-gray-100">
         <button type="button" onClick={onBack} className="text-xs font-semibold text-gray-500 hover:text-gray-900 cursor-pointer">← Back to packages</button>
         <span className="text-xs font-bold text-gray-900">{credits} Credits — ₱{amount.toLocaleString('en-PH')}</span>
@@ -70,18 +70,18 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
           }}
         >
           <div
-            className="bg-white rounded-3xl shadow-2xl border border-gray-100 max-w-lg w-full overflow-hidden transition-all"
+            className="bg-white rounded-2xl shadow-2xl border border-gray-100 max-w-[440px] w-full max-h-[calc(100dvh-2rem)] overflow-y-auto transition-all"
             style={{ boxShadow: "0 20px 60px rgba(0,0,0,0.25)" }}
             role="dialog"
             aria-modal="true"
           >
             {/* Top Demo Banner */}
-            <div className="bg-amber-500/10 border-b border-amber-500/20 px-6 py-2.5 flex items-center justify-between text-amber-800 text-xs font-semibold">
+            <div className="bg-amber-500/10 border-b border-amber-500/20 px-5 py-1.5 flex items-center justify-between gap-2 text-amber-800 text-[11px] font-semibold leading-snug">
               <span className="flex items-center gap-1.5">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-amber-600 shrink-0">
                   <path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
                 </svg>
-                Test mode · no money is charged. Your credits are added to your account for real.
+                Test mode: no money is charged, but credits are added for real.
               </span>
               <span className="text-[10px] uppercase tracking-wider bg-amber-200/60 px-2 py-0.5 rounded text-amber-900 font-bold">
                 Test mode
@@ -89,15 +89,15 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
             </div>
 
             {/* Modal Header */}
-            <div className="px-6 pt-5 pb-3 flex items-start justify-between border-b border-gray-100">
+            <div className="px-5 pt-3.5 pb-2.5 flex items-start justify-between border-b border-gray-100">
               <div>
-                <h3 className="text-lg font-bold text-gray-900">Buy credits</h3>
+                <h3 className="text-base font-bold text-gray-900">Buy credits</h3>
                 <p className="text-xs text-gray-500 mt-0.5">Credits never expire and can unlock a full report.</p>
               </div>
               <button
                 type="button"
                 onClick={closeBuyCreditsModal}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
                 aria-label="Close modal"
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4">
@@ -109,15 +109,15 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
 
             {/* Step 1: Package Selection */}
             {creditModalStep === "package" && (
-              <div className="p-6 space-y-5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="px-5 py-4 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {CREDIT_PACKAGES.map((pkg) => {
                     const isSelected = selectedPkgId === pkg.id;
                     return (
                       <div
                         key={pkg.id}
                         onClick={() => setSelectedPkgId(pkg.id)}
-                        className={`relative rounded-2xl p-4 border-2 cursor-pointer transition-all flex flex-col justify-between ${
+                        className={`relative rounded-xl px-3.5 py-3 border-2 cursor-pointer transition-all flex flex-col justify-between ${
                           isSelected
                             ? "border-blue-600 bg-blue-50/40 shadow-sm"
                             : "border-gray-200 hover:border-gray-300 bg-white"
@@ -129,7 +129,7 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
                           </span>
                         )}
                         <div>
-                          <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center justify-between mb-1">
                             <span className="text-xs font-bold text-gray-900">{pkg.name}</span>
                             <div
                               className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
@@ -139,13 +139,13 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
                               {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                             </div>
                           </div>
-                          <p className="text-2xl font-bold text-gray-900 mb-0.5">
+                          <p className="text-xl font-bold text-gray-900 leading-tight">
                             {pkg.credits} <span className="text-xs font-medium text-gray-500">Credits</span>
                           </p>
-                          <p className="text-xs text-gray-500 leading-snug">{pkg.subtitle}</p>
+                          <p className="text-[11px] text-gray-500 leading-snug">{pkg.subtitle}</p>
                         </div>
-                        <div className="mt-4 pt-3 border-t border-gray-100 flex items-baseline justify-between">
-                          <span className="text-lg font-bold text-gray-900">₱{pkg.price.toLocaleString('en-PH')}</span>
+                        <div className="mt-2.5 pt-2 border-t border-gray-100 flex items-baseline justify-between">
+                          <span className="text-base font-bold text-gray-900">₱{pkg.price.toLocaleString('en-PH')}</span>
                           <span className="text-[10px] text-gray-400 mono">{pkg.perCredit}</span>
                         </div>
                       </div>
@@ -153,7 +153,7 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
                   })}
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-between text-xs">
+                <div className="px-3 py-2 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-between text-xs">
                   <span className="text-gray-600">
                     Selected: <strong className="text-gray-900">{selectedPkg.credits} Credits</strong> for{" "}
                     <strong className="text-gray-900">
@@ -163,11 +163,11 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
                   <span className="text-gray-400 text-[11px]">Instant ledger crediting</span>
                 </div>
 
-                <div className="flex items-center justify-end gap-3 pt-2">
+                <div className="flex items-center justify-end gap-2">
                   <button
                     type="button"
                     onClick={closeBuyCreditsModal}
-                    className="px-4 py-2.5 rounded-xl text-xs font-semibold text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
+                    className="px-4 py-2 rounded-lg text-xs font-semibold text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -177,7 +177,7 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
                       setPaymentError("");
                       setCreditModalStep("payment");
                     }}
-                    className="px-6 py-2.5 rounded-xl text-xs font-bold text-white shadow-sm transition-all hover:opacity-90 cursor-pointer"
+                    className="px-5 py-2 rounded-lg text-xs font-bold text-white shadow-sm transition-all hover:opacity-90 cursor-pointer"
                     style={{ background: `linear-gradient(135deg, ${B}, ${BH})` }}
                   >
                     Continue to Payment →
@@ -188,7 +188,7 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
 
             {/* Step 2: Payment Details */}
             {creditModalStep === "payment" && methods.length > 1 && (
-              <div role="tablist" aria-label="Payment method" className="px-6 pt-5 flex gap-2">
+              <div role="tablist" aria-label="Payment method" className="px-5 pt-4 flex gap-2">
                 {methods.map(method => (
                   <button key={method} type="button" role="tab" aria-selected={payMethod === method} onClick={() => { setPayMethod(method); setPaymentError(""); }}
                     className={`flex-1 rounded-xl border px-2 py-2 text-xs font-bold cursor-pointer transition-colors ${payMethod === method ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
@@ -202,7 +202,7 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
                 onBack={() => { setPaymentError(""); setCreditModalStep("package"); }} onSubmit={handleProofSubmit} /></div>
             )}
             {creditModalStep === "payment" && payMethod === 'card' && (
-              <form onSubmit={handlePaymentSubmit} className="p-6 space-y-4">
+              <form onSubmit={handlePaymentSubmit} className="px-5 py-4 space-y-3">
                 <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                   <button
                     type="button"
@@ -332,7 +332,7 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
 
             {/* Step 4: Success / Receipt */}
             {creditModalStep === "success" && (
-              <div className="p-6 sm:p-8 flex flex-col items-center text-center space-y-5">
+              <div className="p-5 sm:p-6 flex flex-col items-center text-center space-y-4">
                 <style>{`
                   @media print {
                     body * { visibility: hidden !important; }
