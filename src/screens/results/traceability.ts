@@ -3,7 +3,7 @@
 import type { ComparedPassage, DimensionBreakdown, DimensionName, ManuscriptFlowPair, TraceCheck, V7ScanResponse } from '../../services/v7Result';
 
 /** The scoring rules this app explains (backend services/v7_scan.SCORING_VERSION). Bump both together. */
-export const CURRENT_SCORING_VERSION = 'scoring-2026-11-30.9';
+export const CURRENT_SCORING_VERSION = 'scoring-2026-12-01.1';
 
 /** Which scoring rules a report was made with, in words, and whether they are older than the current ones. */
 export function scoringVersionNote(result: Pick<V7ScanResponse, 'scoring'>): { text: string; outdated: boolean } {
@@ -83,6 +83,7 @@ export const RULE_LABELS: Record<string, string> = {
   no_rating: 'Not enough to judge',
   not_rated: 'Too little text to rate',
   same_issue: 'Same issue already counted',
+  advice_filtered: 'No problem in the argument: the AI quoted only supporting text, so nothing is charged',
 };
 
 export const STATUS_LABELS: Record<TraceCheck['status'], string> = {
