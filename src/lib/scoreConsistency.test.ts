@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import type { V7ScanResponse } from '../services/v7Result';
-import { CURRENT_SCORING_VERSION, areaFormula, checkLostText, hasNoScore, overallSteps, pairsLostText, scoringVersionNote, shownLosses } from '../screens/results/traceability';
+import { CURRENT_SCORING_VERSION, areaFormula, checkLostText, hasNoScore, costText, lostSummary, overallSteps, pairCosts, pairsLostText, scoringVersionNote, shownLosses } from '../screens/results/traceability';
 import { pairPoints, sectionScores } from './reportPdf';
 
 const scan = JSON.parse(readFileSync(new URL('./fixtures/paper11_scored.json', import.meta.url), 'utf8')) as V7ScanResponse;
@@ -98,4 +98,22 @@ test('shared-out points follow the largest remainders, count only counted checks
 
 test('the count of pairs that lost points says "pair" and "pairs"', () => {
   assert.deepEqual([pairsLostText(1), pairsLostText(2)], ['1 pair lost points', '2 pairs lost points']);
+});
+
+test('the cards of a report show costs that add up to the points it lost (5 pairs, 9 points)', () => {
+  // The report that lost 9 points: Operational 95% from three pairs, Evidence 96% from two.
+  const lost = (area: string, value: number) => ({ [area]: { status: 'evaluated', rule: 'contradiction', credit: 0.5, counted: true, category_points_lost: value } });
+  const flow = [[8, 'operational_alignment', 1.81], [18, 'operational_alignment', 1.86], [30, 'operational_alignment', 1.61], [47, 'evidence_consistency', 2.08], [52, 'evidence_consistency', 2.08]]
+    .map(([order, area, value]) => ({ order, score_trace: { points_lost: 0, checks: lost(area as string, value as number) } })) as never[];
+  const breakdown = { operational_alignment: { score: 95, basis: 'points_over_checks' }, evidence_consistency: { score: 96, basis: 'points_over_checks' },
+    context_alignment: { score: 100, basis: 'points_over_checks' }, logical_support: { score: 100, basis: 'points_over_checks' } } as never;
+  const costs = [8, 18, 30, 47, 52].map(order => costText(pairCosts({ order } as never, flow, breakdown)));
+  assert.deepEqual(costs, ['−2 points in Operational Alignment', '−2 points in Operational Alignment', '−1 point in Operational Alignment',
+    '−2 points in Evidence Consistency', '−2 points in Evidence Consistency']);
+  const summary = lostSummary(flow, breakdown)!;
+  assert.equal(summary.points, 9);
+  assert.equal(summary.pairs, 5);
+  assert.match(summary.text, /^5 pairs lost 9 points in all \(−5 Operational Alignment, −4 Evidence Consistency\)/);
+  assert.equal(lostSummary([], breakdown), null);
+  assert.equal(costText(pairCosts({ order: 1 } as never, flow, breakdown)), '');
 });

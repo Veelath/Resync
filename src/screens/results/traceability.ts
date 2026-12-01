@@ -53,6 +53,36 @@ export function shownLosses(flow: ManuscriptFlowPair[], name: DimensionName, ent
 /** What one check lost: the area's shared-out whole points when there are some, else its own rounded points. */
 export const checkLostText = (shown: number | undefined, cost: number) =>
   shown === undefined ? lostText(cost) : shown === 0 ? 'under 1 point' : `−${shown} ${shown === 1 ? 'point' : 'points'}`;
+/** The area names on the score cards (the trace calls Evidence Consistency "Numbers & data"). */
+const CARD_AREA: Record<DimensionName, string> = { context_alignment: 'Context Alignment', operational_alignment: 'Operational Alignment', logical_support: 'Logical Support', evidence_consistency: 'Evidence Consistency' };
+
+/** What one pair cost in each area, in whole points from shownLosses, so the cards of a report add up to the points it lost. */
+export function pairCosts(pair: Pick<ManuscriptFlowPair, 'order'>, flow: ManuscriptFlowPair[], breakdown: DimensionBreakdown | undefined): { label: string; points: number }[] {
+  return CATEGORY_ORDER.flatMap(({ name }) => {
+    const points = shownLosses(flow, name, breakdown?.[name]).get(pair.order);
+    return points === undefined ? [] : [{ label: CARD_AREA[name], points }];
+  });
+}
+/** "−2 points in Operational Alignment", or "" when the pair cost nothing. */
+export const costText = (costs: { label: string; points: number }[]) =>
+  costs.map(({ label, points }) => points === 0 ? `under 1 point in ${label}` : `−${points} ${points === 1 ? 'point' : 'points'} in ${label}`).join(', ');
+/** The points a report lost in all, and the pairs that lost them: "5 pairs lost 9 points in all". Null when nothing was lost or the
+ *  report was scored another way. */
+export function lostSummary(flow: ManuscriptFlowPair[], breakdown: DimensionBreakdown | undefined): { text: string; points: number; pairs: number } | null {
+  const orders = new Set<number>();
+  const byArea: string[] = [];
+  let points = 0;
+  for (const { name } of CATEGORY_ORDER) {
+    const label = CARD_AREA[name];
+    const shown = shownLosses(flow, name, breakdown?.[name]);
+    const sum = [...shown.values()].reduce((total, value) => total + value, 0);
+    shown.forEach((_, order) => orders.add(order));
+    if (sum > 0) { points += sum; byArea.push(`−${sum} ${label}`); }
+  }
+  if (!points) return null;
+  const pairs = orders.size;
+  return { points, pairs, text: `${pairs} ${pairs === 1 ? 'pair' : 'pairs'} lost ${points} ${points === 1 ? 'point' : 'points'} in all (${byArea.join(', ')}). Each card shows what it cost.` };
+}
 /** "1 pair lost points", "2 pairs lost points". */
 export const pairsLostText = (count: number) => `${count} ${count === 1 ? 'pair' : 'pairs'} lost points`;
 /** A model rating (0 to 1) as a whole percentage, "42%". */

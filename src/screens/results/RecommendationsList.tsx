@@ -6,7 +6,7 @@ import type { RecommendationCategory } from './categoryColors';
 import { plainText } from './helpers';
 import type { Placement } from '../../lib/sectionNavigation';
 import { cardHeading, sectionDisplayName, severityRank, usablePair, type Sections } from './recommendationPresentation';
-import { lostText, missingLinkPoints, weakAreas } from './traceability';
+import { costText, lostSummary, lostText, missingLinkPoints, pairCosts, weakAreas } from './traceability';
 import { manuscriptPosition } from './recommendationPresentation';
 
 export interface RecommendationItem {
@@ -121,7 +121,7 @@ const linkTag = (pair: ManuscriptFlowPair) => {
 };
 
 /** A missing link with no suggested sentence: what is wrong and how to fix it by hand. */
-function MissingLinkCard({ pair, sections, onShowPlacement, number, total }: { pair: ManuscriptFlowPair; sections: Sections;
+function MissingLinkCard({ pair, sections, onShowPlacement, number, total, cost }: { pair: ManuscriptFlowPair; sections: Sections; cost?: string;
   onShowPlacement?: (section: string, placement: Placement, sentence?: string) => void; number?: number; total?: number }) {
   const a = sectionDisplayName(pair.section_a, sections), b = sectionDisplayName(pair.section_b, sections);
   const button = 'inline-flex items-center gap-1.5 rounded-xl border border-[#d9d7f7] bg-white px-4 py-2 text-xs font-bold text-[#2b25c8] hover:bg-[#f6f6ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8]';
@@ -129,6 +129,7 @@ function MissingLinkCard({ pair, sections, onShowPlacement, number, total }: { p
     {number != null && total != null && <p className="text-[11px] font-bold text-gray-500">{number} of {total}</p>}
     <h3 className="text-lg font-extrabold leading-snug text-[#0b0f3d]">{cardHeading(a, b, true)}</h3>
     <p className="text-sm leading-snug text-[#4b5275]">{b} comes right after {a}, but nothing tells the reader how one leads to the other, so the move between them feels sudden.</p>
+    {cost && <p className="text-[12px] font-bold leading-snug text-amber-800">Cost: {cost}</p>}
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="rounded-md bg-[#eeeefe] px-2 py-0.5 text-[11px] font-semibold text-[#2b25c8]">{a}</span>
       <span className="text-[11px] font-bold text-sky-600">— {linkTag(pair)}</span>
@@ -154,11 +155,13 @@ export function levelOf(pair: ManuscriptFlowPair, hasItems: boolean): CardLevel 
 }
 
 /** One pair with a real issue: why, the lines involved, and the suggested edits. Shared by the list and the dimension view. */
-export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManuscript, onShowPlacement, onShowPassage, revealId, showAll = false, selected = false, onSelect, alwaysOpen = false, sections = [], number, total }: {
+export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManuscript, onShowPlacement, onShowPassage, revealId, showAll = false, selected = false, onSelect, alwaysOpen = false, sections = [], number, total, cost }: {
   pair: ManuscriptFlowPair;
   /** Its place in "To fix", which runs in the order the problems come in the paper ("2 of 5"). */
   number?: number;
   total?: number;
+  /** What the pair cost, in words ("−2 points in Operational Alignment"). */
+  cost?: string;
   sections?: Sections;
   items: RecommendationItem[];
   severity: CardLevel;
@@ -196,6 +199,7 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
     <p className={`text-[11px] font-bold ${tag.cls}`}>{number != null && total != null && <span className="mr-1.5 text-gray-500">{number} of {total} ·</span>}{tag.text}</p>
     <h3 className="text-lg font-extrabold leading-snug text-[#0b0f3d]">{title}</h3>
     <p className="text-sm leading-snug text-[#4b5275]">{why}</p>
+    {cost && <p className="text-[12px] font-bold leading-snug text-amber-800">Cost: {cost}</p>}
     {foundBy && <p className="text-[11.5px] leading-snug text-gray-500"><span className="font-semibold text-gray-600">Found by:</span> {foundBy.replace(/\s*\(fixed rule\)$/, '')}{/\(fixed rule\)$/.test(foundBy) ? ' · a fixed rule, the same on every scan' : ''}</p>}
     {/* The same pair can also be a weak link, which loses points in other areas: say so here, so every point the pair lost is
         explained on its one card (audit 2026-12-02: a Minor card left its −3 Logical Support weak link unexplained). */}
@@ -250,9 +254,11 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
   </section>;
 }
 
-export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscript, onShowPlacement, onShowPassage, revealId, onlyOrders, mode = 'issues', rateLimited = false, showAll = false, selectedOrder = null, onSelect, sections = [], breakdown }: {
+export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscript, onShowPlacement, onShowPassage, revealId, onlyOrders, mode = 'issues', rateLimited = false, showAll = false, selectedOrder = null, onSelect, sections = [], breakdown, scoreBreakdown }: {
   items: RecommendationItem[];
   breakdown?: DimensionBreakdown;
+  /** The report's area scores, used to show what each card cost. */
+  scoreBreakdown?: DimensionBreakdown;
   pairs: ManuscriptFlowPair[];
   sections?: Sections;
   linkedIds: Set<string>;
@@ -301,9 +307,12 @@ export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscrip
     ...linksWithoutAdvice.map(pair => ({ kind: 'link' as const, pair, at: manuscriptPosition(pair, [], sections) })),
   ].sort((a, b) => mode === 'issues' ? a.at - b.at : 0);
   const total = ordered.length;
+  const summary = mode === 'issues' ? lostSummary(pairs, scoreBreakdown) : null;
+  const costOf = (pair: ManuscriptFlowPair) => costText(pairCosts(pair, pairs, scoreBreakdown));
   return <div className="space-y-3">
+    {summary && total > 0 && <p role="note" className="rounded-xl bg-[#fff8e6] px-3.5 py-2.5 text-[12.5px] font-semibold leading-snug text-amber-900">{summary.text}</p>}
     {ordered.map((entry, index) => entry.kind === 'link'
-      ? <Fragment key={`link-${entry.pair.order}`}><MissingLinkCard pair={entry.pair} sections={sections} onShowPlacement={onShowPlacement}
+      ? <Fragment key={`link-${entry.pair.order}`}><MissingLinkCard pair={entry.pair} sections={sections} onShowPlacement={onShowPlacement} cost={costOf(entry.pair)}
           number={mode === 'issues' && total > 1 ? index + 1 : undefined} total={mode === 'issues' && total > 1 ? total : undefined} /></Fragment>
       : (({ pair, pairItems, severity }) => {
       const names = <><span>{sectionDisplayName(pair.section_a, sections)}</span> <span aria-label="and" className="text-gray-400">↔</span> <span>{sectionDisplayName(pair.section_b, sections)}</span></>;
@@ -318,7 +327,7 @@ export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscrip
           {falseAlarm && <p className="mt-0.5 flex items-start gap-1.5 text-xs font-semibold text-emerald-700"><svg aria-hidden="true" viewBox="0 0 20 20" className="mt-px size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="10" cy="10" r="8" /><path d="M6.5 10.3l2.4 2.4 4.6-5" /></svg><span>Reviewed by the AI: no issue found. No action needed.</span></p>}
         </div>;
       }
-      return <Fragment key={pair.order}><PairIssueCard sections={sections} pair={pair} items={pairItems} severity={severity} linkedIds={linkedIds} onShowInManuscript={id => onShowInManuscript(id, pair.order)} onShowPlacement={onShowPlacement} onShowPassage={onShowPassage} revealId={revealId} showAll={showAll}
+      return <Fragment key={pair.order}><PairIssueCard sections={sections} pair={pair} items={pairItems} severity={severity} cost={costOf(pair)} linkedIds={linkedIds} onShowInManuscript={id => onShowInManuscript(id, pair.order)} onShowPlacement={onShowPlacement} onShowPassage={onShowPassage} revealId={revealId} showAll={showAll}
         selected={selectedOrder === pair.order} onSelect={onSelect && (() => onSelect(pair.order))} alwaysOpen
         number={mode === 'issues' && total > 1 ? index + 1 : undefined} total={mode === 'issues' && total > 1 ? total : undefined} /></Fragment>;
     })(entry.row))}
@@ -328,7 +337,7 @@ export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscrip
       <p className="text-sm font-semibold text-amber-900">{rateLimited
         ? provisionalMessage
         : `${unreviewed.length} section ${unreviewed.length === 1 ? 'pair' : 'pairs'} could not be fully checked by the AI, so ${unreviewed.length === 1 ? 'its points rest' : 'their points rest'} on the model's rating and we can’t say whether ${unreviewed.length === 1 ? 'it is' : 'they are'} fine. Scan again to retry.`}</p>
-      <ul className="space-y-1 text-xs text-amber-900">{unreviewed.map(pair => <li key={pair.order} >{sectionDisplayName(pair.section_a, sections)} ↔ {sectionDisplayName(pair.section_b, sections)}</li>)}</ul>
+      <ul className="space-y-1 text-xs text-amber-900">{unreviewed.map(pair => <li key={pair.order} >{sectionDisplayName(pair.section_a, sections)} ↔ {sectionDisplayName(pair.section_b, sections)}{costOf(pair) ? ` (${costOf(pair)})` : ''}</li>)}</ul>
     </div>}
     {!rows.length && !linksWithoutAdvice.length && !classified.small.length && !(mode === 'issues' && unreviewed.length > 0) && <p className="text-sm text-gray-500">{mode === 'issues' ? 'No recommendations to show.' : 'Nothing here yet.'}</p>}
   </div>;
