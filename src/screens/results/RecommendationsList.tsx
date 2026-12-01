@@ -6,7 +6,7 @@ import type { RecommendationCategory } from './categoryColors';
 import { plainText } from './helpers';
 import type { Placement } from '../../lib/sectionNavigation';
 import { cardHeading, sectionDisplayName, severityRank, usablePair, type Sections } from './recommendationPresentation';
-import { missingLinkPoints } from './traceability';
+import { lostText, missingLinkPoints, weakAreas } from './traceability';
 import { manuscriptPosition } from './recommendationPresentation';
 
 export interface RecommendationItem {
@@ -107,10 +107,12 @@ export function missingLinkWithoutAdvice(pair: ManuscriptFlowPair, hasItems: boo
 
 /** How a missing link is labelled, with what it cost Logical Support in this report. */
 const linkTag = (pair: ManuscriptFlowPair) => {
+  // scoring-2026-12-01.2: a weak link loses points in each area the model rated below 0.5; only the areas are named, not the points.
+  const areas = weakAreas(pair);
+  if (areas.length) return `Weak link: ${areas.join(', ')}`;
   const lost = missingLinkPoints(pair);
   if (lost <= 0.005) return 'Missing link (no points lost)';
-  const shown = Number(lost.toFixed(2));
-  return `Missing link (−${shown} ${shown === 1 ? 'point' : 'points'}, Logical Support)`;
+  return `Missing link (${lostText(lost)}, Logical Support)`;
 };
 
 /** A missing link with no suggested sentence: what is wrong and how to fix it by hand. */

@@ -7,7 +7,7 @@ import { GROUPS } from '../screens/results/ScoreExplainer';
 import type { DocxBlock } from './docxStructure';
 import { clearPairs } from '../screens/results/clearPairs';
 import { plainText } from '../screens/results/helpers';
-import { CATEGORY_ORDER, PAIR_TYPE_LABELS, RULE_LABELS, areaFormula, hasNoScore, overallSteps, pairVerdict, passageWhere, roleGroups, scoringVersionNote } from '../screens/results/traceability';
+import { CATEGORY_ORDER, PAIR_TYPE_LABELS, RULE_LABELS, areaFormula, hasNoScore, overallSteps, pairVerdict, passageWhere, roleGroups, scoringVersionNote, wholePercent, wholePoints, lostText } from '../screens/results/traceability';
 
 export const RESYNC_SITE = 'https://resync-web-m.onrender.com';
 
@@ -36,8 +36,9 @@ export function pdfSafe(value: string | null | undefined): string {
   return (value ?? '').replace(/[^\x00-\xFF‘’“”–—•…€]/g, ch => swaps[ch] ?? '?').replace(/\r/g, '');
 }
 
-const pct = (value: number) => String(Number(value.toFixed(2)));
-const points = (value: number) => String(Number(value.toFixed(2)));
+// Whole numbers only (owner decision 2026-12-01), as on the results page.
+const pct = (value: number) => wholePercent(value);
+const points = (value: number) => String(wholePoints(value));
 const trim = (value: string, max: number) => value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value;
 
 function bandColor(band: string): [number, number, number] { return band === 'Strong' ? GREEN : band === 'Solid' ? AMBER : RED; }
@@ -275,7 +276,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
         const half = entry![kind];
         if (!half?.items) continue;
         const label2 = GROUPS[name][kind].name;
-        const credit = half.credit != null ? ` · ${points(half.credit)} of ${half.items} points = ${pct(half.credit / half.items * 100)}%` : '';
+        const credit = half.credit != null ? ` · ${pct(half.credit / half.items * 100)}%` : '';
         doc.text(`${label2} ${half.passed}/${half.items}${credit}`, x + 12, line);
         line += 11;
       }
@@ -288,9 +289,10 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
   heading('How the score is made');
   text('Your paper is checked in Neighbor Pairs (each part with the part right after it), in Objective Pairs (the Methodology, '
     + 'Results, Discussion and Conclusion against your objective), and in Cross-Section Pairs (for example the Methods and the Results). '
-    + 'Each of the four areas starts at 100. Every problem found costs a fixed amount, however long the paper is: Critical 30, Moderate 15, '
-    + 'Minor 5, and a missing link between two neighbouring parts 3 (at most 3 are charged, in Logical Support). A problem only counts when it '
-    + 'quotes your paper word for word, whether the AI review or a fixed rule found it. The overall score is the average of the areas that '
+    + 'Each of the four areas has 100 points, shared equally by its checks. A check loses nothing when the parts agree, half its share '
+    + 'for a small difference, three quarters for a mismatch and all of it for a serious one; two neighbouring parts rated below 50% in an '
+    + 'area are weakly connected and lose most of their share. A problem only counts when it quotes your paper word for word, whether the AI review or a fixed '
+    + 'rule found it. The overall score is the average of the areas that '
     + 'apply, at most 99 when anything was found. A Critical finding caps it at 69 and a Moderate finding at 84. Bands: 85 or more is Strong, '
     + '70 to 84 is Solid, below 70 is Needs Revision.',
     { size: 9.5, color: GREY, gap: 6 });
@@ -434,7 +436,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
         text(`${label}: ${pct(entry.score as number)}%${formula ? ` = ${formula.replace(/ = [\d.]+%$/, '')}` : ''}`, { size: 9.5, bold: true, gap: 1 });
         const grouped = roleGroups(result.manuscript_flow, name).filter(group => group.pairs.length > 1);
         if (grouped.length) text(`Grouped far-apart pairs (each group counts once, at its lowest score): ${grouped.map(group => `${group.group}: ${group.pairs.join(', ')} via ${group.counted}`).join('; ')}.`, { size: 8.5, color: GREY, gap: 1 });
-        if (entry.failures?.length) text(`Points lost: ${entry.failures.map(failure => `P${failure.order} earned ${points(failure.credit ?? 0)} (${RULE_LABELS[(failure as { rule?: string }).rule ?? ''] ?? failure.reason})`).join('; ')}.`, { size: 8.5, color: RED, gap: 1 });
+        if (entry.failures?.length) text(`Points lost: ${entry.failures.map(failure => `P${failure.order} ${lostText((1 - (failure.credit ?? 0)) * 100 / Math.max(1, entry.items ?? 1))} (${RULE_LABELS[(failure as { rule?: string }).rule ?? ''] ?? failure.reason})`).join('; ')}.`, { size: 8.5, color: RED, gap: 1 });
         y += 3;
       }
     }
@@ -477,7 +479,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
         if (pair.relationship_checked) text(`What is checked: ${pair.relationship_checked}`, { size: 8.5, color: GREY, gap: 0 });
         if (pair.explanation?.severity_rule) text(`Grade: ${pair.explanation.severity_rule}`, { size: 8.5, color: GREY, gap: 0 });
         const rows = CATEGORY_ORDER.map(({ name, label }) => ({ label, check: pair.score_trace?.checks?.[name] })).filter(row => row.check?.counted);
-        if (rows.length) text(`Points: ${rows.map(row => `${row.label} ${points(row.check!.credit ?? 0)}/1 (${RULE_LABELS[row.check!.rule] ?? row.check!.rule})`).join('; ')}.`, { size: 8.5, gap: 0 });
+        if (rows.length) text(`Points: ${rows.map(row => `${row.label} ${(row.check!.category_points_lost ?? 0) > 0.005 ? lostText(row.check!.category_points_lost ?? 0) : 'no points lost'} (${RULE_LABELS[row.check!.rule] ?? row.check!.rule})`).join('; ')}.`, { size: 8.5, gap: 0 });
         if (pair.compared_passages) text(`Compared text: ${passageWhere(pair.compared_passages.section_a)}; ${passageWhere(pair.compared_passages.section_b)}.`, { size: 8.5, color: GREY, gap: 0 });
         if (pair.subject_check) text(`Same-study check: ${pair.subject_check.reason ?? (pair.subject_check.accepted ? 'confirmed' : 'overruled')}`, { size: 8.5, color: GREY, gap: 0 });
         y += 6;

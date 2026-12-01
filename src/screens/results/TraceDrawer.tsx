@@ -2,7 +2,7 @@
 // Every block starts collapsed, so the reader opens only what they want to check.
 import { useEffect, type ReactNode } from 'react';
 import type { DimensionBreakdown, ManuscriptFlowPair, V7ScanResponse } from '../../services/v7Result';
-import { CATEGORY_ORDER, areaFormula, checkRows, PAIR_TYPE_LABELS, pairVerdict, passageWhere, points, roleGroups, STATUS_LABELS, overallSteps } from './traceability';
+import { CATEGORY_ORDER, areaFormula, checkRows, PAIR_TYPE_LABELS, pairVerdict, passageWhere, points, roleGroups, STATUS_LABELS, overallSteps, wholePercent, lostText, ratingPercent } from './traceability';
 import { Chip } from './PairAnalysisTab';
 
 function Block({ title, children, open = false }: { title: string; children: ReactNode; open?: boolean }) {
@@ -36,11 +36,11 @@ function ReportTrace({ result, breakdown, onPair }: { result: V7ScanResponse; br
         if (entry.score === 'N/A') return <p key={name}><b>{label}:</b> {entry.na_reason ?? 'Not applicable'}.</p>;
         const groups = roleGroups(result.manuscript_flow, name);
         return <div key={name} className="space-y-1">
-          <p><b>{label}: {points(entry.score as number)}%</b>{areaFormula(entry) ? ` · ${areaFormula(entry)}` : ''}</p>
+          <p><b>{label}: {wholePercent(entry.score as number)}%</b>{areaFormula(entry) ? ` · ${areaFormula(entry)}` : ''}</p>
           {groups.length > 0 && (groups.some(group => group.pairs.length > 1)
-            ? <p className="text-[11.5px] text-gray-600">Grouped far-apart pairs: {groups.filter(group => group.pairs.length > 1).map(group => `${group.group} (${group.pairs.join(', ')}; counted once through ${group.counted || '—'} at ${points(group.credit)})`).join('; ')}.</p>
+            ? <p className="text-[11.5px] text-gray-600">Grouped far-apart pairs: {groups.filter(group => group.pairs.length > 1).map(group => `${group.group} (${group.pairs.join(', ')}; counted once through ${group.counted || '—'}, keeping ${ratingPercent(group.credit)} of its share)`).join('; ')}.</p>
             : <p className="text-[11.5px] text-gray-600">Each far-apart pair is its own role group ({groups.length} {groups.length === 1 ? 'group' : 'groups'}).</p>)}
-          {!!entry.failures?.length && <p className="text-[11.5px] text-rose-800">Lost points: {entry.failures.map(failure => `P${failure.order} (${points(failure.credit)})`).join(', ')}.</p>}
+          {!!entry.failures?.length && <p className="text-[11.5px] text-rose-800">Lost points: {entry.failures.map(failure => `P${failure.order} (${lostText((1 - (failure.credit ?? 0)) * 100 / Math.max(1, entry.items ?? 1))})`).join(', ')}.</p>}
         </div>;
       })}
     </Block>}
@@ -82,23 +82,23 @@ function PairTrace({ pair }: { pair: ManuscriptFlowPair }) {
   return <>
     <Block title="Why this pair was compared" open>
       <KeyValue rows={[['Type', PAIR_TYPE_LABELS[pair.pair_type ?? 'neighbour'] ?? '—'], ['Roles', pair.roles ? `${pair.roles.section_a} ↔ ${pair.roles.section_b}` : '—'],
-        ['Result', <span key="v"><Chip tone={verdict.tone}>{verdict.label}</Chip></span>], ['Cost to the overall score', `${points(pair.score_trace?.points_lost ?? 0)} points`]]} />
+        ['Result', <span key="v"><Chip tone={verdict.tone}>{verdict.label}</Chip></span>], ['Cost to the overall score', (pair.score_trace?.points_lost ?? 0) > 0.005 ? lostText(pair.score_trace?.points_lost ?? 0) : 'none']]} />
       {pair.pair_reason && <p>{pair.pair_reason}</p>}
       {pair.relationship_checked && <p><b>What is checked:</b> {pair.relationship_checked}</p>}
       {pair.user_modified && <p className="text-[#2b25c8]">You added this pair before the scan.</p>}
     </Block>
     <Block title="Points in each category" open>
-      <table className="w-full text-[12px]"><thead><tr className="text-left text-[10.5px] uppercase tracking-wide text-gray-500"><th className="py-1">Category</th><th className="py-1">Status and rule</th><th className="py-1 text-right">Points</th><th className="py-1 text-right">Cost</th></tr></thead>
+      <table className="w-full text-[12px]"><thead><tr className="text-left text-[10.5px] uppercase tracking-wide text-gray-500"><th className="py-1">Category</th><th className="py-1">Status and rule</th><th className="py-1 text-right">Share kept</th><th className="py-1 text-right">Cost</th></tr></thead>
         <tbody>{checkRows(pair).map(row => <tr key={row.name} className="border-t border-gray-100 align-top">
           <td className="py-1.5 pr-2 font-semibold">{row.label}</td>
           <td className="py-1.5 pr-2">{row.check ? `${STATUS_LABELS[row.check.status]} · ${row.rule}` : row.rule}{row.note && <span className="block text-[11px] text-gray-500">{row.note}</span>}</td>
-          <td className="py-1.5 text-right tabular-nums">{row.check?.credit != null ? points(row.check.credit) : '—'}</td>
-          <td className="py-1.5 text-right tabular-nums">{row.check?.counted && row.check.category_points_lost ? `−${points(row.check.category_points_lost)} in category` : '—'}</td>
+          <td className="py-1.5 text-right tabular-nums">{row.check?.credit != null ? ratingPercent(row.check.credit) : '—'}</td>
+          <td className="py-1.5 text-right tabular-nums">{row.check?.counted && (row.check.category_points_lost ?? 0) > 0.005 ? `${lostText(row.check.category_points_lost ?? 0)} in category` : '—'}</td>
         </tr>)}</tbody></table>
     </Block>
-    <Block title="Raw model ratings (0 to 1)">
-      <KeyValue rows={[['Overall', points(scores.overall_coherence)], ['Aims', points(scores.objectives_alignment)], ['Methods', points(scores.methodology_fit)],
-        ['Numbers', points(scores.numeric_consistency)], ['Claims', points(scores.claim_support)], ['Figures in both sections', pair.figures_in_sections ? 'yes' : 'no'],
+    <Block title="Model ratings (0 to 100%)">
+      <KeyValue rows={[['Overall', ratingPercent(scores.overall_coherence)], ['Aims', ratingPercent(scores.objectives_alignment)], ['Methods', ratingPercent(scores.methodology_fit)],
+        ['Numbers', ratingPercent(scores.numeric_consistency)], ['Claims', ratingPercent(scores.claim_support)], ['Figures in both sections', pair.figures_in_sections ? 'yes' : 'no'],
         ['Figures where the model reads', pair.numeric_applicable ? 'yes' : 'no']]} />
     </Block>
     <Block title="AI verdict">
@@ -109,7 +109,7 @@ function PairTrace({ pair }: { pair: ManuscriptFlowPair }) {
       {explanation?.reference_list.map(item => <p key={item.sentence} className="font-serif text-[12px] text-gray-700">“{item.sentence}” <span className="font-sans text-[11px] text-gray-500">({item.section}, the other side)</span></p>)}
     </Block>
     {pair.subject_check && <Block title="Same-study check">
-      <KeyValue rows={[['First AI answer', pair.subject_check.first_ai], ['Topic words shared with the rest of the paper', `${points(pair.subject_check.topic_overlap.section_a)} / ${points(pair.subject_check.topic_overlap.section_b)} (off-topic below ${pair.subject_check.off_topic_below})`],
+      <KeyValue rows={[['First AI answer', pair.subject_check.first_ai], ['Topic words shared with the rest of the paper', `${ratingPercent(pair.subject_check.topic_overlap.section_a)} / ${ratingPercent(pair.subject_check.topic_overlap.section_b)} (off-topic below ${ratingPercent(pair.subject_check.off_topic_below)})`],
         ['Second AI answer', pair.subject_check.second_ai ?? 'not asked'], ['Accepted', pair.subject_check.accepted ? 'yes' : 'no']]} />
       {pair.subject_check.reason && <p>{pair.subject_check.reason}</p>}
     </Block>}

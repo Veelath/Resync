@@ -61,7 +61,7 @@ export function PartTooltip({ label, description, color, name, entry, rect, clic
       <div className="mt-3 rounded-lg bg-gray-50 px-2.5 py-2">
         <p className="font-bold text-[#0b0f3d]">How are these computed</p>
         <p className="mt-1 tabular-nums">Total Checks = {kinds.map(kind => entry[kind]!.items).join(' + ')}{kinds.length > 1 ? ` = ${total}` : ''}</p>
-        {exact && kinds.map(kind => <p key={kind} className="tabular-nums">{groupName(name, kind)} = {formatPoints(entry[kind]!.credit!)} points ÷ {entry[kind]!.items} = {formatPercent(pct(kind))}%</p>)}
+        {exact && kinds.map(kind => <p key={kind} className="tabular-nums">{groupName(name, kind)}: {formatPercent(pct(kind))}%</p>)}
         {(pointsOverChecks(entry) || fixedCost(entry)) && areaFormula(entry)
           ? <p className="mt-1 font-bold tabular-nums text-[#0b0f3d]">Category Score = {areaFormula(entry)}</p>
           : kinds.length === 2
@@ -70,7 +70,7 @@ export function PartTooltip({ label, description, color, name, entry, rect, clic
               : `Category Score = (${groupName(name, 'flow')} % + ${groupName(name, 'cross')} %) ÷ 2 = ${formatPercent(entry.score as number)}%`}</p>
           : <p className="mt-1 font-bold tabular-nums text-[#0b0f3d]">Category Score = {formatPercent(entry.score as number)}%</p>}
         {fixedCost(entry) ? <p className="text-gray-500">Starts at 100; each problem found costs Critical 30, Moderate 15, Minor 5{name === 'logical_support' ? '; a missing link 3' : ''}.</p>
-          : pointsOverChecks(entry) ? <p className="text-gray-500">Points earned ÷ checks counted: every check weighs the same.</p>
+          : pointsOverChecks(entry) ? <p className="text-gray-500">100 points shared equally by the checks: every check weighs the same.</p>
           : kinds.length === 2 && <p className="text-gray-500">Older report: each group counted for half.</p>}
         {!exact && <p className="text-amber-900">Older report: part-points were not saved. Scan again to see the exact numbers.</p>}
       </div>

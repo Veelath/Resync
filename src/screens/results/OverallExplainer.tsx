@@ -2,14 +2,16 @@
 // Every number is read from the report (dimension_breakdown, scoring.score_cap); nothing is calculated a second time here.
 import { useEffect } from 'react';
 import type { DimensionBreakdown, DimensionName, V7ScanResponse } from '../../services/v7Result';
-import { CATEGORY_ORDER, hasNoScore, points, scoringVersionNote } from './traceability';
+import { CATEGORY_ORDER, hasNoScore, scoringVersionNote } from './traceability';
+import { formatPercent } from './ScoreExplainer';
 
-export function OverallExplainer({ result, breakdown, onClose, onArea, onOpenTrace }: {
+export function OverallExplainer({ result, breakdown, onClose, onArea }: {
   result: V7ScanResponse;
   breakdown: DimensionBreakdown;
   onClose: () => void;
   /** Opens one area's own calculation. */
   onArea: (name: DimensionName) => void;
+  /** No longer shown here (2026-12-01: the "Full details" button was removed); kept so callers still compile. */
   onOpenTrace?: () => void;
 }) {
   useEffect(() => {
@@ -39,11 +41,10 @@ export function OverallExplainer({ result, breakdown, onClose, onArea, onOpenTra
             return <button key={name} type="button" onClick={() => applies && onArea(name)} disabled={!applies}
               className={`${row} w-full text-left ${applies ? 'hover:bg-[#f6f6ff]' : 'cursor-default'} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8]`}>
               <span className={applies ? 'font-semibold text-[#0b0f3d]' : 'text-gray-500'}>{label}</span>
-              <span className="tabular-nums font-bold">{applies ? `${points(entry.score as number)}%` : <span className="text-xs font-semibold text-gray-500">not counted: {entry?.na_reason?.replace(/^Not applicable:\s*/, '') ?? 'does not apply'}</span>}</span>
+              <span className="tabular-nums font-bold">{applies ? `${formatPercent(entry.score as number)}%` : <span className="text-xs font-semibold text-gray-500">not counted: {entry?.na_reason?.replace(/^Not applicable:\s*/, '') ?? 'does not apply'}</span>}</span>
             </button>;
           })}
-          {average != null && <div className={row}><span>Average of {values.length} {values.length === 1 ? 'area' : 'areas'}</span><span className="tabular-nums">({values.map(points).join(' + ')}) ÷ {values.length} = {points(Number(average.toFixed(3)))}</span></div>}
-          {uncapped != null && <div className={row}><span>Rounded up (score before any cap)</span><b className="tabular-nums">{uncapped}</b></div>}
+          {average != null && uncapped != null && <div className={row}><span>Average of {values.length} {values.length === 1 ? 'area' : 'areas'}, rounded up</span><span className="tabular-nums">({values.map(formatPercent).join(' + ')}) ÷ {values.length} → <b>{uncapped}</b></span></div>}
           <div className={row}><span>Cap</span><span className="text-right">{cap?.applied
             ? <b className="text-rose-700">at most {cap.ceiling}: {cap.grade} finding in {cap.pairs.join(', ')}</b>
             : cap?.grade ? `none needed (already at or below ${cap.ceiling})` : 'none (no Critical or Moderate finding)'}</span></div>
@@ -52,7 +53,6 @@ export function OverallExplainer({ result, breakdown, onClose, onArea, onOpenTra
         <p className="mt-2 text-xs text-gray-500">Any Critical finding caps the score at 69 and any Moderate finding at 84, whatever the other checks earned.</p>
       </>}
       <p className="mt-3 text-[11px] text-gray-400">{scoringVersionNote(result).text}</p>
-      {onOpenTrace && <button type="button" onClick={onOpenTrace} className="mt-2 text-xs font-bold text-[#2b25c8] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">Full details</button>}
     </div>
   </div>;
 }

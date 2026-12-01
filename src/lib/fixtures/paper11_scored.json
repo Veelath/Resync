@@ -1285,7 +1285,7 @@
   }
  ],
  "scoring": {
-  "scoring_version": "scoring-2026-12-01.1",
+  "scoring_version": "scoring-2026-12-01.3",
   "no_score": false,
   "severity_rulebook": {
    "Critical": "Both sections are quoted and the two statements cannot both be true about the same study (for example a different sample size, design or answer to an objective), or the two sections are about different studies. Costs its area 30 points.",

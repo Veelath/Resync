@@ -1,13 +1,14 @@
 import { Fragment, useEffect } from 'react';
 import type { DimensionBreakdown, DimensionName, ManuscriptFlowPair, V7ScanResponse } from '../../services/v7Result';
-import { RULE_LABELS, areaFormula, fixedCost, pointsOverChecks, points as pointText } from './traceability';
+import { RULE_LABELS, areaFormula, fixedCost, pointsOverChecks, points as pointText, wholePercent, lostText } from './traceability';
 import { sectionDisplayName } from './recommendationPresentation';
 import { titleCase } from '../../lib/manuscriptBlocks';
 
 type Entry = DimensionBreakdown[DimensionName];
 type Kind = 'flow' | 'cross';
 
-export const formatPercent = (value: number) => String(Number(value.toFixed(2)));
+/** An area score as a whole number (2026-12-01); an area that lost any point never shows 100. */
+export const formatPercent = wholePercent;
 export const formatPoints = (value: number) => String(Number(value.toFixed(2)));
 
 /**
@@ -74,7 +75,7 @@ export function checksOf(entry: Entry, kind: Kind): (number | null)[] {
 }
 
 const dotClass = (credit: number | null) => credit === null ? 'bg-gray-300' : credit >= 1 ? 'bg-emerald-500' : credit > 0 ? 'bg-amber-400' : 'bg-rose-500';
-const dotWord = (credit: number | null) => credit === null ? 'earned an unknown amount' : credit >= 1 ? 'earned a full point' : credit > 0 ? `earned ${formatPoints(credit)} of a point` : 'earned no points';
+const dotWord = (credit: number | null) => credit === null ? 'lost an unknown amount' : credit >= 1 ? 'lost no points' : credit > 0 ? `kept ${Math.round(credit * 100)}% of its share` : 'lost its whole share';
 
 /** One little square per check, so the score can be seen instead of read. */
 export function CheckDots({ checks, size = 'md' }: { checks: (number | null)[]; size?: 'sm' | 'md' }) {
@@ -101,7 +102,7 @@ export function HalfBar({ name, entry, kind, slim = false }: { name: DimensionNa
   const part = half.credit != null ? Math.max(0, half.credit - half.passed) / half.items * 100 : 0;
   const unknown = half.credit == null ? 100 - full : 0;
   return <div className={`flex w-full overflow-hidden rounded-full bg-gray-100 ${slim ? 'h-2.5' : 'h-4'}`} role="img"
-    aria-label={`${groupName(name, kind)}: ${half.passed} of ${half.items} got the full point${half.credit != null ? `, ${formatPoints(half.credit)} points earned` : ''}`}>
+    aria-label={`${groupName(name, kind)}: ${half.passed} of ${half.items} got the full point${half.credit != null ? `, ${Math.round(half.credit)} points earned` : ''}`}>
     <div className="h-full bg-emerald-500" style={{ width: `${full}%` }} />
     {part > 0 && <div className="h-full bg-amber-400" style={{ width: `${part}%` }} />}
     {unknown > 0 && <div className="h-full bg-gray-300" style={{ width: `${unknown}%`, backgroundImage: 'repeating-linear-gradient(45deg, transparent 0 4px, rgba(255,255,255,.7) 4px 7px)' }} />}
@@ -124,12 +125,14 @@ function PairLine({ pair, check, kind, nameOf, alsoCovers = [], fixed = false }:
   const credit = check!.credit ?? 0;
   const cost = check!.category_points_lost ?? 0;
   // Fixed cost (scoring-2026-11-30): what the check took off the area; before, what part of one point it earned.
+  // What the check took off the area, in whole points, always in one colour (owner decision 2026-12-01): the kind of loss is the
+  // grey line under the pair, not the badge's colour.
+  const lostBadge = 'bg-amber-50 text-amber-800';
   const result = fixed
-    ? cost > 0.005 ? { text: `−${pointText(cost)}`, cls: check!.severity === 'Critical' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800' }
+    ? cost > 0.005 ? { text: lostText(cost), cls: lostBadge }
       : { text: 'No problem', cls: 'bg-emerald-50 text-emerald-700' }
-    : credit >= 1 ? { text: 'Full point', cls: 'bg-emerald-50 text-emerald-700' }
-      : credit > 0 ? { text: `${pointText(credit)} of 1 point`, cls: 'bg-amber-50 text-amber-800' }
-        : { text: 'No point', cls: 'bg-rose-50 text-rose-700' };
+    : credit >= 1 ? { text: 'No points lost', cls: 'bg-emerald-50 text-emerald-700' }
+      : { text: lostText(cost), cls: lostBadge };
   return <li className="flex items-start justify-between gap-3 py-2 text-[12.5px]">
     <span className="min-w-0">
       <span className="font-semibold text-[#0b0f3d]">{nameOf(pair.section_a)} {kind === 'cross' ? '↔' : '→'} {nameOf(pair.section_b)}</span>
@@ -189,11 +192,11 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
         </ul>
         {fixed
           ? <p className="mt-2 text-[13px]">The area starts at <b className="text-[#0b0f3d]">100</b>. Every problem found costs a fixed amount, however long the paper is: <b className="text-[#0b0f3d]">Critical −30, Moderate −15, Minor −5</b>.{name === 'logical_support' && (entry.deductions ?? []).some(d => d.severity === 'Missing link') ? ' A missing link between two neighbouring parts costs −3 (at most 3 are charged).' : ''}</p>
-          : <p className="mt-2 text-[13px]">Each check can earn <b className="text-[#0b0f3d]">1 point</b>: 1 if the parts agree, 0.5 for a small difference, 0.25 for a mismatch, 0 for a serious one. A missing link is only a writing tip and keeps its point.</p>}
+          : <p className="mt-2 text-[13px]">The area has <b className="text-[#0b0f3d]">100 points</b>, shared equally by its {total} {total === 1 ? 'check' : 'checks'}{total > 1 ? <> (about {Math.round(100 / total)} each)</> : null}. A check loses nothing when the parts agree, half its share for a small difference, three quarters for a mismatch and all of it for a serious one. Two neighbouring parts the model rates below 50% in this area are weakly connected and lose most of their share.</p>}
         {fixed
           ? <p className="mt-2 text-[15px] font-extrabold tabular-nums text-[#0b0f3d]">{areaFormula(entry)}</p>
           : current
-          ? <p className="mt-2 text-[15px] font-extrabold tabular-nums text-[#0b0f3d]">{formatPoints(earned)} of {total} points = {formatPercent(score)}%</p>
+          ? <p className="mt-2 text-[15px] font-extrabold tabular-nums text-[#0b0f3d]">{areaFormula(entry)}</p>
           : <p className="mt-2 text-[14px] font-bold tabular-nums text-[#0b0f3d]">{areaFormula(entry)} <span className="block text-xs font-normal text-gray-500">Older report: the two kinds of checks counted for half each.</span></p>}
         <div className="mt-2 h-3 w-full overflow-hidden rounded-full bg-gray-200" role="img" aria-label={`Score ${formatPercent(score)} percent`}>
           <div className="h-full rounded-full" style={{ width: `${score}%`, backgroundColor: color }} />
@@ -206,14 +209,14 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
           <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-gray-500">Where points were lost ({lost.length})</p>
           <ul className="divide-y divide-[#eeedfb]">{lost.map(({ pair, check }) => <Fragment key={pair.order}><PairLine pair={pair} check={check} kind={check!.kind === 'cross' ? 'cross' : 'flow'} nameOf={nameOf} alsoCovers={coveredBy(pair)} fixed={fixed} /></Fragment>)}</ul>
         </div>}
-        {!lost.length && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-[12.5px] font-semibold text-emerald-800">{fixed ? 'No problem was found in this area.' : 'Every check in this area earned its full point.'}</p>}
+        {!lost.length && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-[12.5px] font-semibold text-emerald-800">{fixed ? 'No problem was found in this area.' : 'No check in this area lost points.'}</p>}
         {counted.length > 0 && <p className="text-[11.5px] leading-relaxed text-gray-500">All {counted.length} checks, by kind. Parts far apart that play the same roles (for example the abstract and each results part) count as one check, at the lowest result, so one problem is not counted many times.</p>}
         {([['Neighbor Pairs', flowChecks, 'flow'], ['Objective and Cross-Section Pairs', crossChecks, 'cross']] as const).map(([title, list, kind]) => list.length > 0 && (
           <details key={kind} className="group rounded-xl border border-[#e3e1fa]">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-[12.5px] font-bold text-[#0b0f3d]">
               <span>{title} <span className="font-semibold text-gray-500">({list.length})</span></span>
               <span className="flex items-center gap-2">
-                <span className={`text-[11px] font-semibold ${list.some(row => (row.check!.credit ?? 0) < 1) ? 'text-amber-700' : 'text-emerald-700'}`}>{(() => { const lostHere = list.filter(row => (row.check!.credit ?? 0) < 1).length; return lostHere ? `${lostHere} lost points` : fixed ? 'no problems' : 'all full points'; })()}</span>
+                <span className={`text-[11px] font-semibold ${list.some(row => (row.check!.credit ?? 0) < 1) ? 'text-amber-700' : 'text-emerald-700'}`}>{(() => { const lostHere = list.filter(row => (row.check!.credit ?? 0) < 1).length; return lostHere ? `${lostHere} lost points` : fixed ? 'no problems' : 'no points lost'; })()}</span>
                 <svg className="shrink-0 text-[#2b25c8] transition-transform group-open:rotate-180" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
               </span>
             </summary>

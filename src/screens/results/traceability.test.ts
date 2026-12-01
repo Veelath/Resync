@@ -14,14 +14,14 @@ test('the overall score is told step by step, ending with the cap', () => {
   const breakdown = { context_alignment: entry(100), operational_alignment: entry(92.86), evidence_consistency: entry(100), logical_support: entry(100) } as DimensionBreakdown;
   const cap = { score: 69, uncapped: 99, applied: true, grade: 'Critical' as const, ceiling: 69, band: 'Needs Revision', pairs: ['P2'], note: 'Overall Score: 69% (Capped from 99% due to Critical finding in P2)' };
   const steps = overallSteps({ overall_coherence_score: 69, scoring: { score_cap: cap } as never }, breakdown);
-  assert.deepEqual(steps, ['Average of the 4 applicable categories: (100 + 92.86 + 100 + 100) ÷ 4 = 98.215', 'Rounded up: 99',
+  assert.deepEqual(steps, ['Average of the 4 applicable categories, rounded up: (100 + 93 + 100 + 100) ÷ 4 → 99',
     'Overall Score: 69% (Capped from 99% due to Critical finding in P2)']);
 });
 
 test('a category that does not apply is named with its reason and left out of the average', () => {
   const breakdown = { context_alignment: entry(100), operational_alignment: entry(90), evidence_consistency: entry('N/A', { na_reason: 'Not applicable: no numerical data' }), logical_support: entry(80) } as DimensionBreakdown;
   const steps = overallSteps({ overall_coherence_score: 90 }, breakdown);
-  assert.equal(steps[0], 'Average of the 3 applicable categories: (100 + 90 + 80) ÷ 3 = 90');
+  assert.equal(steps[0], 'Average of the 3 applicable categories, rounded up: (100 + 90 + 80) ÷ 3 → 90');
   assert.equal(steps[1], 'Left out (not applicable): Numbers & data (no numerical data)');
 });
 

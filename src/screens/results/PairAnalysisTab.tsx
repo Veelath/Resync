@@ -83,6 +83,7 @@ const PLAIN: Record<string, { text: string; icon: string; cls: string }> = {
   Moderate: { text: 'Problem', icon: '!', cls: 'text-orange-700' },
   Minor: { text: 'Small problem', icon: '●', cls: 'text-sky-700' },
   'Missing link': { text: 'Needs a linking sentence', icon: '↔', cls: 'text-sky-700' },
+  'Weak link': { text: 'Weakly connected: needs a linking sentence', icon: '↔', cls: 'text-sky-700' },
   'Missing link (tip)': { text: 'Needs a linking sentence', icon: '↔', cls: 'text-sky-700' },
   'Loose link (Minor)': { text: 'Needs a linking sentence', icon: '↔', cls: 'text-sky-700' },
   'Not AI-reviewed': { text: 'Not fully checked', icon: '?', cls: 'text-gray-500' },
