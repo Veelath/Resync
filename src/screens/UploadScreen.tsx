@@ -1000,37 +1000,39 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-7 h-7" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M16 13H8M16 17H8" /></svg>
                     </span>
                     <div style={{ minWidth: 0 }}>
-                      <b style={{ fontSize: 16.5, wordBreak: "break-word" }}>{fileLabel || "No document chosen"}</b>
+                      <b title={fileLabel || undefined} style={mode === "link" ? { fontSize: 16.5, display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : { fontSize: 16.5, wordBreak: "break-word" }}>{fileLabel || "No document chosen"}</b>
                       <div style={{ fontSize: 11.5, color: "#6b6890", fontFamily: "ui-monospace, monospace" }}>
                         {activeFile ? `${mode === "link" ? "Google Doc · " : ""}${formatBytes(activeFile.size)}${(outline?.words ?? docInfo?.words) ? ` · ~${(outline?.words ?? docInfo?.words ?? 0).toLocaleString("en-US")} words` : ""}` : mode === "link" ? "Google Docs link" : ""}
                       </div>
                     </div>
                   </div>
 
-                  <div style={{ display: "flex", gap: 8 }}>
-                  <button type="button" aria-label={mode === "file" ? "Cancel and remove this file" : "Cancel and remove this link"} onClick={removeSource} className="uf-btn is-ghost is-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700" style={{ flex: 1 }}>Cancel</button>
                   {mode === "file" ? (
-                    <>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button type="button" aria-label={mode === "file" ? "Cancel and remove this file" : "Cancel and remove this link"} onClick={removeSource} className="uf-btn is-ghost is-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700" style={{ flex: 1 }}>Cancel</button>
                       <button type="button" className="uf-btn is-ghost is-sm" style={{ flex: 1 }} disabled={isScanning} onClick={() => replaceInputRef.current?.click()}>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="w-4 h-4" aria-hidden="true"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>
                         Replace file
                       </button>
                       <input ref={replaceInputRef} type="file" accept={WORD_ACCEPT} className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) acceptManuscriptFile(f); e.target.value = ""; }} />
-                    </>
+                    </div>
                   ) : (
+                    // The link field takes the card's full width, with its two actions side by side underneath, so nothing is squeezed.
                     <div className="uf-fld">
                       <span className="uf-lab">Edit the link</span>
                       <span className="uf-inp">
                         <input type="url" aria-label="Google Docs link" value={linkDraft} onChange={e => setLinkDraft(e.target.value)} placeholder="https://docs.google.com/document/d/…" />
                       </span>
-                      <button type="button" className="uf-btn is-ghost is-sm" disabled={isScanning || !linkDraft.trim() || linkDraft.trim() === link.trim()}
-                        onClick={() => {
-                          if (!linkDraft.includes("docs.google.com")) { setScanError("Please provide a valid Google Docs link."); return; }
-                          setScanError(null); setOutline(null); setOutlineError(null); setLink(linkDraft.trim());
-                        }}>Update link</button>
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <button type="button" aria-label={mode === "file" ? "Cancel and remove this file" : "Cancel and remove this link"} onClick={removeSource} className="uf-btn is-ghost is-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700" style={{ flex: 1 }}>Cancel</button>
+                        <button type="button" className="uf-btn is-ghost is-sm" style={{ flex: 1 }} disabled={isScanning || !linkDraft.trim() || linkDraft.trim() === link.trim()}
+                          onClick={() => {
+                            if (!linkDraft.includes("docs.google.com")) { setScanError("Please provide a valid Google Docs link."); return; }
+                            setScanError(null); setOutline(null); setOutlineError(null); setLink(linkDraft.trim());
+                          }}>Update link</button>
+                      </div>
                     </div>
                   )}
-                  </div>
                 </div>
 
                 <div className="uf-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
