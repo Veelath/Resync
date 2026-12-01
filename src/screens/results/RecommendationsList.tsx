@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment } from 'react';
 import type { DimensionBreakdown } from '../../services/v7Result';
 import { clearPairs } from './clearPairs';
 import type { ManuscriptFlowPair } from '../../services/v7Result';
@@ -44,7 +44,6 @@ export function isRateLimited(reviewStatus: { status: string; reason?: string } 
   return reviewStatus?.status === 'daily_limit' || (reviewStatus?.status === 'partial' && reviewStatus.reason === 'rate_limited');
 }
 
-const VISIBLE_FIXES = 2;
 
 // Chronological triage cards: red = Critical, orange = Moderate, blue = Minor; green and gray rows for the rest.
 const LEVELS: Record<CardLevel, { verdict: string; bar: string; chip: string; label: string }> = {
@@ -163,11 +162,9 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
   /** Every card shows its full explanation and steps, not only the chosen one. */
   alwaysOpen?: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const level = LEVELS[severity];
   const nameOf = (name: string) => sectionDisplayName(name, sections);
-  const open = showAll || expanded || items.slice(VISIBLE_FIXES).some(item => item.id === revealId);
-  const hidden = items.length - VISIBLE_FIXES;
+  // Every step is shown at once (2026-12-01): a "Show 1 more step" button only made the student click to see the rest of the fix.
   const adds = items.filter(item => item.kind === 'add');
   const title = (severity !== 'Suggestion' && headingOf(pair)) || cardHeading(nameOf(pair.section_a), nameOf(pair.section_b), severity === 'Suggestion');
   // A missing link, said plainly: which two parts, what is missing between them, and what the sentences below do about it.
@@ -179,7 +176,7 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
   const collapsible = !!onSelect && !alwaysOpen;
   // Only what a student needs: the problem, one line on what exactly is wrong, and how serious it is (2026-11-30: the chips,
   // point costs and "X says" lines repeated the same thing several times).
-  const foundBy = items.map(item => item.foundBy).find(Boolean);
+  const foundBy = severity === 'Suggestion' ? undefined : items.map(item => item.foundBy).find(Boolean);
   const head = <>
     <p className={`text-[11px] font-bold ${tag.cls}`}>{number != null && total != null && <span className="mr-1.5 text-gray-500">{number} of {total} ·</span>}{tag.text}</p>
     <h3 className="text-lg font-extrabold leading-snug text-[#0b0f3d]">{title}</h3>
@@ -203,7 +200,7 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
         {items.map((item, index) => {
           const sentence = plainText(item.revision);
           const where = item.placement === 'start' ? 'beginning' : 'end';
-          return <li key={item.id} id={`recommendation-${item.id}`} tabIndex={-1} hidden={index >= VISIBLE_FIXES && !open} className="scroll-mt-12 space-y-2.5 text-sm leading-snug text-[#303746]">
+          return <li key={item.id} id={`recommendation-${item.id}`} tabIndex={-1} className="scroll-mt-12 space-y-2.5 text-sm leading-snug text-[#303746]">
             {item.kind === 'add'
               ? <div className={`space-y-2 ${index > 0 ? 'border-t border-[#eeedfb] pt-3' : ''}`}>
                   <p className="text-[12px] font-bold text-[#0b0f3d]">{adds.length > 1 ? `Sentence ${adds.indexOf(item) + 1} of ${adds.length}: ` : ''}add at the {where} of {item.section && nameOf(item.section)}</p>
@@ -230,7 +227,6 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
           </li>;
         })}
       </ol>
-      {hidden > 0 && <button type="button" aria-expanded={open} onClick={() => setExpanded(!open)} className="mt-2 text-xs font-semibold text-[#2b25c8] underline focus-visible:outline-2 focus-visible:outline-offset-2">{open ? 'Show fewer steps' : `Show ${hidden} more ${hidden === 1 ? 'step' : 'steps'}`}</button>}
     </div>}
     </div>
   </section>;

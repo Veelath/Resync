@@ -183,8 +183,8 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
       <section className={`mt-4 ${box}`}>
         <p className="font-bold text-[#0b0f3d]">Where this score comes from</p>
         <ul className="mt-1.5 space-y-1 text-[13px]">
-          <li><b className="text-[#0b0f3d]">{n}</b> {n === 1 ? 'pair' : 'pairs'} checked part by part <span className="text-gray-500">(each part with the one right after it)</span></li>
-          <li><b className="text-[#0b0f3d]">{g}</b> {g === 1 ? 'check' : 'checks'} of parts that must match <span className="text-gray-500">{farPairs > g ? `(${farPairs} pairs; pairs of the same two kinds of part count once)` : '(such as your objective and the Conclusion)'}</span></li>
+          <li><b className="text-[#0b0f3d]">{n}</b> {n === 1 ? 'Neighbor Pair' : 'Neighbor Pairs'} <span className="text-gray-500">(each part with the one right after it)</span></li>
+          <li><b className="text-[#0b0f3d]">{g}</b> {g === 1 ? 'check' : 'checks'} of Objective and Cross-Section Pairs <span className="text-gray-500">{farPairs > g ? `(${farPairs} pairs; pairs of the same two kinds of part count once)` : '(such as your objective and the Conclusion)'}</span></li>
           {skipped.length > 0 && <li className="text-gray-500">{skipped.length} {skipped.length === 1 ? 'pair was' : 'pairs were'} not counted here: {name === 'evidence_consistency' ? 'no numbers to compare' : 'too little to judge'}.</li>}
         </ul>
         {fixed
@@ -208,7 +208,7 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
         </div>}
         {!lost.length && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-[12.5px] font-semibold text-emerald-800">{fixed ? 'No problem was found in this area.' : 'Every check in this area earned its full point.'}</p>}
         {counted.length > 0 && <p className="text-[11.5px] leading-relaxed text-gray-500">All {counted.length} checks, by kind. Parts far apart that play the same roles (for example the abstract and each results part) count as one check, at the lowest result, so one problem is not counted many times.</p>}
-        {([['Part by part, in order', flowChecks, 'flow'], ['Parts that must match', crossChecks, 'cross']] as const).map(([title, list, kind]) => list.length > 0 && (
+        {([['Neighbor Pairs', flowChecks, 'flow'], ['Objective and Cross-Section Pairs', crossChecks, 'cross']] as const).map(([title, list, kind]) => list.length > 0 && (
           <details key={kind} className="group rounded-xl border border-[#e3e1fa]">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-[12.5px] font-bold text-[#0b0f3d]">
               <span>{title} <span className="font-semibold text-gray-500">({list.length})</span></span>

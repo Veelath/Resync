@@ -286,8 +286,8 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
   });
 
   heading('How the score is made');
-  text('Your paper is checked part by part, in order (each part with the part right after it), then against your objective (the Methodology, '
-    + 'Results, Discussion and Conclusion must answer it), then for other parts that must match (for example the Methods and the Results). '
+  text('Your paper is checked in Neighbor Pairs (each part with the part right after it), in Objective Pairs (the Methodology, '
+    + 'Results, Discussion and Conclusion against your objective), and in Cross-Section Pairs (for example the Methods and the Results). '
     + 'Each of the four areas starts at 100. Every problem found costs a fixed amount, however long the paper is: Critical 30, Moderate 15, '
     + 'Minor 5, and a missing link between two neighbouring parts 3 (at most 3 are charged, in Logical Support). A problem only counts when it '
     + 'quotes your paper word for word, whether the AI review or a fixed rule found it. The overall score is the average of the areas that '
@@ -488,7 +488,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
       text('Sections left out and pairs not compared', { size: 11, bold: true, gap: 2 });
       if (!pairing.excluded_sections.length) text('No section was left out.', { size: 9, gap: 1 });
       pairing.excluded_sections.forEach(item => text(`${item.name}: ${item.reason}`, { size: 9, gap: 1 }));
-      text(`${pairing.pairs_not_compared.length} possible pairs were not compared, each for a stated reason (for example: not next to each other, and not parts that must match).`, { size: 9, color: GREY, gap: 6 });
+      text(`${pairing.pairs_not_compared.length} possible pairs were not compared, each for a stated reason (for example: not a Neighbor, Objective or Cross-Section Pair).`, { size: 9, color: GREY, gap: 6 });
     }
     if (scoring?.limitations.length) {
       text('What this score could not cover', { size: 11, bold: true, gap: 2 });

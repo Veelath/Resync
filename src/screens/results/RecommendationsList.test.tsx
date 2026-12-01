@@ -125,3 +125,13 @@ test('"To fix" runs in the order of the paper, numbered, whatever the severity (
   assert.match(markup, /1 of 3 ·/);
   assert.match(markup, /3 of 3 ·/);
 });
+
+test('every step of a card is shown at once, and a linking-sentence card has no "Found by" line (2026-12-01)', () => {
+  const steps = [1, 2, 3].map(n => ({ id: String(n), pair: 1, pairLabel: '', section: 'Second', quote: `Sentence ${n} of the paper.`, revision: `Fix number ${n}.`, issue: 'x', foundBy: 'AI review: two parts quoting the paper' }));
+  const card = renderToStaticMarkup(createElement(PairIssueCard, { ...props, items: steps, severity: 'Moderate', onShowPlacement: () => {} }));
+  for (const n of [1, 2, 3]) assert.ok(card.includes(`Fix number ${n}.`), `step ${n}`);
+  assert.doesNotMatch(card, /more step|Show fewer steps|hidden=""/);
+  const link = { id: 'b', pair: 1, pairLabel: '', section: 'First', quote: null, kind: 'add' as const, placement: 'end' as const, revision: 'A linking sentence.', foundBy: 'AI review: a linking sentence between the two parts' };
+  const suggestion = renderToStaticMarkup(createElement(PairIssueCard, { ...props, items: [link], severity: 'Suggestion' }));
+  assert.doesNotMatch(suggestion, /Found by/);
+});

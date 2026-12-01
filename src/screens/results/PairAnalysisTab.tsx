@@ -126,19 +126,19 @@ export function PairAnalysisTab({ result, onShowPassage, onOpenTrace }: {
     {objective?.sentence && <div className="rounded-2xl border border-[#e3e1fa] bg-white px-4 py-3">
       <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-gray-500">Your paper's general objective</p>
       <p className="mt-1 font-serif text-[13.5px] leading-relaxed text-[#0b0f3d]">“{objective.sentence}”</p>
-      <p className="mt-1 text-[11.5px] text-gray-500">Found in {titleCase(sectionDisplayName(objective.section, result.manuscript_sections ?? []))}. The Methodology, Results, Discussion and Conclusion are each checked against it (see "Checked against your objective").</p>
+      <p className="mt-1 text-[11.5px] text-gray-500">Found in {titleCase(sectionDisplayName(objective.section, result.manuscript_sections ?? []))}. The Methodology, Results, Discussion and Conclusion are each checked against it (see "Objective Pairs").</p>
     </div>}
     <ObjectiveTraceBox trace={result.pairing?.objective_trace} sections={result.manuscript_sections ?? []} />
-    <CheckedList kind="next" title="Part by part, in order" counts={counts.next} open={openList === 'next'} onToggle={() => toggleList('next')}>
+    <CheckedList kind="next" title="Neighbor Pairs" counts={counts.next} open={openList === 'next'} onToggle={() => toggleList('next')}>
       {neighbours.map(card)}
     </CheckedList>
 
-    {againstObjective.length > 0 && <CheckedList kind="objective" title="Checked against your objective" counts={counts.objective} open={openList === 'objective'} onToggle={() => toggleList('objective')}>
+    {againstObjective.length > 0 && <CheckedList kind="objective" title="Objective Pairs" counts={counts.objective} open={openList === 'objective'} onToggle={() => toggleList('objective')}>
       {againstObjective.map(card)}
     </CheckedList>}
 
-    {!cross.length && !againstObjective.length && <p className="px-1 text-[12.5px] text-gray-500">Your paper has no far-apart parts that must match.</p>}
-    {cross.length > 0 && <CheckedList kind="far" title="Other parts that must match" counts={counts.other} open={openList === 'far'} onToggle={() => toggleList('far')}>
+    {!cross.length && !againstObjective.length && <p className="px-1 text-[12.5px] text-gray-500">Your paper has no Objective Pairs or Cross-Section Pairs.</p>}
+    {cross.length > 0 && <CheckedList kind="far" title="Cross-Section Pairs" counts={counts.other} open={openList === 'far'} onToggle={() => toggleList('far')}>
       {[...groups.entries()].map(([name, pairs]) => {
         if (pairs.length === 1) return card(pairs[0]);
         const open = openGroup === name;
