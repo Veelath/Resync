@@ -35,3 +35,10 @@ export function decimalFormula(entry: AreaEntry): string | null {
   if (estimated > 0.005) costs.push(`${trim2(estimated)} (estimated)`);
   return `100 − ${costs.length ? costs.join(' − ') : '0'} = ${areaPercent(entry)}%`;
 }
+
+/** The same formula for a narrow place (the PDF card holds two short lines): when it is too long it says the total instead of each cost. */
+export function compactFormula(entry: AreaEntry): string | null {
+  const full = decimalFormula(entry);
+  if (full === null || full.length <= 90) return full;
+  return `100 − ${trim2(100 - areaValue(entry))} points lost = ${areaPercent(entry)}%`;
+}

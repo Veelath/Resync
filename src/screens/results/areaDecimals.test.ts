@@ -49,3 +49,12 @@ test('points lost are printed with decimals', () => {
   assert.equal(lostPoints2(1), '−1 point');
   assert.equal(trim2(0.1 + 0.2), '0.3');
 });
+
+test('a formula too long for the PDF card is shortened to the total, never cut', async () => {
+  const { compactFormula } = await import('./areaDecimals');
+  const short = entry({ basis: 'points_over_checks', score: 98, exact: 98.08, deductions: [{ order: 3, severity: 'Minor', points: 1.92 }] });
+  assert.equal(compactFormula(short), '100 − 1.92 (Minor) = 98.08%');
+  const many = entry({ basis: 'points_over_checks', score: 60, exact: 60.12,
+    deductions: Array.from({ length: 6 }, (_, i) => ({ order: i + 1, severity: 'Moderate', points: 6.65 })) });
+  assert.equal(compactFormula(many), '100 − 39.88 points lost = 60.12%');
+});

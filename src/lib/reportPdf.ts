@@ -7,7 +7,8 @@ import { GROUPS } from '../screens/results/ScoreExplainer';
 import type { DocxBlock } from './docxStructure';
 import { clearPairs } from '../screens/results/clearPairs';
 import { plainText } from '../screens/results/helpers';
-import { CATEGORY_ORDER, PAIR_TYPE_LABELS, RULE_LABELS, areaFormula, hasNoScore, overallSteps, pairVerdict, passageWhere, roleGroups, scoringVersionNote, wholePercent, wholePoints, checkLostText, shownLosses } from '../screens/results/traceability';
+import { CATEGORY_ORDER, PAIR_TYPE_LABELS, RULE_LABELS, areaFormula, hasNoScore, overallSteps, pairVerdict, passageWhere, roleGroups, scoringVersionNote, wholePercent, wholePoints } from '../screens/results/traceability';
+import { areaPercent, areaValue, compactFormula, decimalFormula, lostPoints2, trim2 } from '../screens/results/areaDecimals';
 
 export const RESYNC_SITE = 'https://resync-web-m.onrender.com';
 
@@ -266,9 +267,9 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
       doc.text('Not applicable', x + 12, top + 44);
       doc.text(name === 'evidence_consistency' ? 'No numbers to compare in this paper.' : 'Not enough text to check.', x + 12, top + 58);
     } else {
-      const score = entry!.score as number;
+      const score = areaValue(entry!);
       doc.setFontSize(20); color(scoreColor(score));
-      doc.text(`${pct(score)}%`, x + 12, top + 46);
+      doc.text(`${areaPercent(entry!)}%`, x + 12, top + 46);
       const save = y; y = top + 54; bar(x + 12, cardW - 24, score, scoreColor(score)); y = save;
       doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); color(GREY);
       let line = top + 80;
@@ -276,12 +277,12 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
         const half = entry![kind];
         if (!half?.items) continue;
         const label2 = GROUPS[name][kind].name;
-        const credit = half.credit != null ? ` · ${pct(half.credit / half.items * 100)}%` : '';
+        const credit = half.credit != null ? ` · ${trim2(half.credit / half.items * 100)}%` : '';
         doc.text(`${label2} ${half.passed}/${half.items}${credit}`, x + 12, line);
         line += 11;
       }
-      const formula = areaFormula(entry!);
-      if (formula) { doc.setFont('helvetica', 'bold'); doc.text(pdfSafe(formula), x + 12, line + 1); }
+      const formula = compactFormula(entry!) ?? areaFormula(entry!);
+      if (formula) { doc.setFont('helvetica', 'bold'); (doc.splitTextToSize(pdfSafe(formula), cardW - 24) as string[]).slice(0, 2).forEach((part, row) => doc.text(part, x + 12, line + 1 + row * 10)); }
     }
     if (index % 2 === 1 || index === CATEGORIES.length - 1) y = top + cardH + 12;
   });
@@ -433,12 +434,11 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
         const entry = breakdown[name];
         if (!entry) continue;
         if (entry.score === 'N/A') { text(`${label}: ${entry.na_reason ?? 'Not applicable'}.`, { size: 9.5, gap: 2 }); continue; }
-        const formula = areaFormula(entry);
-        text(`${label}: ${pct(entry.score as number)}%${formula ? ` = ${formula.replace(/ = [\d.]+%$/, '')}` : ''}`, { size: 9.5, bold: true, gap: 1 });
+        const formula = decimalFormula(entry) ?? areaFormula(entry);
+        text(`${label}: ${areaPercent(entry)}%${formula ? ` = ${formula.replace(/ = [\d.]+%$/, '')}` : ''}`, { size: 9.5, bold: true, gap: 1 });
         const grouped = roleGroups(result.manuscript_flow, name).filter(group => group.pairs.length > 1);
         if (grouped.length) text(`Grouped far-apart pairs (each group counts once, at its lowest score): ${grouped.map(group => `${group.group}: ${group.pairs.join(', ')} via ${group.counted}`).join('; ')}.`, { size: 8.5, color: GREY, gap: 1 });
-        const losses = shownLosses(result.manuscript_flow, name, entry);
-        if (entry.failures?.length) text(`Points lost: ${entry.failures.map(failure => `P${failure.order} ${checkLostText(losses.get(failure.order), (1 - (failure.credit ?? 0)) * 100 / Math.max(1, entry.items ?? 1))} (${RULE_LABELS[(failure as { rule?: string }).rule ?? ''] ?? failure.reason})`).join('; ')}.`, { size: 8.5, color: RED, gap: 1 });
+        if (entry.failures?.length) text(`Points lost: ${entry.failures.map(failure => `P${failure.order} ${lostPoints2((1 - (failure.credit ?? 0)) * 100 / Math.max(1, entry.items ?? 1))} (${RULE_LABELS[(failure as { rule?: string }).rule ?? ''] ?? failure.reason})`).join('; ')}.`, { size: 8.5, color: RED, gap: 1 });
         y += 3;
       }
     }
@@ -481,7 +481,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
         if (pair.relationship_checked) text(`What is checked: ${pair.relationship_checked}`, { size: 8.5, color: GREY, gap: 0 });
         if (pair.explanation?.severity_rule) text(`Grade: ${pair.explanation.severity_rule}`, { size: 8.5, color: GREY, gap: 0 });
         const rows = CATEGORY_ORDER.map(({ name, label }) => ({ name, label, check: pair.score_trace?.checks?.[name] })).filter(row => row.check?.counted);
-        if (rows.length) text(`Points: ${rows.map(row => `${row.label} ${(row.check!.category_points_lost ?? 0) > 0.005 ? checkLostText(shownLosses(result.manuscript_flow, row.name, breakdown?.[row.name]).get(pair.order), row.check!.category_points_lost ?? 0) : 'no points lost'} (${RULE_LABELS[row.check!.rule] ?? row.check!.rule})`).join('; ')}.`, { size: 8.5, gap: 0 });
+        if (rows.length) text(`Points: ${rows.map(row => `${row.label} ${(row.check!.category_points_lost ?? 0) > 0.005 ? lostPoints2(row.check!.category_points_lost ?? 0) : 'no points lost'} (${RULE_LABELS[row.check!.rule] ?? row.check!.rule})`).join('; ')}.`, { size: 8.5, gap: 0 });
         if (pair.compared_passages) text(`Compared text: ${passageWhere(pair.compared_passages.section_a)}; ${passageWhere(pair.compared_passages.section_b)}.`, { size: 8.5, color: GREY, gap: 0 });
         if (pair.subject_check) text(`Same-study check: ${pair.subject_check.reason ?? (pair.subject_check.accepted ? 'confirmed' : 'overruled')}`, { size: 8.5, color: GREY, gap: 0 });
         y += 6;
