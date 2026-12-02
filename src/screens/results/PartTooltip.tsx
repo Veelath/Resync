@@ -71,7 +71,7 @@ export function PartTooltip({ label, description, color, name, entry, rect, clic
               : `Category Score = (${groupName(name, 'flow')} % + ${groupName(name, 'cross')} %) ÷ 2 = ${areaPercent(entry)}%`}</p>
           : <p className="mt-1 font-bold tabular-nums text-[#0b0f3d]">Category Score = {areaPercent(entry)}%</p>}
         {fixedCost(entry) ? <p className="text-gray-500">Starts at 100; each problem found costs Critical 30, Moderate 15, Minor 5{name === 'logical_support' ? '; a missing link 3' : ''}.</p>
-          : pointsOverChecks(entry) ? <p className="text-gray-500">Each check earns up to 1 point: 1.0 = Perfect, 0.5 = Minor, 0.25 = Moderate, 0.0 = Critical. A weak link earns the model's rating, at most 0.5.</p>
+          : pointsOverChecks(entry) ? <p className="text-gray-500">Each check earns up to 1 point: 1.0 = Perfect, 0.5 = Minor, 0.25 = Moderate, 0.0 = Critical. A weak link earns 0.5, 0.25 or 0.0, the nearest to the model's rating.</p>
           : kinds.length === 2 && <p className="text-gray-500">Older report: each group counted for half.</p>}
         {!exact && <p className="text-amber-900">Older report: part-points were not saved. Scan again to see the exact numbers.</p>}
       </div>

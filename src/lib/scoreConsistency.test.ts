@@ -45,8 +45,10 @@ test('P1 in the PDF earns what the score counts: 4 of 4 (a missing link is a wri
 });
 
 test('a report says which scoring rules made it, and flags older ones', () => {
-  assert.equal(scan.scoring!.scoring_version, CURRENT_SCORING_VERSION);
-  assert.deepEqual(scoringVersionNote(scan), { text: 'Scored with the Resync rules of 2 Dec 2026 (scoring-2026-12-02.3).', outdated: false });
+  assert.equal(scan.scoring!.scoring_version, 'scoring-2026-12-02.3');   // the fixture is the backend's own output of that version
+  const current = { scoring: { ...scan.scoring!, scoring_version: CURRENT_SCORING_VERSION } };
+  assert.deepEqual(scoringVersionNote(current), { text: `Scored with the Resync rules of 2 Dec 2026 (${CURRENT_SCORING_VERSION}).`, outdated: false });
+  assert.equal(scoringVersionNote({ scoring: { ...scan.scoring!, scoring_version: 'scoring-2026-12-02.3' } }).outdated, true);   // before a check earned only 1.0, 0.5, 0.25 or 0.0
   assert.equal(scoringVersionNote({ scoring: { ...scan.scoring!, scoring_version: 'scoring-2026-12-02.2' } }).outdated, true);   // before more heading words were read
   assert.equal(scoringVersionNote({ scoring: { ...scan.scoring!, scoring_version: 'scoring-2026-11-28' } }).outdated, true);
   assert.equal(scoringVersionNote({ scoring: undefined }).outdated, true);

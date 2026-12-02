@@ -199,7 +199,7 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
                 <li><b className="text-[#0b0f3d]">0.25</b> = Moderate</li>
                 <li><b className="text-[#0b0f3d]">0.0</b> = Critical</li>
               </ul>
-              <p className="mt-1.5">Two neighbouring parts the model rates below 50% in this area are weakly connected: that check earns the model's rating instead, at most 0.5.</p>
+              <p className="mt-1.5">Two neighbouring parts the model rates below 50% in this area are weakly connected: that check earns 0.5, 0.25 or 0.0, whichever is nearest to the model's rating.</p>
             </div>
           : <p className="mt-2 text-[13px]">The area has <b className="text-[#0b0f3d]">100 points</b>, shared equally by its {total} {total === 1 ? 'check' : 'checks'}{total > 1 ? <> (about {trim2(100 / total)} each)</> : null}. A check loses nothing when the parts agree, half its share for a small difference, three quarters for a mismatch and all of it for a serious one. Two neighbouring parts the model rates below 50% in this area are weakly connected and lose most of their share.</p>}
         {fixed
