@@ -3,7 +3,7 @@
 import type { ComparedPassage, DimensionBreakdown, DimensionName, ManuscriptFlowPair, TraceCheck, V7ScanResponse } from '../../services/v7Result';
 
 /** The scoring rules this app explains (backend services/v7_scan.SCORING_VERSION). Bump both together. */
-export const CURRENT_SCORING_VERSION = 'scoring-2026-12-02.4';
+export const CURRENT_SCORING_VERSION = 'scoring-2026-12-02.5';
 
 /** Which scoring rules a report was made with, in words, and whether they are older than the current ones. */
 export function scoringVersionNote(result: Pick<V7ScanResponse, 'scoring'>): { text: string; outdated: boolean } {
