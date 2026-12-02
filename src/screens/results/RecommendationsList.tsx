@@ -6,8 +6,8 @@ import type { RecommendationCategory } from './categoryColors';
 import { plainText } from './helpers';
 import type { Placement } from '../../lib/sectionNavigation';
 import { cardHeading, sectionDisplayName, severityRank, usablePair, type Sections } from './recommendationPresentation';
-import { lostText, missingLinkPoints, weakAreas, weakReasons } from './traceability';
-import { weakReasonText } from './areaDecimals';
+import { lostText, missingLinkPoints, weakAreas } from './traceability';
+import { areaFixNotes, areaFixTogether } from './areaDecimals';
 import { manuscriptPosition } from './recommendationPresentation';
 
 export interface RecommendationItem {
@@ -121,6 +121,24 @@ const linkTag = (pair: ManuscriptFlowPair) => {
   return `Missing link (${lostText(lost)}, Logical Support)`;
 };
 
+/** Why points were lost, area by area: each area judges the pair on its own, so each says what it checks, why it lost points here, what is lacking and what to do. */
+export function AreaNotes({ pair }: { pair: ManuscriptFlowPair }) {
+  const notes = areaFixNotes(pair);
+  if (!notes.length) return null;
+  const together = areaFixTogether(notes);
+  return <div className="space-y-2 rounded-xl bg-[#f6f7fb] p-3 text-[12px] leading-snug text-gray-700" data-testid="area-notes">
+    <p className="font-bold text-[#0b0f3d]">Why points were lost, area by area</p>
+    <ul className="space-y-2.5">
+      {notes.map(note => <li key={note.name} className="space-y-0.5">
+        <p><span className="font-bold text-[#0b0f3d]">{note.label}</span> <span className="text-gray-500">· {note.credit}{note.points ? `, ${note.points}` : ''}</span></p>
+        <p>{note.reason} {note.label} checks {note.measures}.</p>
+        <p><span className="font-semibold text-gray-800">What is lacking:</span> {note.lacking}. <span className="font-semibold text-gray-800">To improve:</span> {note.improve}.</p>
+      </li>)}
+    </ul>
+    {together && <p className="text-gray-600">{together}</p>}
+  </div>;
+}
+
 /** A missing link with no suggested sentence: what is wrong and how to fix it by hand. */
 function MissingLinkCard({ pair, sections, onShowPlacement, number, total }: { pair: ManuscriptFlowPair; sections: Sections;
   onShowPlacement?: (section: string, placement: Placement, sentence?: string) => void; number?: number; total?: number }) {
@@ -130,12 +148,12 @@ function MissingLinkCard({ pair, sections, onShowPlacement, number, total }: { p
     {number != null && total != null && <p className="text-[11px] font-bold text-gray-500">{number} of {total}</p>}
     <h3 className="text-lg font-extrabold leading-snug text-[#0b0f3d]">{cardHeading(a, b, true)}</h3>
     <p className="text-sm leading-snug text-[#4b5275]">{b} comes right after {a}, but nothing tells the reader how one leads to the other, so the move between them feels sudden.</p>
-    {weakReasons(pair).length > 0 && <p className="text-[11.5px] leading-snug text-gray-600"><span className="font-semibold text-gray-700">Why points were lost:</span> {weakReasonText(weakReasons(pair))}</p>}
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="rounded-md bg-[#eeeefe] px-2 py-0.5 text-[11px] font-semibold text-[#2b25c8]">{a}</span>
       <span className="text-[11px] font-bold text-sky-600">— {linkTag(pair)}</span>
       <span className="rounded-md bg-[#eeeefe] px-2 py-0.5 text-[11px] font-semibold text-[#2b25c8]">{b}</span>
     </div>
+    <AreaNotes pair={pair} />
     <div className="space-y-1.5 border-t border-[#eeedfb] pt-3 text-sm leading-snug text-[#303746]">
       <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-gray-500">What to do</p>
       <p>Add one sentence at the <strong className="text-[#0b0f3d]">end of {a}</strong> that says what {b} covers next, or at the <strong className="text-[#0b0f3d]">start of {b}</strong> that says how it follows from {a}.</p>
@@ -198,7 +216,6 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
     <p className={`text-[11px] font-bold ${tag.cls}`}>{number != null && total != null && <span className="mr-1.5 text-gray-500">{number} of {total} ·</span>}{tag.text}</p>
     <h3 className="text-lg font-extrabold leading-snug text-[#0b0f3d]">{title}</h3>
     <p className="text-sm leading-snug text-[#4b5275]">{why}</p>
-    {severity === 'Suggestion' && weakReasons(pair).length > 0 && <p className="text-[11.5px] leading-snug text-gray-600"><span className="font-semibold text-gray-700">Why points were lost:</span> {weakReasonText(weakReasons(pair))}</p>}
     {foundBy && <p className="text-[11.5px] leading-snug text-gray-500"><span className="font-semibold text-gray-600">Found by:</span> {foundBy.replace(/\s*\(fixed rule\)$/, '')}{/\(fixed rule\)$/.test(foundBy) ? ' · a fixed rule, the same on every scan' : ''}</p>}
   </>;
   const frame = `space-y-3 rounded-2xl border bg-white p-4 ${!!onSelect && selected ? 'border-[#2b25c8] shadow-[0_0_0_3px_rgba(43,37,200,.14)]' : 'border-[#e3e1fa] shadow-[0_1px_3px_rgba(26,31,204,.06)]'}`;
@@ -213,6 +230,7 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
   return <section data-pair-order={pair.order} aria-label={`${pair.section_a} and ${pair.section_b}`} className={frame}>
     {head}
     <div className="space-y-3 border-t border-[#eeedfb] pt-3">
+    <AreaNotes pair={pair} />
     {items.length > 0 && <div>
       <ol className="space-y-4">
         {items.map((item, index) => {

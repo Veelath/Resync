@@ -90,12 +90,12 @@ test('a report from scoring-2026-11-29.8 to 11-30.2 shows a missing link that co
   assert.doesNotMatch(markup, /−0\.5 point/);
 });
 
-test('a weak link names the areas that lost points, never the points (2026-12-01)', () => {
+test('a weak link names the areas that lost points in its tag, and the area-by-area explanation gives the points of each', () => {
   const link = { ...pair, order: 4, section_a: 'Related Literature', section_b: 'Related Studies', severity: 'None', adjacent: true, scores: { overall_coherence: 0.38 },
     score_trace: { checks: { logical_support: { counted: true, rule: 'loose_link', credit: 0.5, category_points_lost: 3 } } } } as unknown as ManuscriptFlowPair;
   const markup = renderToStaticMarkup(createElement(RecommendationsList, { pairs: [link], items: [], linkedIds: new Set<string>(), onShowInManuscript: () => {}, revealId: null }));
-  assert.match(markup, /Weak link: Logical Support/);
-  assert.doesNotMatch(markup, /−3 points/);
+  assert.match(markup, /Weak link: Logical Support<\/span>/);   // the tag names the area, without points
+  assert.match(markup, /Logical Support<\/span> <span class="text-gray-500">· 0\.5 of 1\.0, −3 points of this area/);
 });
 
 test('an unanswered objective is a note card that says what to do, and every card says where its finding came from', () => {
@@ -166,15 +166,28 @@ test('a pair that lost points on an estimate is listed in To fix as not fully ch
   assert.match(markup, /Methods ↔ Results/);
 });
 
-test('a weak-link card says why each area lost points, with the model rating in that area', () => {
-  const trace = (rating: number, credit: number) => ({ counted: true, rule: 'loose_link', credit, rating, category_points_lost: 3 });
+test('a card says why each area lost points, area by area, and does not merge areas that need different fixes', () => {
+  const trace = (rating: number, credit: number, lost: number) => ({ counted: true, rule: 'loose_link', credit, rating, category_points_lost: lost });
   const weak = { ...pair, order: 4, section_a: 'Related Literature', section_b: 'Related Studies', severity: 'None', adjacent: true, scores: { overall_coherence: 0.38 },
-    score_trace: { checks: { context_alignment: trace(0.38, 0.25), operational_alignment: trace(0.44, 0.5), logical_support: trace(0.41, 0.5) } } } as unknown as ManuscriptFlowPair;
-  const markup = renderToStaticMarkup(createElement(RecommendationsList, { pairs: [weak], items: [], linkedIds: new Set<string>(), onShowInManuscript: () => {}, revealId: null }));
-  assert.match(markup, /Why points were lost:<\/span> the model rated these two parts below 50% in Context Alignment \(38%, earns 0.25\), Operational Alignment \(44%, earns 0.5\) and Logical Support \(41%, earns 0.5\)/);
+    score_trace: { checks: { context_alignment: trace(0.38, 0.25, 5.77), operational_alignment: trace(0.44, 0.5, 3.85), logical_support: trace(0.41, 0.5, 3.85) } } } as unknown as ManuscriptFlowPair;
+  const missing = renderToStaticMarkup(createElement(RecommendationsList, { pairs: [weak], items: [], linkedIds: new Set<string>(), onShowInManuscript: () => {}, revealId: null }));
+  assert.match(missing, /Why points were lost, area by area/);
+  for (const label of ['Context Alignment', 'Operational Alignment', 'Logical Support']) assert.ok(missing.includes(`>${label}</span>`), label);
+  assert.match(missing, /0\.25 of 1\.0, \u22125\.77 points of this area/);
+  assert.match(missing, /What is lacking:<\/span> nothing ties the second part back to the purpose/);
+  assert.match(missing, /What is lacking:<\/span> nothing says which method, tool or step carries over/);
+  assert.match(missing, /3 areas lost points for the same reason: nothing joins these two parts/);
   const link = { id: 'b', pair: 4, pairLabel: '', section: 'Related Literature', quote: null, kind: 'add' as const, placement: 'end' as const, revision: 'A linking sentence.' };
   const suggestion = renderToStaticMarkup(createElement(PairIssueCard, { ...props, pair: weak, items: [link], severity: 'Suggestion' }));
-  assert.match(suggestion, /Why points were lost:<\/span> the model rated these two parts below 50% in Context Alignment/);
+  assert.match(suggestion, /Why points were lost, area by area/);
   const clear = renderToStaticMarkup(createElement(PairIssueCard, { ...props, pair: { ...weak, score_trace: { checks: {} } } as unknown as ManuscriptFlowPair, items: [link], severity: 'Suggestion' }));
   assert.doesNotMatch(clear, /Why points were lost/);
+  // a problem card whose pair also lost points in another area names that area too (with its own fix)
+  const graded = { ...weak, severity: 'Minor', score_trace: { checks: { operational_alignment: { counted: true, rule: 'contradiction', credit: 0.5, severity: 'Minor', category_points_lost: 3.85 },
+    logical_support: trace(0.41, 0.5, 3.85) } } } as unknown as ManuscriptFlowPair;
+  const problem = renderToStaticMarkup(createElement(PairIssueCard, { ...props, pair: graded, severity: 'Minor' }));
+  assert.match(problem, /Operational Alignment<\/span>/);
+  assert.match(problem, /change the quoted sentence as suggested on this card/);
+  assert.match(problem, /nothing shows how the point of the first part leads to the second/);
+  assert.doesNotMatch(problem, /Also a weak link/);
 });

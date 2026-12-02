@@ -190,16 +190,6 @@ export function weakAreas(pair: Pick<ManuscriptFlowPair, 'score_trace'>): string
     .map(({ label }) => label);
 }
 
-/** The areas where a neighbouring pair is a weak link, each with the model's rating and what the check earned (for the card's explanation). */
-export function weakReasons(pair: Pick<ManuscriptFlowPair, 'score_trace'>): { label: string; rating: number | null; credit: number }[] {
-  const checks = pair.score_trace?.checks ?? {};
-  return CATEGORY_ORDER.flatMap(({ name, label }) => {
-    const check = checks[name];
-    return check?.counted && check.rule === 'loose_link' && (check.credit ?? 1) < 1
-      ? [{ label, rating: typeof check.rating === 'number' ? check.rating : null, credit: check.credit ?? 0 }] : [];
-  });
-}
-
 /** What a missing link cost its area: LINK_COST since scoring-2026-11-30.3 (0 for links past the first MAX_CHARGED_LINKS), nothing
  *  from scoring-2026-11-29.8 to 11-30.2, and part of a point before that. 0 when the pair has no missing link. */
 export function missingLinkPoints(pair: Pick<ManuscriptFlowPair, 'score_trace'>): number {

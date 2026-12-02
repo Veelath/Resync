@@ -96,12 +96,33 @@ test('the weak-link wording follows the scoring version of the report', async ()
 });
 
 test('each pair in an area pop-up says why that check earned less than 1.0, in that area', async () => {
-  const { lostReason, weakReasonText } = await import('./areaDecimals');
+  const { lostReason } = await import('./areaDecimals');
   assert.equal(lostReason({ rule: 'loose_link', credit: 0.25, rating: 0.38 }), 'The model rated these two parts 38% in this area, below 50%, so this check earns 0.25.');
   assert.equal(lostReason({ rule: 'contradiction', credit: 0.5, severity: 'Minor' }), 'The AI quoted a Minor problem between them in this area, so this check earns 0.5.');
   assert.equal(lostReason({ rule: 'ai_failed', credit: 0.5, rating: 0.44 }), 'The AI review did not finish; the model rated these two parts 44% in this area, so this check earns 0.5.');
   assert.equal(lostReason({ rule: 'pass_reviewed', credit: 1 }), null);
   assert.equal(lostReason({ rule: 'loose_link', credit: 1, rating: 0.9 }), null);
-  assert.equal(weakReasonText([{ label: 'Context Alignment', rating: 0.38, credit: 0.25 }, { label: 'Logical Support', rating: 0.41, credit: 0.5 }]),
-    'the model rated these two parts below 50% in Context Alignment (38%, earns 0.25) and Logical Support (41%, earns 0.5), so each of those areas lost points for this pair.');
+});
+
+test('each area that lost points on a pair is judged on its own, with what it checks, what is lacking and what to improve', async () => {
+  const { areaFixNotes, areaFixTogether } = await import('./areaDecimals');
+  const weak = (rating: number, credit: number, lost: number) => ({ counted: true, rule: 'loose_link', credit, rating, category_points_lost: lost });
+  const pair = { score_trace: { checks: { context_alignment: weak(0.38, 0.25, 5.77), operational_alignment: weak(0.44, 0.5, 3.85),
+    evidence_consistency: { counted: false, rule: 'no_figures', credit: null }, logical_support: { counted: true, rule: 'pass_model', credit: 1 } } } } as never;
+  const notes = areaFixNotes(pair);
+  assert.deepEqual(notes.map(note => note.label), ['Context Alignment', 'Operational Alignment']);   // an area that lost nothing, or does not apply, is not listed
+  assert.equal(notes[0].credit, '0.25 of 1.0');
+  assert.equal(notes[0].points, '\u22125.77 points of this area');
+  assert.ok(notes[0].reason.includes('38% in this area, below 50%'));
+  assert.ok(notes[0].lacking.includes('purpose') && notes[0].improve.includes('one sentence'));
+  assert.ok(notes[1].lacking.includes('method, tool or step') && notes[1].reason.includes('44%'));
+  assert.notEqual(notes[0].lacking, notes[1].lacking);   // each area says its own thing
+  assert.ok(areaFixTogether(notes)!.includes('same reason: nothing joins these two parts'));
+  // a quoted problem in one area and a weak link in another: no "same reason" line, each says its own fix
+  const mixed = areaFixNotes({ score_trace: { checks: { operational_alignment: { counted: true, rule: 'contradiction', credit: 0.5, severity: 'Minor', category_points_lost: 3 },
+    logical_support: weak(0.4, 0.5, 3) } } } as never);
+  assert.equal(areaFixTogether(mixed), null);
+  assert.ok(mixed[0].improve.includes('change the quoted sentence'));
+  assert.deepEqual(areaFixNotes({ score_trace: { checks: {} } } as never), []);
+  assert.deepEqual(areaFixNotes({} as never), []);
 });
