@@ -76,3 +76,29 @@ export const weakLinkRule = (version?: string | null) => snapsWeakLinks(version)
 export const weakLinkShort = (version?: string | null) => snapsWeakLinks(version)
   ? "A weak link earns 0.5, 0.25 or 0.0, the nearest to the model's rating."
   : "A weak link earns the model's rating, at most 0.5.";
+
+type CheckLike = { rule?: string; credit?: number | null; rating?: number | null; severity?: string | null };
+
+/** Why one check earned less than 1.0, in the area it belongs to (the model's rating for that area, or the grade the AI quoted). Null when it lost nothing. */
+export function lostReason(check: CheckLike): string | null {
+  const credit = check.credit ?? 1;
+  if (credit >= 1) return null;
+  const rating = typeof check.rating === 'number' ? `${Math.round(check.rating * 100)}%` : null;
+  const earns = `so this check earns ${fmtCredit(credit)}`;
+  switch (check.rule) {
+    case 'loose_link': return rating ? `The model rated these two parts ${rating} in this area, below 50%, ${earns}.` : `The model rated these two parts below 50% in this area, ${earns}.`;
+    case 'contradiction': return `The AI quoted ${check.severity ? `a ${check.severity}` : 'a'} problem between them in this area, ${earns}.`;
+    case 'ai_failed': return rating ? `The AI review did not finish; the model rated these two parts ${rating} in this area, ${earns}.` : `The AI review did not finish, ${earns}.`;
+    case 'subject_not_checked': return rating ? `The AI could not confirm both parts are about the same study; the model rated them ${rating} in this area, ${earns}.` : `The AI could not confirm both parts are about the same study, ${earns}.`;
+    default: return null;
+  }
+}
+
+export type WeakReason = { label: string; rating: number | null; credit: number };
+
+/** The areas where a weak link lost points, said once for the pair: "the model rated these two parts below 50% in Context Alignment (38%, earns 0.25) and ...". */
+export function weakReasonText(items: WeakReason[]): string {
+  const parts = items.map(item => `${item.label} (${item.rating == null ? '' : `${Math.round(item.rating * 100)}%, `}earns ${fmtCredit(item.credit)})`);
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] ?? '';
+  return `the model rated these two parts below 50% in ${list}, so each of those areas lost points for this pair.`;
+}

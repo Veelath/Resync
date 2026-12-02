@@ -94,3 +94,14 @@ test('the weak-link wording follows the scoring version of the report', async ()
   assert.ok(weakLinkRule('scoring-2026-12-02.3').includes("the model's rating instead, at most 0.5"));
   assert.ok(weakLinkShort('scoring-2026-12-02.3').includes("the model's rating, at most 0.5"));
 });
+
+test('each pair in an area pop-up says why that check earned less than 1.0, in that area', async () => {
+  const { lostReason, weakReasonText } = await import('./areaDecimals');
+  assert.equal(lostReason({ rule: 'loose_link', credit: 0.25, rating: 0.38 }), 'The model rated these two parts 38% in this area, below 50%, so this check earns 0.25.');
+  assert.equal(lostReason({ rule: 'contradiction', credit: 0.5, severity: 'Minor' }), 'The AI quoted a Minor problem between them in this area, so this check earns 0.5.');
+  assert.equal(lostReason({ rule: 'ai_failed', credit: 0.5, rating: 0.44 }), 'The AI review did not finish; the model rated these two parts 44% in this area, so this check earns 0.5.');
+  assert.equal(lostReason({ rule: 'pass_reviewed', credit: 1 }), null);
+  assert.equal(lostReason({ rule: 'loose_link', credit: 1, rating: 0.9 }), null);
+  assert.equal(weakReasonText([{ label: 'Context Alignment', rating: 0.38, credit: 0.25 }, { label: 'Logical Support', rating: 0.41, credit: 0.5 }]),
+    'the model rated these two parts below 50% in Context Alignment (38%, earns 0.25) and Logical Support (41%, earns 0.5), so each of those areas lost points for this pair.');
+});

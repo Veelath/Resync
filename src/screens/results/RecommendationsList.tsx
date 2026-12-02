@@ -6,7 +6,8 @@ import type { RecommendationCategory } from './categoryColors';
 import { plainText } from './helpers';
 import type { Placement } from '../../lib/sectionNavigation';
 import { cardHeading, sectionDisplayName, severityRank, usablePair, type Sections } from './recommendationPresentation';
-import { lostText, missingLinkPoints, weakAreas } from './traceability';
+import { lostText, missingLinkPoints, weakAreas, weakReasons } from './traceability';
+import { weakReasonText } from './areaDecimals';
 import { manuscriptPosition } from './recommendationPresentation';
 
 export interface RecommendationItem {
@@ -129,6 +130,7 @@ function MissingLinkCard({ pair, sections, onShowPlacement, number, total }: { p
     {number != null && total != null && <p className="text-[11px] font-bold text-gray-500">{number} of {total}</p>}
     <h3 className="text-lg font-extrabold leading-snug text-[#0b0f3d]">{cardHeading(a, b, true)}</h3>
     <p className="text-sm leading-snug text-[#4b5275]">{b} comes right after {a}, but nothing tells the reader how one leads to the other, so the move between them feels sudden.</p>
+    {weakReasons(pair).length > 0 && <p className="text-[11.5px] leading-snug text-gray-600"><span className="font-semibold text-gray-700">Why points were lost:</span> {weakReasonText(weakReasons(pair))}</p>}
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="rounded-md bg-[#eeeefe] px-2 py-0.5 text-[11px] font-semibold text-[#2b25c8]">{a}</span>
       <span className="text-[11px] font-bold text-sky-600">— {linkTag(pair)}</span>
@@ -196,6 +198,7 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
     <p className={`text-[11px] font-bold ${tag.cls}`}>{number != null && total != null && <span className="mr-1.5 text-gray-500">{number} of {total} ·</span>}{tag.text}</p>
     <h3 className="text-lg font-extrabold leading-snug text-[#0b0f3d]">{title}</h3>
     <p className="text-sm leading-snug text-[#4b5275]">{why}</p>
+    {severity === 'Suggestion' && weakReasons(pair).length > 0 && <p className="text-[11.5px] leading-snug text-gray-600"><span className="font-semibold text-gray-700">Why points were lost:</span> {weakReasonText(weakReasons(pair))}</p>}
     {foundBy && <p className="text-[11.5px] leading-snug text-gray-500"><span className="font-semibold text-gray-600">Found by:</span> {foundBy.replace(/\s*\(fixed rule\)$/, '')}{/\(fixed rule\)$/.test(foundBy) ? ' · a fixed rule, the same on every scan' : ''}</p>}
   </>;
   const frame = `space-y-3 rounded-2xl border bg-white p-4 ${!!onSelect && selected ? 'border-[#2b25c8] shadow-[0_0_0_3px_rgba(43,37,200,.14)]' : 'border-[#e3e1fa] shadow-[0_1px_3px_rgba(26,31,204,.06)]'}`;

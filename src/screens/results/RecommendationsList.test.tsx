@@ -165,3 +165,16 @@ test('a pair that lost points on an estimate is listed in To fix as not fully ch
   assert.match(markup, /1 section pair could not be fully checked by the AI/);
   assert.match(markup, /Methods ↔ Results/);
 });
+
+test('a weak-link card says why each area lost points, with the model rating in that area', () => {
+  const trace = (rating: number, credit: number) => ({ counted: true, rule: 'loose_link', credit, rating, category_points_lost: 3 });
+  const weak = { ...pair, order: 4, section_a: 'Related Literature', section_b: 'Related Studies', severity: 'None', adjacent: true, scores: { overall_coherence: 0.38 },
+    score_trace: { checks: { context_alignment: trace(0.38, 0.25), operational_alignment: trace(0.44, 0.5), logical_support: trace(0.41, 0.5) } } } as unknown as ManuscriptFlowPair;
+  const markup = renderToStaticMarkup(createElement(RecommendationsList, { pairs: [weak], items: [], linkedIds: new Set<string>(), onShowInManuscript: () => {}, revealId: null }));
+  assert.match(markup, /Why points were lost:<\/span> the model rated these two parts below 50% in Context Alignment \(38%, earns 0.25\), Operational Alignment \(44%, earns 0.5\) and Logical Support \(41%, earns 0.5\)/);
+  const link = { id: 'b', pair: 4, pairLabel: '', section: 'Related Literature', quote: null, kind: 'add' as const, placement: 'end' as const, revision: 'A linking sentence.' };
+  const suggestion = renderToStaticMarkup(createElement(PairIssueCard, { ...props, pair: weak, items: [link], severity: 'Suggestion' }));
+  assert.match(suggestion, /Why points were lost:<\/span> the model rated these two parts below 50% in Context Alignment/);
+  const clear = renderToStaticMarkup(createElement(PairIssueCard, { ...props, pair: { ...weak, score_trace: { checks: {} } } as unknown as ManuscriptFlowPair, items: [link], severity: 'Suggestion' }));
+  assert.doesNotMatch(clear, /Why points were lost/);
+});
