@@ -2,6 +2,7 @@ import { ArrowRight, Check, FileText, RefreshCw, Upload, AlertTriangle } from 'l
 import type { Session } from '@supabase/supabase-js';
 import { Logo, BackToTop, LOGO_HEADER_CLASS } from '../components/AppPrimitives';
 import { ScoreRing } from '../components/AppScoreRing';
+import { FreismBanner } from '../components/FreismBanner';
 import type { Screen } from '../lib/appTypes';
 import { categoryColors } from './results/categoryColors';
 import spacyLogo from '@/assets/technology/spacy.png';
@@ -40,6 +41,7 @@ export function HomeScreen({ onNavigate, session }: { onNavigate: (s: Screen, as
   const start = () => onNavigate(session ? 'upload' : 'signup');
   const sample = () => onNavigate('results', true);
   return <div className="landing-page">
+    <FreismBanner />
     <nav className="lp-nav" aria-label="Main navigation"><div className="lp-wrap lp-nav-inner">
       <a className="lp-brand" href="#top" aria-label="Resync, back to top"><Logo header className={LOGO_HEADER_CLASS} /></a>
       <div className="lp-nav-links">{nav.map(item => <a key={item.href} href={item.href}>{item.label}</a>)}</div>
