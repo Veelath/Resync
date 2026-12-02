@@ -8,7 +8,7 @@ import type { DocxBlock } from './docxStructure';
 import { clearPairs } from '../screens/results/clearPairs';
 import { plainText } from '../screens/results/helpers';
 import { CATEGORY_ORDER, PAIR_TYPE_LABELS, RULE_LABELS, areaFormula, hasNoScore, overallSteps, pairVerdict, passageWhere, roleGroups, scoringVersionNote, wholePercent, wholePoints } from '../screens/results/traceability';
-import { areaPercent, areaValue, compactFormula, creditFormula, decimalFormula, lostPoints2, trim2 } from '../screens/results/areaDecimals';
+import { areaPercent, areaValue, compactFormula, creditFormula, decimalFormula, lostPoints2, snapsWeakLinks, trim2 } from '../screens/results/areaDecimals';
 
 export const RESYNC_SITE = 'https://resync-web-m.onrender.com';
 
@@ -292,7 +292,9 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
     + 'objective against the Methodology, Results, Discussion and Conclusion, and other parts that must agree, such as the Methods '
     + 'and the Results). '
     + 'Every check earns up to 1 point: 1.0 = Perfect, 0.5 = Minor, 0.25 = Moderate, 0.0 = Critical. Two neighbouring parts rated below 50% in an '
-    + 'area are weakly connected, and that check earns 0.5, 0.25 or 0.0, whichever is nearest to the model\'s rating. An area\'s score is the points earned out of its checks. A problem only counts when it quotes your paper word for word, whether the AI review or a fixed '
+    + 'area are weakly connected, and '
+    + (snapsWeakLinks(result.scoring?.scoring_version) ? 'that check earns 0.5, 0.25 or 0.0, whichever is nearest to the model\'s rating. ' : 'that check earns the model\'s rating instead, at most 0.5. ')
+    + 'An area\'s score is the points earned out of its checks. A problem only counts when it quotes your paper word for word, whether the AI review or a fixed '
     + 'rule found it. The overall score is the average of the areas that '
     + 'apply, rounded up, and at most 99 when anything was found. Bands: 85 or more is Strong, '
     + '70 to 84 is Solid, below 70 is Needs Revision.',

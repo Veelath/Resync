@@ -65,3 +65,14 @@ export function creditFormula(entry: AreaEntry): string | null {
   else groups.forEach((count, credit) => terms.push(count > 1 ? `${count} × ${credit}` : credit));
   return `${terms.join(' + ')} = ${trim2(earned)} of ${points.total} points = ${areaPercent(entry)}%`;
 }
+
+/** From this scoring version a weak link, an unfinished AI review and an unconfirmed subject earn the nearest of 0.5, 0.25 and 0.0 to the model's
+ *  rating; before it they earned the rating itself. A report says the rule it was scored with, so the wording follows its version. */
+export const FOUR_CREDITS_FROM = 'scoring-2026-12-02.4';
+export const snapsWeakLinks = (version?: string | null) => !!version && version >= FOUR_CREDITS_FROM;
+export const weakLinkRule = (version?: string | null) => snapsWeakLinks(version)
+  ? "Two neighbouring parts the model rates below 50% in this area are weakly connected: that check earns 0.5, 0.25 or 0.0, whichever is nearest to the model's rating."
+  : "Two neighbouring parts the model rates below 50% in this area are weakly connected: that check earns the model's rating instead, at most 0.5.";
+export const weakLinkShort = (version?: string | null) => snapsWeakLinks(version)
+  ? "A weak link earns 0.5, 0.25 or 0.0, the nearest to the model's rating."
+  : "A weak link earns the model's rating, at most 0.5.";

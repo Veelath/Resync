@@ -84,3 +84,13 @@ test('many different partial credits are summed so the line stays short', async 
   const area = entry({ basis: 'points_over_checks', score: 90, exact: 90.1, points: { perfect: 5, partial: 5, zero: 0, earned: 8.4, total: 10 }, failures });
   assert.equal(creditFormula(area), '5 × 1.0 + 5 partial credits (3.4) = 8.4 of 10 points = 90.1%');
 });
+
+test('the weak-link wording follows the scoring version of the report', async () => {
+  const { snapsWeakLinks, weakLinkRule, weakLinkShort } = await import('./areaDecimals');
+  assert.equal(snapsWeakLinks('scoring-2026-12-02.4'), true);
+  assert.equal(snapsWeakLinks('scoring-2026-12-02.3'), false);
+  assert.equal(snapsWeakLinks(undefined), false);
+  assert.ok(weakLinkRule('scoring-2026-12-02.4').includes('0.5, 0.25 or 0.0'));
+  assert.ok(weakLinkRule('scoring-2026-12-02.3').includes("the model's rating instead, at most 0.5"));
+  assert.ok(weakLinkShort('scoring-2026-12-02.3').includes("the model's rating, at most 0.5"));
+});

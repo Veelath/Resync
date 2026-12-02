@@ -1,7 +1,7 @@
 import { Fragment, useEffect } from 'react';
 import type { DimensionBreakdown, DimensionName, ManuscriptFlowPair, V7ScanResponse } from '../../services/v7Result';
 import { areaFormula, fixedCost, pairsLostText, pointsOverChecks, points as pointText, wholePercent } from './traceability';
-import { areaPercent, areaValue, creditFormula, decimalFormula, fmtCredit, trim2 } from './areaDecimals';
+import { areaPercent, areaValue, creditFormula, decimalFormula, fmtCredit, trim2, weakLinkRule } from './areaDecimals';
 import { sectionDisplayName } from './recommendationPresentation';
 import { titleCase } from '../../lib/manuscriptBlocks';
 
@@ -145,7 +145,7 @@ function PairLine({ pair, check, kind, nameOf, alsoCovers = [], fixed = false }:
 
 /** Click-through story of exactly how one area score was made: what it checks, how many pairs were checked, the points they
  *  earned, and every pair with its points. Every number is read from the report; nothing is calculated a second time. */
-export function ScoreExplainer({ name, label, description, color, entry, onClose, pairs, sections }: { name: DimensionName; label: string; description: string; color: string; entry: Entry; onClose: () => void; pairs?: ManuscriptFlowPair[]; sections?: V7ScanResponse['manuscript_sections'] }) {
+export function ScoreExplainer({ name, label, description, color, entry, onClose, pairs, sections, scoringVersion }: { scoringVersion?: string | null; name: DimensionName; label: string; description: string; color: string; entry: Entry; onClose: () => void; pairs?: ManuscriptFlowPair[]; sections?: V7ScanResponse['manuscript_sections'] }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -199,7 +199,7 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
                 <li><b className="text-[#0b0f3d]">0.25</b> = Moderate</li>
                 <li><b className="text-[#0b0f3d]">0.0</b> = Critical</li>
               </ul>
-              <p className="mt-1.5">Two neighbouring parts the model rates below 50% in this area are weakly connected: that check earns 0.5, 0.25 or 0.0, whichever is nearest to the model's rating.</p>
+              <p className="mt-1.5">{weakLinkRule(scoringVersion)}</p>
             </div>
           : <p className="mt-2 text-[13px]">The area has <b className="text-[#0b0f3d]">100 points</b>, shared equally by its {total} {total === 1 ? 'check' : 'checks'}{total > 1 ? <> (about {trim2(100 / total)} each)</> : null}. A check loses nothing when the parts agree, half its share for a small difference, three quarters for a mismatch and all of it for a serious one. Two neighbouring parts the model rates below 50% in this area are weakly connected and lose most of their share.</p>}
         {fixed

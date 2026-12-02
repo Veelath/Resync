@@ -169,12 +169,12 @@ export function ResultsScorePanel({ result, large = false, items = [], linkedIds
         const dimension = DIMENSIONS.find(item => item.name === tip.name)!;
         const entry = breakdown[tip.name];
         return <PartTooltip label={dimension.label} description={dimension.description} color={dimension.color} name={dimension.name} entry={entry} rect={tip.rect}
-          clickable={false} />;
+          clickable={false} scoringVersion={result.scoring?.scoring_version} />;
       })()}
       {explainName && (() => {
         const dimension = DIMENSIONS.find(item => item.name === explainName)!;
         return <ScoreExplainer name={dimension.name} label={dimension.label} description={dimension.description} color={dimension.color} entry={breakdown[explainName]} onClose={() => setExplainName(null)}
-          pairs={result.manuscript_flow} sections={result.manuscript_sections} />;
+          pairs={result.manuscript_flow} sections={result.manuscript_sections} scoringVersion={result.scoring?.scoring_version} />;
       })()}
       {overallOpen && <OverallExplainer result={result} breakdown={breakdown} onClose={() => setOverallOpen(false)}
         onArea={name => { setOverallOpen(false); setExplainName(name); }} onOpenTrace={onOpenTrace && (() => { setOverallOpen(false); onOpenTrace(); })} />}
