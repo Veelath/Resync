@@ -105,6 +105,8 @@ export interface ManuscriptFlowPair {
   pair_type?: 'neighbour' | 'cross_section' | 'user' | 'whole_paper';
   pair_reason?: string;
   relationship_checked?: string;
+  /** Why this pair is compared: 'literature' (a checklist or study that asks the same or a nearby question) or 'design-decision' (Resync's own rule). */
+  rule_basis?: { basis: 'literature' | 'design-decision'; strength: 'direct' | 'indirect' | null; sources: string[]; note: string };
   roles?: { section_a: string; section_b: string };
   compared_passages?: { section_a: ComparedPassage; section_b: ComparedPassage };
   ai_review?: { reviewed: boolean; reason: string };

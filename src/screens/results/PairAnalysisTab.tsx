@@ -17,6 +17,12 @@ export function Chip({ tone, children }: { tone: Tone; children: ReactNode }) {
   return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ring-inset ${TONE_CLASSES[tone]}`}>{children}</span>;
 }
 
+/** One plain sentence on where a pair rule comes from (the note after it names the exact source questions). */
+function ruleBasisLead(basis: NonNullable<ManuscriptFlowPair['rule_basis']>): string {
+  if (basis.basis !== 'literature') return "Resync's own design rule; no published study states it."
+  return basis.strength === 'direct' ? 'Based on published guidance that asks this very question.' : 'Based on published guidance that asks a nearby question.'
+}
+
 function Passage({ passage, label, onShow }: { passage: ComparedPassage; label: string; onShow?: () => void }) {
   return <div className="space-y-1.5 rounded-xl bg-[#f6f7fb] p-3">
     <div className="flex items-start justify-between gap-2">
@@ -44,6 +50,7 @@ function PairCard({ pair, result, open, onToggle, onShowPassage, onOpenTrace }: 
     </button>
     {open && <div className="space-y-3 border-t border-[#eeedfb] px-3.5 pb-3.5 pt-3 text-[13px] leading-snug text-[#303746]">
       {pair.relationship_checked && <p><b className="text-[#0b0f3d]">What was checked:</b> {pair.relationship_checked}</p>}
+      {pair.rule_basis && <p className="text-[12px] text-gray-600"><b className="text-[#0b0f3d]">Why this pair:</b> {ruleBasisLead(pair.rule_basis)} {pair.rule_basis.note}</p>}
       {finding && <div className="rounded-xl border border-rose-100 bg-rose-50/60 p-3">
         <p className="font-bold text-[#0b0f3d]">{finding.what}</p>
         <p className="mt-0.5 text-[12.5px]">{finding.why}</p>
