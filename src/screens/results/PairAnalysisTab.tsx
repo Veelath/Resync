@@ -83,16 +83,26 @@ export function roleGroupOf(pair: ManuscriptFlowPair): string {
 
 const PAPER_ORDER = ['Abstract', 'Introduction', 'Objectives', 'Review of literature', 'Methodology', 'Results', 'Discussion', 'Conclusion', 'Recommendations'];
 
-/** Cross-Section Pairs run objective first, in the order the objective is answered (Methodology, Results, Discussion,
- *  Conclusion); the others follow in the order of the paper. */
+/** Cross-Section Pairs run the most important first: the pairs with the objective (in the order it is answered: Methodology, Results,
+ *  Discussion, Conclusion), then the pairs whose two kinds of part must agree, then every other pair; each group in the order of the paper. */
+const ANSWERED_IN = ['abstract', 'introduction', 'objectives', 'literature', 'methodology', 'results', 'discussion', 'conclusion'];
+/** The 14 pairs of parts that must agree (docs/PAIRING.md), as sorted role names. */
+const FIXED_ROLE_PAIRS = new Set(['methodology|objectives', 'objectives|results', 'discussion|objectives', 'conclusion|objectives', 'methodology|results',
+  'discussion|methodology', 'conclusion|methodology', 'conclusion|introduction', 'abstract|results', 'abstract|conclusion', 'abstract|methodology',
+  'abstract|objectives', 'conclusion|results', 'conclusion|discussion']);
+function importance(pair: ManuscriptFlowPair): [number, number] {
+  const a = pair.roles?.section_a, b = pair.roles?.section_b;
+  if (isObjectivePair(pair)) {
+    const other = a === 'objectives' ? b : a;
+    const at = ANSWERED_IN.indexOf(other ?? '');
+    return [0, at < 0 ? ANSWERED_IN.length : at];
+  }
+  return [a && b && FIXED_ROLE_PAIRS.has([a, b].sort().join('|')) ? 1 : 2, 0];
+}
+
 export function compareFarPairs(a: ManuscriptFlowPair, b: ManuscriptFlowPair): number {
-  const answeredBy = (pair: ManuscriptFlowPair) => {
-    if (!isObjectivePair(pair)) return PAPER_ORDER.length + 1;
-    const other = pair.roles?.section_a === 'objectives' ? pair.roles?.section_b : pair.roles?.section_a;
-    const at = ['abstract', 'introduction', 'objectives', 'literature', 'methodology', 'results', 'discussion', 'conclusion'].indexOf(other ?? '');
-    return at < 0 ? PAPER_ORDER.length : at;
-  };
-  return answeredBy(a) - answeredBy(b) || (a.index_a ?? a.order) - (b.index_a ?? b.order) || (a.index_b ?? 0) - (b.index_b ?? 0);
+  const [tierA, atA] = importance(a), [tierB, atB] = importance(b);
+  return tierA - tierB || atA - atB || (a.index_a ?? a.order) - (b.index_a ?? b.order) || (a.index_b ?? 0) - (b.index_b ?? 0);
 }
 
 const worst = (pairs: ManuscriptFlowPair[]) => pairs.map(pairVerdict).sort((a, b) => order(a.tone) - order(b.tone))[0];
