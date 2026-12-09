@@ -186,6 +186,8 @@ export interface V7ScanResponse {
   pairing?: PairingInfo;
   scoring?: ScoringInfo;
   sections_analyzed: string[];
+  /** Set only when the student chose which sections to scan; the report then holds only those. */
+  selected_sections?: string[];
   manuscript_flow: ManuscriptFlowPair[];
   inconsistencies_found: number;
   inconsistencies: V7Inconsistency[];

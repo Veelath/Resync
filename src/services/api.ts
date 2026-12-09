@@ -53,6 +53,8 @@ export interface ScanRequest {
   file?: File;
   template_toc?: string[];
   style_reference_url?: string;
+  /** Names of the sections to scan (from the outline's scan_sections). Leave out to scan every section. */
+  selected_sections?: string[];
 }
 
 export interface CitationReport {
@@ -253,6 +255,9 @@ async function runManuscriptScan(
       if (payload.style_reference_url) {
         formData.append('style_reference_url', payload.style_reference_url);
       }
+      if (payload.selected_sections && payload.selected_sections.length > 0) {
+        formData.append('selected_sections', JSON.stringify(payload.selected_sections));
+      }
 
       startResponse = await apiFetch(`${API_BASE_URL}/api/scans/upload`, {
         method: 'POST',
@@ -268,6 +273,7 @@ async function runManuscriptScan(
         doc_url: payload.doc_url,
         template_toc: payload.template_toc,
         style_reference_url: payload.style_reference_url,
+        selected_sections: payload.selected_sections?.length ? payload.selected_sections : undefined,
       };
 
       startResponse = await apiFetch(`${API_BASE_URL}/api/scans/start`, {
@@ -457,7 +463,9 @@ export async function getScanResult(analysisRunId: string): Promise<ScanResult> 
 
 export interface ManuscriptOutline {
   title: string; words: number; pages: number; structure: 'headings' | 'structure' | 'split';
-  sections: { name: string; words: number; role?: string | null }[]; excerpt: string[];
+  sections: { name: string; words: number; role?: string | null; label?: string | null; excerpt?: string[] }[]; excerpt: string[];
+  /** The section names a scan can be limited to, in reading order. Missing on an older server. */
+  scan_sections?: string[];
   /** False when the document has no research-paper structure; paper_problem says why, in words for the student. */
   looks_like_paper?: boolean; paper_problem?: string | null;
 }

@@ -15,6 +15,7 @@ import { ProblemDialog } from './ProblemDialog';
 import { keepManuscriptFile, tagManuscriptFile } from '../lib/manuscriptFile';
 import { canShowWordPreview } from '../lib/docxPreview';
 import { wordOutlineReady, googleOutlineReady } from '../lib/uploadReadiness';
+import { chosenOutlineSections, chosenSections, enoughSections, offeredSections, selectionToSend, toggleSection } from '../lib/sectionSelection';
 
 type UploadMode = "file" | "link";
 
@@ -207,6 +208,13 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
   const [outlineLoading, setOutlineLoading] = useState(false);
   const [outlineError, setOutlineError] = useState<string | null>(null);
   // A document with no research-paper structure is not scanned (a school template can supply its own headings, so it is let through).
+  // Which sections the scan reads. null = every section (the usual scan); it starts over whenever a different document is read.
+  const [selectedSections, setSelectedSections] = useState<string[] | null>(null);
+  useEffect(() => { setSelectedSections(null); }, [outline]);
+  const offered = offeredSections(outline);
+  const chosen = chosenSections(offered, selectedSections);
+  const sectionsToSend = selectionToSend(offered, selectedSections);
+  const enoughChosen = enoughSections(offered, selectedSections);
   const notAPaper = outline?.looks_like_paper === false && (isUnreadableDocument(outline.paper_problem) || !templateChapters.some(chapter => chapter.sections.length));
   // On the confirm step a problem is also shown as a pop-up, so it cannot be missed below the preview. Closing it keeps the message on the page.
   const [dismissedProblem, setDismissedProblem] = useState<string | null>(null);
@@ -479,6 +487,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
   }
 
   async function handleScan() {
+    if (!enoughChosen) return;
     if (notAPaper || scanningRef.current || (mode === "file" ? !wordOutlineReady(outlineLoading, outlineError, !!outline) : !googleOutlineReady(linkState, outlineLoading, outlineError, !!outline))) return;
     if (!session?.user) { onNavigate("login"); return; }
     if (scanBusy) { setDismissedProblem(null); lastScanRunError = "A scan is already running. Wait for it to finish before starting another."; setScanRunError(lastScanRunError); return; }   // one scan at a time
@@ -525,6 +534,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
         file: scanFile ?? undefined,
         doc_url: mode === "link" ? link : undefined,
         template_toc: templateToc,
+        selected_sections: sectionsToSend,
         manuscript_title: scanFile ? scanFile.name.replace(/\.[^/.]+$/, '') : undefined,
       }, { onStarted: id => { tagManuscriptFile(id); onScanStarted?.(id); navigatedToProcessing = true; } });
       if (onScanComplete) onScanComplete({ ...result, template_toc: templateToc });
@@ -961,8 +971,18 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                   <div className="uf-eb is-muted">{mode === "file" ? "Your paper" : "Your Google Doc"}</div>
                 </div>
 
-                  <div className="uf-paper" style={canShowWordPreview(previewFile, previewFailed) ? { height: "auto", minHeight: 320, padding: 10, overflow: "clip" } : { height: "auto", minHeight: 260, maxHeight: "calc(100vh - 260px)", overflow: "auto" }} role={canShowWordPreview(previewFile, previewFailed) ? undefined : "region"} tabIndex={canShowWordPreview(previewFile, previewFailed) ? undefined : 0} aria-label={canShowWordPreview(previewFile, previewFailed) ? undefined : "Simplified document preview"}>
-                    {canShowWordPreview(previewFile, previewFailed) && previewFile ? (
+                  <div className="uf-paper" style={canShowWordPreview(previewFile, previewFailed) && !(sectionsToSend && outline) ? { height: "auto", minHeight: 320, padding: 10, overflow: "clip" } : { height: "auto", minHeight: 260, maxHeight: "calc(100vh - 260px)", overflow: "auto" }} role={canShowWordPreview(previewFile, previewFailed) && !(sectionsToSend && outline) ? undefined : "region"} tabIndex={canShowWordPreview(previewFile, previewFailed) && !(sectionsToSend && outline) ? undefined : 0} aria-label={canShowWordPreview(previewFile, previewFailed) && !(sectionsToSend && outline) ? undefined : "Simplified document preview"}>
+                    {sectionsToSend && outline ? (
+                      <div data-testid="selected-sections-preview">
+                        <b>Preview of the {chosen.length === 1 ? "section" : "sections"} you chose</b>
+                        {chosenOutlineSections<ManuscriptOutline["sections"][number]>(outline.sections, offered, selectedSections).map((section, index) => (
+                          <div key={`${section.name}-${index}`}>
+                            <h3 style={{ textTransform: "capitalize" }}>{section.label || section.name}</h3>
+                            {previewParagraphs(section.excerpt ?? []).map((paragraph, at) => <p key={at}>{paragraph}</p>)}
+                          </div>
+                        ))}
+                      </div>
+                    ) : canShowWordPreview(previewFile, previewFailed) && previewFile ? (
                       <DocxPreview file={previewFile} onFailed={() => setPreviewFailed(previewFile)} />
                     ) : linkState === "loading" || outlineLoading ? (
                       <div className="uf-loading" role="status" aria-live="polite">
@@ -1035,22 +1055,33 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
 
                 <div className="uf-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <div className="uf-eb is-muted">Paper structure</div>
-                    {outline && <span className="uf-pill">{outline.sections.length} {outline.sections.length === 1 ? "section" : "sections"}</span>}
+                    <div className="uf-eb is-muted">Sections to scan</div>
+                    {outline && <span className="uf-pill" data-testid="sections-count">{chosen.length} of {offered.length} {offered.length === 1 ? "section" : "sections"}</span>}
                   </div>
                   {outlineLoading ? (
                     <p style={{ margin: 0, fontSize: 13.5, color: "#6b6890" }}>Finding the sections the scan will compare…</p>
                   ) : outline ? (
                     <>
-                      <ol className="uf-outline">
-                        {outline.sections.map((section, index) => (
-                          <li key={`${section.name}-${index}`}>
-                            <span className="uf-outline-n">{index + 1}</span>
-                            <span className="uf-outline-name">{section.name}</span>
+                      {offered.length > 0 && (
+                        <div style={{ display: "flex", gap: 8, fontSize: 12.5 }}>
+                          <button type="button" className="uf-btn is-ghost is-sm" disabled={isScanning || chosen.length === offered.length} onClick={() => setSelectedSections(null)}>Select all</button>
+                          <button type="button" className="uf-btn is-ghost is-sm" disabled={isScanning || chosen.length === 0} onClick={() => setSelectedSections([])}>Clear</button>
+                        </div>
+                      )}
+                      <ol className="uf-outline" role="group" aria-label="Sections to scan">
+                        {(offered.length ? offered : outline.sections.map(section => section.name)).map((name, index) => (
+                          <li key={`${name}-${index}`}>
+                            <label style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", cursor: offered.length ? "pointer" : "default" }}>
+                              {offered.length > 0 && <input type="checkbox" checked={chosen.includes(name)} disabled={isScanning} onChange={() => setSelectedSections(toggleSection(offered, selectedSections, name))} aria-label={`Scan ${name}`} />}
+                              <span className="uf-outline-n">{index + 1}</span>
+                              <span className="uf-outline-name">{name}</span>
+                            </label>
                           </li>
                         ))}
                       </ol>
-                      <p className="text-sm text-slate-700">References and very short sections are not compared.</p>
+                      {!enoughChosen
+                        ? <p role="alert" style={{ margin: 0, fontSize: 12.5, color: "#8f1d36", fontWeight: 600 }}>Choose at least two sections. A score is how well sections agree with each other, so one section alone cannot be scored.</p>
+                        : <p className="text-sm text-slate-700">{sectionsToSend ? "Only the sections you tick are previewed, scanned and reported." : "Untick a section to leave it out of the scan."} Very short sections are not compared.</p>}
                       {outline.structure !== "headings" && (
                         <p style={{ margin: 0, fontSize: 12.5, color: "#8a5a12" }}>
                           {outline.structure === "split" ? "No headings found, so the scan will read it in equal parts." : "Headings were found by their shape, not their name."}
@@ -1065,6 +1096,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                 <div className="uf-card" style={{ padding: 16 }}>
                   <div className="uf-eb is-muted">Scan summary</div>
                   <div className="uf-rows" style={{ borderTop: 0, marginTop: 4 }}>
+                    <div className="uf-row"><span>Sections scanned</span><b data-testid="summary-sections">{offered.length ? (sectionsToSend ? `${chosen.length} of ${offered.length}` : "All") : "Auto-detect"}</b></div>
                     <div className="uf-row"><span>Chapter template</span><b style={{ color: "#2b25c8" }}>{hasChapters ? "Custom" : "Auto-detect"}</b></div>
                     <div className="uf-row"><span>Scan preview</span><b style={{ color: "#0b9f6e" }}>Free</b></div>
                     <div className="uf-row"><span>Full report unlock</span><b>{firstScanFree ? "Free (your first scan)" : "1 credit"}</b></div>
@@ -1088,7 +1120,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="w-4 h-4" aria-hidden="true"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>
                 Choose a different document
               </button>
-              <button type="button" onClick={handleScan} disabled={isScanning || notAPaper || (mode === "file" ? !uploadedFile || !wordOutlineReady(outlineLoading, outlineError, !!outline) : !link.trim() || !googleOutlineReady(linkState, outlineLoading, outlineError, !!outline))} className="uf-btn is-lg is-grow um-cta">
+              <button type="button" onClick={handleScan} disabled={isScanning || notAPaper || !enoughChosen || (mode === "file" ? !uploadedFile || !wordOutlineReady(outlineLoading, outlineError, !!outline) : !link.trim() || !googleOutlineReady(linkState, outlineLoading, outlineError, !!outline))} className="uf-btn is-lg is-grow um-cta">
                 {isScanning ? "Scanning manuscript…" : "Yes, run coherence scan"}
                 {!isScanning && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" className="w-4 h-4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>}
               </button>

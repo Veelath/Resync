@@ -137,9 +137,9 @@ export function PairAnalysisTab({ result, onShowPassage, onOpenTrace }: {
     {objective?.sentence && <div className="rounded-2xl border border-[#e3e1fa] bg-white px-4 py-3">
       <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-gray-500">Your paper's general objective</p>
       <p className="mt-1 font-serif text-[13.5px] leading-relaxed text-[#0b0f3d]">“{objective.sentence}”</p>
-      <p className="mt-1 text-[11.5px] text-gray-500">Found in {titleCase(sectionDisplayName(objective.section, result.manuscript_sections ?? []))}. The Methodology, Results, Discussion and Conclusion are each checked against it (see "Cross-Section Pairs").</p>
+      <p className="mt-1 text-[11.5px] text-gray-500">Found in {titleCase(sectionDisplayName(objective.section, result.manuscript_sections ?? []))}.{result.selected_sections ? ' It is checked only against the other sections you chose.' : ' The Methodology, Results, Discussion and Conclusion are each checked against it (see "Cross-Section Pairs").'}</p>
     </div>}
-    <ObjectiveTraceBox trace={result.pairing?.objective_trace} sections={result.manuscript_sections ?? []} />
+    <ObjectiveTraceBox trace={result.pairing?.objective_trace} sections={result.manuscript_sections ?? []} chosenOnly={!!result.selected_sections} />
     <CheckedList kind="next" title="Neighbor Pairs" counts={counts.next} open={openList === 'next'} onToggle={() => toggleList('next')}>
       {neighbours.map(card)}
     </CheckedList>
@@ -164,7 +164,7 @@ export function PairAnalysisTab({ result, onShowPassage, onOpenTrace }: {
 
 /** The objective-first check: every aim the paper states, and where its key terms were found. An aim with no result is a finding in
  *  "To fix"; this list is its basis, so a student or panel can see exactly what was looked for and where. */
-export function ObjectiveTraceBox({ trace, sections }: { trace?: ObjectiveTrace; sections: NonNullable<V7ScanResponse['manuscript_sections']> }) {
+export function ObjectiveTraceBox({ trace, sections, chosenOnly = false }: { trace?: ObjectiveTrace; sections: NonNullable<V7ScanResponse['manuscript_sections']>; chosenOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   const aims = trace?.aims ?? [];
   if (!aims.length) return null;
@@ -176,12 +176,12 @@ export function ObjectiveTraceBox({ trace, sections }: { trace?: ObjectiveTrace;
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-2.5 rounded-2xl px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8]">
       <span className="min-w-0 flex-1">
         <span className="block text-[13px] font-bold text-[#0b0f3d]">Objectives traced through your paper <span className="font-normal text-gray-500">({aims.length})</span></span>
-        <span className={`block text-[12px] ${missing ? 'text-rose-700' : 'text-emerald-700'}`}>{missing ? `${missing} ${missing === 1 ? 'objective is' : 'objectives are'} never answered` : 'Every objective is answered in the Results or the Conclusion'}</span>
+        <span className={`block text-[12px] ${missing ? 'text-rose-700' : 'text-emerald-700'}`}>{missing ? `${missing} ${missing === 1 ? 'objective is' : 'objectives are'} never answered` : chosenOnly ? 'Nothing found missing in the sections you chose' : 'Every objective is answered in the Results or the Conclusion'}</span>
       </span>
       <svg className={`shrink-0 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
     </button>
     {open && <div className="border-t border-[#eeedfb] px-4 py-3">
-      <p className="text-[11.5px] leading-relaxed text-gray-500">Each objective's key words are looked for in the Methodology, the Results and Discussion, and the Conclusion. An objective found in neither the Results nor the Conclusion is listed in "To fix".</p>
+      <p className="text-[11.5px] leading-relaxed text-gray-500">Each objective's key words are looked for in {chosenOnly ? 'whichever of the Methodology, the Results and Discussion, and the Conclusion you chose to scan' : 'the Methodology, the Results and Discussion, and the Conclusion'}. An objective found in neither the Results nor the Conclusion is listed in "To fix".</p>
       <table className="mt-2 w-full text-left text-[12px]">
         <thead><tr className="text-[11px] text-gray-500"><th className="py-1 pr-3 font-semibold">Objective</th>{['Methods', 'Results', 'Conclusion'].map(part => <th key={part} scope="col" className="w-px whitespace-nowrap px-2 py-1 text-center font-semibold">{part}</th>)}</tr></thead>
         <tbody className="divide-y divide-[#eeedfb]">{aims.map((aim, index) => <tr key={index} className={aim.answered === false ? 'bg-rose-50/60' : ''}>

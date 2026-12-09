@@ -14,3 +14,11 @@ test('the objective trace says how many objectives are never answered', () => {
   assert.match(markup, /1 objective is never answered/);
   assert.equal(renderToStaticMarkup(createElement(ObjectiveTraceBox, { trace: undefined, sections: [] })), '');   // older reports: nothing shown
 });
+
+test('with only some sections chosen, the trace does not claim the Results or the Conclusion answered every objective', () => {
+  const trace: ObjectiveTrace = { sections: { methods: [], results: [], conclusion: [] }, aims: [
+    { kind: 'general', number: null, text: 'the effect of guidance on confidence', section: 'objectives', terms: [], found: { methods: null, results: null, conclusion: null }, answered: null }] };
+  const markup = renderToStaticMarkup(createElement(ObjectiveTraceBox, { trace, sections: [], chosenOnly: true }));
+  assert.match(markup, /Nothing found missing in the sections you chose/);
+  assert.doesNotMatch(markup, /answered in the Results or the Conclusion/);
+});
