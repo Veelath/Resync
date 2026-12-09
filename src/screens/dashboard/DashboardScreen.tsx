@@ -22,7 +22,7 @@ import { supabase } from '../../lib/supabase';
 import { emailError } from '../../lib/validation';
 import { isPasswordValid, passwordPolicyMessage } from '../../components/PasswordRequirements';
 import { announcePayment, payWithProof, PROOF_METHOD_LABEL, type ProofPayment } from '../../lib/paymentProof';
-import { getCreditBalance, getCreditHistory, purchaseCredits } from '../../services/api';
+import { getCreditBalance, getCreditHistory, purchaseCredits, getMyPayments, type PaymentRequest } from '../../services/api';
 
 type AcademicInfo = { university: string; program: string; yearLevel: string; researchTitle: string };
 const readAcademic = (meta?: Record<string, unknown> | null): AcademicInfo => ({
@@ -103,7 +103,7 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
     const [first, ...rest] = name.split(" ");
     const { error } = await supabase.auth.updateUser({
       ...(emailChanged ? { email } : {}),
-      data: { full_name: name, first_name: first, middle_name: "", last_name: rest.join(" "), contact_number: contact, ...academicToMetadata(nextAcademic) },
+      data: { full_name: name, first_name: first, middle_name: "", last_name: rest.join(" "), suffix: "", contact_number: contact, ...academicToMetadata(nextAcademic) },
     });
     if (error) { checkAuthError(error); setProfileNotice({ kind: "error", text: /session/i.test(error.message) ? "Your session has expired. Please sign in again." : error.message || "We could not save your profile. Please try again." }); return; }
     setProfile({ ...draft, fullName: name, firstName: first, middleName: "", lastName: rest.join(" "), contactNumber: contact, email: emailChanged || !canChangeEmail ? profile.email : draft.email });
@@ -133,6 +133,13 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
   const [settingsSection, setSettingsSection] = useState<string>("settings-profile");
   const [creditHistory, setCreditHistory] = useState<CreditActivity[]>([]);
   const [creditsLoading, setCreditsLoading] = useState(false);
+  const [payments, setPayments] = useState<PaymentRequest[]>([]);
+  // An approval or rejection noticed by the app refreshes the balance and the list.
+  useEffect(() => {
+    const onChange = () => void refreshCredits();
+    window.addEventListener('resync:payments-changed', onChange);
+    return () => window.removeEventListener('resync:payments-changed', onChange);
+  }, [session?.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Balance, credits used and the purchase/scan history, read from the account.
   async function refreshCredits() {
@@ -142,6 +149,7 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
       setCreditBalance(bal.balance);
       setCreditsUsed(hist.entries.filter(e => e.kind === 'debit').reduce((a, e) => a + Math.abs(e.delta), 0));
       setCreditHistory(hist.entries);
+      void getMyPayments().then(data => setPayments(data.items)).catch(() => setPayments([]));
     } catch (e) {
       console.error('credits fetch failed:', e);
       notify({ kind: 'error', title: "Couldn't load your credits", message: 'Refresh the page to try again.' });
@@ -435,7 +443,7 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
           </div>
         </main>
       ) : activeNav === "Usage / Credits" ? (
-        <CreditsPanel creditsLoading={creditsLoading} creditBalance={creditBalance} creditsUsed={creditsUsed} history={creditHistory} setPaymentError={setPaymentError} setCreditModalStep={setCreditModalStep} cardName={cardName} setCardName={setCardName} profile={profile} setShowBuyCreditsModal={setShowBuyCreditsModal} onNavigate={onNavigate} />
+        <CreditsPanel creditsLoading={creditsLoading} creditBalance={creditBalance} creditsUsed={creditsUsed} history={creditHistory} payments={payments} setPaymentError={setPaymentError} setCreditModalStep={setCreditModalStep} cardName={cardName} setCardName={setCardName} profile={profile} setShowBuyCreditsModal={setShowBuyCreditsModal} onNavigate={onNavigate} />
       ) : activeNav === "Academic Profile" ? (
         /* ═══════════════════════════════════════════════════
            ACADEMIC PROFILE VIEW (SIMPLIFIED)

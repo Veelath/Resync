@@ -4,7 +4,10 @@ import { supabase } from './lib/supabase';
 import { clearAllSourceFiles } from './lib/sourceFile';
 import { dropManuscriptFile } from './lib/manuscriptFile';
 import { readRoute, routePath } from './lib/routes';
-import { discardScan, getScanResult, subscribeSessionEnded, notifySessionEnded } from './services/api';
+import { discardScan, getScanResult, subscribeSessionEnded, notifySessionEnded, getMyPayments } from './services/api';
+import { paymentChanges, type SeenPayments } from './lib/paymentStatus';
+import { AdminScreen } from './screens/admin/AdminScreen';
+import { useAdminRole } from './lib/useAdminRole';
 import { createSignOutController } from './lib/signOutController';
 import type { Session } from '@supabase/supabase-js';
 import { ResetPasswordScreen } from './screens/ResetPasswordScreen';
@@ -98,7 +101,7 @@ export default function App() {
     let path = route.unknown ? routePath(target) : pathname;
     if (target === 'processing' && scanSettledRef.current && !readActiveScan()) { target = 'dashboard'; path = '/dashboard'; }
     if (target === 'upload' && !scanSettledRef.current && !scanSendingRef.current) { target = 'dashboard'; path = '/dashboard'; }
-    if (!currentSession && !route.sample && ['dashboard', 'upload', 'results'].includes(target)) {
+    if (!currentSession && !route.sample && ['dashboard', 'upload', 'results', 'admin'].includes(target)) {
       if (route.scanId) sessionStorage.setItem('resync_return_to', routePath('results', route.scanId));
       target = 'login'; path = '/login';
     }
@@ -165,7 +168,7 @@ export default function App() {
         if (!isRecovery) noticeGoogleReturn(session);
         if (['login', 'signup', 'home'].includes(screenRef.current)) afterSignIn();
       } else if (!session) {
-        if (['dashboard', 'upload', 'processing', 'results'].includes(screenRef.current) && window.location.pathname !== '/sample') {
+        if (['dashboard', 'upload', 'processing', 'results', 'admin'].includes(screenRef.current) && window.location.pathname !== '/sample') {
           window.history.replaceState({ resync: { index: historyIndex.current } }, '', '/');
           showRoute('/', historyIndex.current, null);
         }
@@ -189,7 +192,7 @@ export default function App() {
     if (s === 'results' && !asSample && !sessionRef.current && (resultId || scanResult?.analysis_run_id)) {
       sessionStorage.setItem('resync_return_to', routePath('results', resultId ?? scanResult?.analysis_run_id));
     }
-    const target = !sessionRef.current && !asSample && ['dashboard', 'upload', 'processing', 'results'].includes(s) ? 'login'
+    const target = !sessionRef.current && !asSample && ['dashboard', 'upload', 'processing', 'results', 'admin'].includes(s) ? 'login'
       : sessionRef.current && (s === 'login' || s === 'signup') ? 'dashboard'
       : s;
     const transient = ['processing', 'login', 'signup', 'reset-password'];
@@ -252,11 +255,42 @@ export default function App() {
   useEffect(() => {
     const onPayment = (event: Event) => {
       const { credits, amount } = (event as CustomEvent<{ credits: number; amount: number }>).detail;
-      pushNotification("success", "Payment received", `₱${amount.toLocaleString("en-PH")} paid. ${credits} scan credit${credits === 1 ? "" : "s"} added to your balance.`);
+      pushNotification("success", "Payment sent for verification", `₱${amount.toLocaleString("en-PH")} for ${credits} credit${credits === 1 ? "" : "s"}. They are added once an admin approves your payment.`);
     };
     window.addEventListener(PAYMENT_EVENT, onPayment);
     return () => window.removeEventListener(PAYMENT_EVENT, onPayment);
   }, []);
+
+  // An admin approving or rejecting a payment reaches the person here: checked on opening the app, every minute, and when they
+  // come back to the tab. What was already seen is remembered per account, so each decision is announced once.
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (!userId) return;
+    const key = `resync_payments_${userId}`;
+    let stopped = false;
+    async function check() {
+      try {
+        const { items } = await getMyPayments();
+        if (stopped) return;
+        let seen: SeenPayments | null = null;
+        try { const saved = localStorage.getItem(key); seen = saved ? JSON.parse(saved) as SeenPayments : null; } catch { /* storage unavailable */ }
+        const next = paymentChanges(seen, items);
+        try { localStorage.setItem(key, JSON.stringify(next.seen)); } catch { /* storage unavailable */ }
+        for (const notice of next.notices) {
+          pushNotification(notice.kind, notice.title, notice.message);
+          if (notificationPrefsRef.current.alerts) showDesktopAlert(notice.title, notice.message, () => navigate('dashboard'));
+        }
+        if (next.notices.length) window.dispatchEvent(new Event('resync:payments-changed'));
+      } catch { /* the server has no payment verification yet, or is unreachable: try again later */ }
+    }
+    void check();
+    const timer = setInterval(() => { if (!document.hidden) void check(); }, 60_000);
+    const onFocus = () => void check();
+    const onSent = () => setTimeout(() => void check(), 1500);
+    window.addEventListener('focus', onFocus);
+    window.addEventListener(PAYMENT_EVENT, onSent);
+    return () => { stopped = true; clearInterval(timer); window.removeEventListener('focus', onFocus); window.removeEventListener(PAYMENT_EVENT, onSent); };
+  }, [session?.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function markNotificationsRead() {
     setNotifications(prev => {
@@ -395,6 +429,18 @@ export default function App() {
     }
   }
 
+  const adminRole = useAdminRole(session?.user?.id);
+  // An admin account has one page. Whatever address or back step it arrives by, it is brought to payment verification;
+  // anyone else who opens /admin is sent to their dashboard.
+  useEffect(() => {
+    if (sessionLoading || !session) return;
+    const target = adminRole && !['admin', 'reset-password', 'privacy', 'terms'].includes(screen) ? '/admin'
+      : adminRole === false && screen === 'admin' ? '/dashboard' : null;
+    if (!target) return;
+    window.history.replaceState({ resync: { index: historyIndex.current } }, '', target);
+    showRoute(target, historyIndex.current);
+  }, [adminRole, screen, sessionLoading, session?.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (screen === 'privacy') {
     return <PrivacyScreen />;
   }
@@ -403,10 +449,19 @@ export default function App() {
     return <TermsScreen />;
   }
 
-  if (sessionLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="w-8 h-8 rounded-full border-4 border-blue-600 border-t-transparent animate-spin" />
+  const spinner = (
+    <div className="min-h-screen flex items-center justify-center bg-white">
+      <div className="w-8 h-8 rounded-full border-4 border-blue-600 border-t-transparent animate-spin" />
+    </div>
+  );
+  if (sessionLoading) return spinner;
+  // Decided before any screen is drawn, so an admin never sees the student pages, not even for a moment.
+  if (session && screen !== 'reset-password') {
+    if (adminRole === null) return spinner;
+    if (adminRole) return (
+      <div className="min-h-full bg-white">
+        <ToastBanner toast={toast} soundBlocked={false} onEnableSound={enableSound} onClose={() => setToast(null)} />
+        <AdminScreen email={session.user.email} onLogout={() => void handleLogout()} />
       </div>
     );
   }

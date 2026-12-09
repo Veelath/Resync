@@ -31,18 +31,18 @@ function ProofForm({ method, amount, credits, error, setError, onBack, onSubmit 
       {error && <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">{error}</div>}
       <ol className="space-y-2 text-xs text-gray-600">
         <li><b className="text-gray-900">1. Pay ₱{amount.toLocaleString('en-PH')}</b> by {PROOF_METHOD_LABEL[method]} to <b className="text-gray-900">{account.to}</b>. {account.detail}</li>
-        <li><b className="text-gray-900">2. Add your receipt details</b> below if you like. This is a test purchase, so they are optional.</li>
+        <li><b className="text-gray-900">2. Add your reference number and receipt</b> below, so an admin can check the payment.</li>
       </ol>
       <div className="space-y-1">
         <label htmlFor="proof-payer" className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Name on the account you paid from (optional)</label>
         <input id="proof-payer" value={payerName} onChange={event => setPayerName(event.target.value)} placeholder="Juan Dela Cruz" className={field} />
       </div>
       <div className="space-y-1">
-        <label htmlFor="proof-reference" className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Reference number (optional)</label>
+        <label htmlFor="proof-reference" className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Reference number</label>
         <input id="proof-reference" value={referenceNumber} onChange={event => setReferenceNumber(event.target.value)} placeholder="e.g. 1234 567 890" maxLength={40} className={`${field} font-mono`} />
       </div>
       <div className="space-y-1">
-        <label htmlFor="proof-file" className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Proof of payment (optional)</label>
+        <label htmlFor="proof-file" className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Proof of payment</label>
         <label htmlFor="proof-file" className="flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-gray-300 hover:border-blue-500 bg-gray-50 px-4 py-5 text-center cursor-pointer">
           <span className="text-xs font-semibold text-gray-700">{file ? file.name : 'Choose a screenshot or PDF'}</span>
           <span className="text-[11px] text-gray-400">{file ? `${(file.size / 1024).toFixed(0)} KB` : `PNG, JPEG, WebP or PDF · up to ${PROOF_MAX_BYTES / 1024 / 1024} MB`}</span>
@@ -51,7 +51,7 @@ function ProofForm({ method, amount, credits, error, setError, onBack, onSubmit 
           onChange={event => { setFile(event.target.files?.[0] ?? null); setError(''); }} />
       </div>
       <button type="submit" className="w-full py-3 rounded-xl font-bold text-xs uppercase tracking-wider text-white shadow-sm hover:opacity-90 cursor-pointer" style={{ background: `linear-gradient(135deg, ${B}, ${BH})` }}>
-        Add {credits} {credits === 1 ? 'credit' : 'credits'}
+        Submit for verification
       </button>
     </form>
   );
@@ -81,7 +81,7 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-amber-600 shrink-0">
                   <path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
                 </svg>
-                Test mode: no money is charged, but credits are added for real.
+                Test mode: no money is charged. Credits are added after an admin verifies your payment.
               </span>
               <span className="text-[10px] uppercase tracking-wider bg-amber-200/60 px-2 py-0.5 rounded text-amber-900 font-bold">
                 Test mode
@@ -92,7 +92,7 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
             <div className="px-5 pt-3.5 pb-2.5 flex items-start justify-between border-b border-gray-100">
               <div>
                 <h3 className="text-base font-bold text-gray-900">Buy credits</h3>
-                <p className="text-xs text-gray-500 mt-0.5">Credits never expire and can unlock a full report.</p>
+                <p className="text-xs text-gray-500 mt-0.5">Credits never expire. Each purchase is verified before the credits are added.</p>
               </div>
               <button
                 type="button"
@@ -160,7 +160,7 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
                       ₱{selectedPkg.price.toLocaleString('en-PH')}
                     </strong>
                   </span>
-                  <span className="text-gray-400 text-[11px]">Instant ledger crediting</span>
+                  <span className="text-gray-400 text-[11px]">Added after verification</span>
                 </div>
 
                 <div className="flex items-center justify-end gap-2">
@@ -197,8 +197,9 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
                 ))}
               </div>
             )}
-            {creditModalStep === "payment" && payMethod !== 'card' && handleProofSubmit && (
-              <div key={payMethod}><ProofForm method={payMethod} amount={selectedPkg.price} credits={selectedPkg.credits} error={paymentError} setError={setPaymentError}
+            {/* Stays mounted while sending, so a refused request keeps what was typed and the chosen file. */}
+            {(creditModalStep === "payment" || creditModalStep === "processing") && payMethod !== 'card' && handleProofSubmit && (
+              <div key={payMethod} hidden={creditModalStep === "processing"}><ProofForm method={payMethod} amount={selectedPkg.price} credits={selectedPkg.credits} error={paymentError} setError={setPaymentError}
                 onBack={() => { setPaymentError(""); setCreditModalStep("package"); }} onSubmit={handleProofSubmit} /></div>
             )}
             {creditModalStep === "payment" && payMethod === 'card' && (
@@ -305,7 +306,7 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
                     className="w-full py-3 rounded-xl font-bold text-xs uppercase tracking-wider text-white transition-all shadow-sm flex items-center justify-center gap-2 hover:opacity-90 cursor-pointer"
                     style={{ background: `linear-gradient(135deg, ${B}, ${BH})` }}
                   >
-                    Buy {selectedPkg.credits} {selectedPkg.credits === 1 ? 'credit' : 'credits'} · ₱{selectedPkg.price.toLocaleString('en-PH')}
+                    Submit payment · ₱{selectedPkg.price.toLocaleString('en-PH')}
                   </button>
                 </div>
 
@@ -322,10 +323,10 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
             {creditModalStep === "processing" && (
               <div className="p-10 flex flex-col items-center justify-center text-center space-y-4">
                 <div className="w-12 h-12 rounded-full border-4 border-blue-600 border-t-transparent animate-spin mb-2" />
-                <h4 className="text-base font-bold text-gray-900">Adding your credits...</h4>
-                <p className="text-xs text-gray-400 max-w-xs">Recording your purchase...</p>
+                <h4 className="text-base font-bold text-gray-900">Sending your payment...</h4>
+                <p className="text-xs text-gray-400 max-w-xs">Saving it for verification. No credits are added yet.</p>
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[10px] font-semibold mono">
-                  Updating your balance
+                  Waiting for verification
                 </div>
               </div>
             )}
@@ -352,14 +353,14 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
                 `}</style>
 
                 {/* Header */}
-                <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center text-green-600 shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center text-amber-700 shadow-sm">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="w-6 h-6">
-                    <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M12 7v5l3 2M12 3a9 9 0 100 18 9 9 0 000-18z" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 </div>
                 <div>
-                  <h4 className="text-xl font-bold text-gray-900">Payment Successful</h4>
-                  <p className="text-xs text-amber-700 font-medium mt-1">Test mode — no money was charged</p>
+                  <h4 className="text-xl font-bold text-gray-900">Payment sent for verification</h4>
+                  <p className="text-xs text-amber-700 font-medium mt-1">Your credits are added once an admin approves it. Test mode: no money was charged.</p>
                 </div>
 
                 {/* Receipt card */}
@@ -381,7 +382,7 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
                     <span className="text-gray-900 font-semibold">{selectedPkg.name} — {selectedPkg.credits} Scan Credits</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-gray-500 font-sans text-[11px]">Amount Paid</span>
+                    <span className="text-gray-500 font-sans text-[11px]">Amount</span>
                     <span className="font-bold text-gray-900 text-sm">
                       ₱{receiptAmount.toLocaleString('en-PH')}.00
                     </span>
@@ -392,18 +393,18 @@ export function PaymentModal({ receiptMethod, handleProofSubmit, creditBalance, 
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-gray-500 font-sans text-[11px]">Status</span>
-                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full text-[10px] font-sans">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                      Completed
+                    <span className="inline-flex items-center gap-1 font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full text-[10px] font-sans">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                      Pending
                     </span>
                   </div>
 
                   <div className="h-px bg-gray-200 my-2" />
 
                   <div className="flex items-center justify-between font-sans">
-                    <span className="text-gray-600 text-xs">New balance:</span>
+                    <span className="text-gray-600 text-xs">Balance until approved:</span>
                     <span className="font-bold mono text-blue-700 text-sm">
-                      {creditBalance !== null ? creditBalance : purchasedCredits} Scan Credits
+                      {creditBalance ?? 0} Scan Credits
                     </span>
                   </div>
                 </div>

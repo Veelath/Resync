@@ -438,7 +438,7 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
       setLeaving(false); setLeaveAction(null);
       go();
     }} />}
-    {placementMessage && <div role="status" className="fixed top-16 right-4 z-50 max-w-sm rounded-xl bg-[#0b0f3d] px-5 py-3 text-sm font-semibold text-white shadow-lg print:hidden">{placementMessage}</div>}
+    {placementMessage && <div role="status" className="fixed bottom-4 right-4 z-50 max-w-sm rounded-xl bg-[#0b0f3d] px-5 py-3 text-sm font-semibold text-white shadow-lg print:hidden">{placementMessage}</div>}
     {traceFor !== undefined && <TraceDrawer result={result} breakdown={breakdown} pairOrder={traceFor} onPair={order => setTraceFor(order)} onClose={() => setTraceFor(undefined)} />}
     {buyCredits && <ResultsCheckout userId={result.user_id} balance={balance} onBalance={setBalance} onClose={() => setBuyCredits(false)} />}
     <main className="mx-auto flex w-full max-w-[1480px] flex-col gap-5 px-4 pb-12 sm:px-6 lg:min-h-0 lg:max-w-none lg:flex-1 lg:flex-row lg:items-stretch lg:gap-px lg:bg-[#dfe5f5] lg:px-0 lg:pb-0 print:hidden">

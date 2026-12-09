@@ -1,6 +1,8 @@
 import type { Screen } from '../../lib/appTypes';
 import type { Dispatch, SetStateAction } from 'react';
 import '../upload-flow.css';
+import { PaymentHistory } from './PaymentHistory';
+import type { PaymentRequest } from '../../services/api';
 
 export interface CreditActivity { ledger_id: string; kind: string; delta: number; balance_after: number; note?: string | null; created_at: string }
 
@@ -9,11 +11,12 @@ function when(value: string): string {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
 }
 
-export function CreditsPanel({ creditsLoading, creditBalance, creditsUsed, history = [], setPaymentError, setCreditModalStep, cardName, setCardName, profile, setShowBuyCreditsModal, onNavigate }: {
+export function CreditsPanel({ creditsLoading, creditBalance, creditsUsed, history = [], payments = [], setPaymentError, setCreditModalStep, cardName, setCardName, profile, setShowBuyCreditsModal, onNavigate }: {
   creditsLoading: boolean;
   creditBalance: number | null;
   creditsUsed: number | null;
   history?: CreditActivity[];
+  payments?: PaymentRequest[];
   setPaymentError: Dispatch<SetStateAction<string>>;
   setCreditModalStep: Dispatch<SetStateAction<"package" | "payment" | "processing" | "success">>;
   cardName: string;
@@ -113,6 +116,8 @@ export function CreditsPanel({ creditsLoading, creditBalance, creditsUsed, histo
             </button>
           </div>
         </div>
+
+        <PaymentHistory payments={payments} />
 
         <div className="uf-card" style={{ padding: "24px 28px", display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>

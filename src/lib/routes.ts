@@ -5,7 +5,7 @@ export function readRoute(pathname: string): { screen: Screen; scanId?: string; 
   const paths: Record<string, Screen> = {
     '/': 'home', '/login': 'login', '/signup': 'signup', '/reset-password': 'reset-password',
     '/dashboard': 'dashboard', '/upload': 'upload', '/processing': 'processing',
-    '/privacy': 'privacy', '/terms': 'terms',
+    '/privacy': 'privacy', '/terms': 'terms', '/admin': 'admin',
   };
   if (path === '/sample') return { screen: 'results', sample: true };
   if (paths[path]) return { screen: paths[path] };

@@ -25,6 +25,8 @@ const USER_ICON = (
   <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4.5 20c1-3.6 4-5.5 7.5-5.5s6.5 1.9 7.5 5.5" /></svg>
 );
 
+const NAME_SUFFIXES = ["Jr.", "Sr.", "II", "III", "IV", "V"];
+
 function FieldInput({ label, type = "text", value, onChange, placeholder, icon, required = true, error = "", onBlur, autoComplete, labelClass = "" }: {
   label: string; type?: string; value: string; onChange: (v: string) => void; placeholder: string; icon?: React.ReactNode; required?: boolean;
   /** Shown under the field; empty means the value is fine. */
@@ -51,6 +53,7 @@ export function SignupScreen({ onNavigate, onBack, onSignupSuccess }: { onNaviga
   const [firstName, setFirstName] = useState("");
   const [middleName, setMiddleName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [suffix, setSuffix] = useState("");
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -111,7 +114,7 @@ export function SignupScreen({ onNavigate, onBack, onSignupSuccess }: { onNaviga
     const trimmedFirst = firstName.trim();
     const trimmedMiddle = middleName.trim();
     const trimmedLast = lastName.trim();
-    const full_name = [trimmedFirst, trimmedMiddle, trimmedLast].filter(Boolean).join(" ").trim();
+    const full_name = [trimmedFirst, trimmedMiddle, trimmedLast, suffix].filter(Boolean).join(" ").trim();
 
     sessionStorage.removeItem('resync_google_signin');
     const { data, error } = await supabase.auth.signUp({
@@ -122,6 +125,7 @@ export function SignupScreen({ onNavigate, onBack, onSignupSuccess }: { onNaviga
           first_name: trimmedFirst,
           middle_name: trimmedMiddle,
           last_name: trimmedLast,
+          suffix,
           full_name,
         },
       },
@@ -245,7 +249,18 @@ export function SignupScreen({ onNavigate, onBack, onSignupSuccess }: { onNaviga
             <FieldInput label="First name" labelClass="sm:flex sm:min-h-[3em] sm:items-end" value={firstName} onChange={value => setFirstName(cleanNameInput(value))} onBlur={() => touch("first")} error={shown("first")} autoComplete="given-name" placeholder="Maria" required={true} icon={USER_ICON} />
             <FieldInput label="Middle name (optional)" labelClass="sm:flex sm:min-h-[3em] sm:items-end" value={middleName} onChange={value => setMiddleName(cleanNameInput(value))} onBlur={() => touch("middle")} error={shown("middle")} autoComplete="additional-name" placeholder="Clara" required={false} icon={USER_ICON} />
           </div>
-          <FieldInput label="Last name" value={lastName} onChange={value => setLastName(cleanNameInput(value))} onBlur={() => touch("last")} error={shown("last")} autoComplete="family-name" placeholder="Santos" required={true} icon={USER_ICON} />
+          <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_10rem] items-start gap-4">
+            <FieldInput label="Last name" value={lastName} onChange={value => setLastName(cleanNameInput(value))} onBlur={() => touch("last")} error={shown("last")} autoComplete="family-name" placeholder="Santos" required={true} icon={USER_ICON} />
+            <div className="space-y-2">
+              <label htmlFor="signup-suffix" className="auth-label">Suffix (optional)</label>
+              <div className="auth-field">
+                <select id="signup-suffix" value={suffix} onChange={e => setSuffix(e.target.value)} autoComplete="honorific-suffix" className="auth-input cursor-pointer">
+                  <option value="">None</option>
+                  {NAME_SUFFIXES.map(item => <option key={item} value={item}>{item}</option>)}
+                </select>
+              </div>
+            </div>
+          </div>
           <FieldInput label="Email address" type="email" value={email} onChange={setEmail} onBlur={() => touch("email")} error={shown("email")} autoComplete="email" placeholder="maria.santos@dlsu.edu.ph" icon={MAIL_ICON} />
 
           {/* password */}
