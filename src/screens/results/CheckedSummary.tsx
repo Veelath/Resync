@@ -1,32 +1,29 @@
 // What was checked and on what basis, shown at the top of each list in "Pairings": how many pairs, that the AI read
 // both parts in full, what it looked for, and what it found.
 import type { ReactNode } from 'react';
-import type { ManuscriptFlowPair } from '../../services/v7Result';
+import { isNeighbourPair, type ManuscriptFlowPair } from '../../services/v7Result';
 
 export function checkedCounts(flow: ManuscriptFlowPair[]) {
   const rated = flow.filter(pair => pair.scores.overall_coherence != null);
-  const looseLink = (pair: ManuscriptFlowPair) => Object.values(pair.score_trace?.checks ?? {}).some(check => check?.counted && check.rule === 'loose_link');
   const problem = (pair: ManuscriptFlowPair) => pair.severity === 'Critical' || pair.severity === 'Moderate' || pair.severity === 'Minor';
   const reviewed = (pair: ManuscriptFlowPair) => pair.ai_review?.reviewed ?? pair.explanation != null;
-  const of = (pairs: ManuscriptFlowPair[]) => ({ total: pairs.length, reviewed: pairs.filter(reviewed).length, problems: pairs.filter(problem).length, links: pairs.filter(pair => !problem(pair) && looseLink(pair)).length });
-  return { next: of(rated.filter(pair => pair.adjacent !== false)), far: of(rated.filter(pair => pair.adjacent === false)) };
+  const of = (pairs: ManuscriptFlowPair[]) => ({ total: pairs.length, reviewed: pairs.filter(reviewed).length, problems: pairs.filter(problem).length });
+  return { far: of(rated.filter(pair => !isNeighbourPair(pair))) };
 }
 
 /** A far-apart pair that checks a part against the paper's objective (one of its two parts holds the objectives). */
 export const isObjectivePair = (pair: ManuscriptFlowPair) => pair.adjacent === false && (pair.roles?.section_a === 'objectives' || pair.roles?.section_b === 'objectives');
 
-type Counts = ReturnType<typeof checkedCounts>['next'];
+type Counts = ReturnType<typeof checkedCounts>['far'];
 
 const BASIS = {
-  next: 'Your paper is read from its first part to its last. Each part is checked with the part right after it: does it lead into the next one, and does anything in the two disagree? Table labels and short statements (funding, consent) are not parts of the argument, so they are left out.',
   far: 'Parts that are far apart but must say the same thing. Your objective or purpose comes first: does the Methodology plan for it, do the Results report on it, do the Discussion and the Conclusion answer it? Then the others, such as the Methods and the Results, or the Abstract and the rest of the paper. The AI read both parts in full and looked for aims, methods, numbers or claims that disagree.',
 };
 
 /** One list in "Pairings", closed by default so the tab stays short: its title and result on one line; opening it shows on
  *  what basis the pairs were checked, then the pairs. */
 export function CheckedList({ kind, title, counts, open, onToggle, children }: { kind: keyof typeof BASIS; title: string; counts: Counts; open: boolean; onToggle: () => void; children: ReactNode }) {
-  const found = [counts.problems ? `${counts.problems} with a problem` : '', counts.links ? `${counts.links} ${counts.links === 1 ? 'needs' : 'need'} a linking sentence` : '']
-    .filter(Boolean).join(', ');
+  const found = counts.problems ? `${counts.problems} with a problem` : '';
   const checked = `${counts.total} ${counts.total === 1 ? 'pair' : 'pairs'} checked${counts.reviewed === counts.total ? '' : ` (${counts.reviewed} reviewed by the AI)`}`;
   const id = `checked-list-${kind}`;
   return <section aria-label={title} className="rounded-2xl border border-[#e3e1fa] bg-white">

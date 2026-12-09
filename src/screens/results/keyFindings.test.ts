@@ -41,8 +41,22 @@ test('"To fix" says what was checked for both kinds of pairs (paper 11)', async 
   const { checkedCounts } = await import('./CheckedSummary');
   const scan = JSON.parse(readFileSync(new URL('../../lib/fixtures/paper11_scored.json', import.meta.url), 'utf8'));
   const counts = checkedCounts(scan.manuscript_flow);
-  assert.deepEqual(counts.next, { total: 6, reviewed: counts.next.reviewed, problems: 0, links: 1 });   // P13: a missing link (P1 starts at the Abstract, which stands on its own)
-  assert.deepEqual(counts.far, { total: 7, reviewed: counts.far.reviewed, problems: 1, links: 0 });     // P2: the Critical conflict
+  assert.equal('next' in counts, false);                                                              // no Neighbor Pairs any more (2026-12-09)
+  assert.deepEqual(counts.far, { total: 7, reviewed: counts.far.reviewed, problems: 1 });              // P2: the Critical conflict
+});
+
+test('an old saved report opens without its neighbour pairs, and a new one is left as it is', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { withoutNeighbours } = await import('../../services/v7Result');
+  const scan = JSON.parse(readFileSync(new URL('../../lib/fixtures/paper11_scored.json', import.meta.url), 'utf8'));
+  const shown = withoutNeighbours(scan);
+  assert.equal(scan.manuscript_flow.length, 13);
+  assert.equal(shown.manuscript_flow.length, 7);
+  assert.ok(shown.manuscript_flow.every((pair: { adjacent?: boolean; pair_type?: string }) => pair.adjacent === false && pair.pair_type !== 'neighbour'));
+  const kept = new Set(shown.manuscript_flow.map((pair: { order: number }) => pair.order));
+  assert.ok((shown.recommendations ?? []).every((item: { pair_order: number }) => kept.has(item.pair_order)));
+  assert.equal(withoutNeighbours(shown), shown);
+  assert.equal((withoutNeighbours({ manuscript_flow: undefined } as { manuscript_flow?: never[] })).manuscript_flow, undefined);   // a malformed report does not crash
 });
 
 test('Cross-Section Pairs list the objective first, in the order it is answered, then the others in paper order', () => {

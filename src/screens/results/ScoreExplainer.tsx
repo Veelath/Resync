@@ -12,8 +12,8 @@ export const formatPercent = wholePercent;
 export const formatPoints = (value: number) => String(Number(value.toFixed(2)));
 
 /**
- * Every category checks the same two kinds of section pairs, but asks a different question about each, so each category names its
- * own two groups. `flow` = pairs of neighboring sections, `cross` = pairs far apart. Evidence only counts pairs that hold numbers.
+ * Every category checks cross-section pairs only (2026-12-09), but asks a different question about each. The `flow` texts below are
+ * kept for reports saved before that; `cross` = pairs that must agree wherever they sit in the paper. Evidence only counts pairs that hold numbers.
  */
 type Group = { name: string; where: string; ask: string; pass: string; lose: string };
 const NEIGHBORS = 'the pairs of sections that sit side by side (like Introduction → Literature). Each section is paired with the one right after it.';
@@ -156,24 +156,21 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
   const score = entry.score as number;
   const nameOf = (value: string) => titleCase(sectionDisplayName(value, sections ?? []));
   const rows = (pairs ?? []).map(pair => ({ pair, check: pair.score_trace?.checks?.[name] })).filter(row => row.check);
-  const flowRows = rows.filter(row => row.check!.kind === 'flow' && (row.check!.counted || row.check!.represented_by));
   const crossRows = rows.filter(row => row.check!.kind === 'cross' && (row.check!.counted || row.check!.represented_by));
   const skipped = rows.filter(row => !row.check!.counted && !row.check!.represented_by);
   // Only counted checks are listed; a pair represented by another (same roles) is folded into that pair's line.
-  const flowChecks = flowRows.filter(row => row.check!.counted);
   const crossChecks = crossRows.filter(row => row.check!.counted);
-  const counted = [...flowChecks, ...crossChecks];
+  const counted = crossChecks;   // only cross-section pairs are checked (2026-12-09)
   const fixed = fixedCost(entry);
   // With fixed costs every problem costs, also one found in a far-apart pair that its group's representative stands for.
   const lost = fixed ? rows.filter(row => (row.check!.category_points_lost ?? 0) > 0.005) : counted.filter(row => (row.check!.credit ?? 0) < 1);
   // The points beside each pair add up to the points the area shows as lost.
   const losses = shownLosses(pairs ?? [], name, entry);
   const coveredBy = (pair: ManuscriptFlowPair) => crossRows.filter(row => row.check!.represented_by === `P${pair.order}`).map(row => row.pair);
-  const n = entry.flow?.items ?? 0;
   const g = entry.cross?.items ?? 0;
   const farPairs = entry.cross?.pairs ?? g;
-  const earned = entry.points?.earned ?? ((entry.flow?.credit ?? 0) + (entry.cross?.credit ?? 0));
-  const total = entry.points?.total ?? (n + g);
+  const earned = entry.points?.earned ?? (entry.cross?.credit ?? 0);
+  const total = entry.points?.total ?? g;
   const current = pointsOverChecks(entry);
   const box = 'rounded-xl bg-[#f6f7fb] p-3.5';
 
@@ -188,7 +185,6 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
       <section className={`mt-4 ${box}`}>
         <p className="font-bold text-[#0b0f3d]">Where this score comes from</p>
         <ul className="mt-1.5 space-y-1 text-[13px]">
-          <li><b className="text-[#0b0f3d]">{n}</b> {n === 1 ? 'Neighbor Pair' : 'Neighbor Pairs'} <span className="text-gray-500">(each part with the one right after it)</span></li>
           <li><b className="text-[#0b0f3d]">{g}</b> {g === 1 ? 'check' : 'checks'} of Cross-Section Pairs <span className="text-gray-500">{farPairs > g ? `(${farPairs} pairs; pairs of the same two kinds of part count once)` : '(such as your objective and the Conclusion)'}</span></li>
           {skipped.length > 0 && <li className="text-gray-500">{skipped.length} {skipped.length === 1 ? 'pair was' : 'pairs were'} not counted here: {name === 'evidence_consistency' ? 'no numbers to compare' : 'too little to judge'}.</li>}
         </ul>
@@ -213,7 +209,7 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
         </div>}
         {!lost.length && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-[12.5px] font-semibold text-emerald-800">{fixed ? 'No problem was found in this area.' : 'No check in this area lost points.'}</p>}
         {counted.length > 0 && <p className="text-[11.5px] leading-relaxed text-gray-500">All {counted.length} checks, by kind. Parts far apart that play the same roles (for example the abstract and each results part) count as one check, at the lowest result, so one problem is not counted many times.</p>}
-        {([['Neighbor Pairs', flowChecks, 'flow'], ['Cross-Section Pairs', crossChecks, 'cross']] as const).map(([title, list, kind]) => list.length > 0 && (
+        {([['Cross-Section Pairs', crossChecks, 'cross']] as const).map(([title, list, kind]) => list.length > 0 && (
           <details key={kind} className="group rounded-xl border border-[#e3e1fa]">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-[12.5px] font-bold text-[#0b0f3d]">
               <span>{title} <span className="font-semibold text-gray-500">({list.length})</span></span>

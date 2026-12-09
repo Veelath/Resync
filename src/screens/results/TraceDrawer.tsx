@@ -61,7 +61,7 @@ function ReportTrace({ result, breakdown, onPair }: { result: V7ScanResponse; br
     </Block>}
     {pairing && <Block title="Pairing rules">
       <KeyValue rows={[['Rules version', pairing.rules_version], ['Scoring version', scoring?.scoring_version ?? '—'], ['Pairs chosen by', pairing.chosen_by]]} />
-      <p>{pairing.neighbour_rule}</p><p>{pairing.cross_section_rule}</p>{pairing.cross_section_grouping && <p>{pairing.cross_section_grouping}</p>}<p>{pairing.compared_text}</p>
+      <p>{pairing.cross_section_rule}</p>{pairing.cross_section_grouping && <p>{pairing.cross_section_grouping}</p>}<p>{pairing.compared_text}</p>
       <ul className="list-disc pl-5 text-[11.5px]">{pairing.cross_section_pairs.map(rule => <li key={rule.roles.join('|')}><b>{rule.roles.join(' ↔ ')}:</b> {rule.checks}</li>)}</ul>
     </Block>}
     <Block title="Every pair at a glance">
@@ -82,7 +82,7 @@ function PairTrace({ pair, flow, breakdown }: { pair: ManuscriptFlowPair; flow: 
   const scores = pair.scores;
   return <>
     <Block title="Why this pair was compared" open>
-      <KeyValue rows={[['Type', PAIR_TYPE_LABELS[pair.pair_type ?? 'neighbour'] ?? '—'], ['Roles', pair.roles ? `${pair.roles.section_a} ↔ ${pair.roles.section_b}` : '—'],
+      <KeyValue rows={[['Type', PAIR_TYPE_LABELS[pair.pair_type ?? 'cross_section'] ?? '—'], ['Roles', pair.roles ? `${pair.roles.section_a} ↔ ${pair.roles.section_b}` : '—'],
         ['Result', <span key="v"><Chip tone={verdict.tone}>{verdict.label}</Chip></span>], ['Cost to the overall score', (pair.score_trace?.points_lost ?? 0) > 0.005 ? lostText(pair.score_trace?.points_lost ?? 0) : 'none']]} />
       {pair.pair_reason && <p>{pair.pair_reason}</p>}
       {pair.relationship_checked && <p><b>What is checked:</b> {pair.relationship_checked}</p>}

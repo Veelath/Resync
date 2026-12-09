@@ -58,7 +58,8 @@ export interface PairingInfo {
   objective_trace?: ObjectiveTrace;
   rules_version: string;
   chosen_by: string;
-  neighbour_rule: string;
+  /** Reports saved before 2026-12-09 only: two sections that follow each other are no longer compared. */
+  neighbour_rule?: string;
   cross_section_rule: string;
   cross_section_grouping?: string;
   cross_section_pairs: { roles: string[]; checks: string }[];
@@ -100,6 +101,7 @@ export interface ManuscriptFlowPair {
   } | null;
   /** Phase 1: why the pair was compared, what it checks, the exact text compared and the AI review. */
   pair_id?: string;
+  /** 'neighbour' only in reports saved before 2026-12-09; those pairs are never shown (see withoutNeighbours). */
   pair_type?: 'neighbour' | 'cross_section' | 'user' | 'whole_paper';
   pair_reason?: string;
   relationship_checked?: string;
@@ -219,4 +221,19 @@ export function adaptScanResult(raw: unknown): ScanResult {
   if (!raw || typeof raw !== 'object') throw new Error('Invalid scan result.');
   const result = raw as LegacyScanResponse;
   return result.result_version === 'v7' ? result as V7ScanResponse : result;
+}
+
+/** A pair of two sections that merely follow each other. Since 2026-12-09 only cross-section pairs are compared; a report saved before
+ *  that still holds neighbour pairs, which are never shown. */
+export const isNeighbourPair = (pair: ManuscriptFlowPair): boolean => pair.pair_type === 'neighbour' || (pair.pair_type == null && pair.adjacent !== false);
+
+/** The report without its neighbour pairs (and the findings and advice that sit on them), so an old saved report opens and shows only
+ *  cross-section pairs. A new report has none to remove and is returned as it is. */
+export function withoutNeighbours<T extends { manuscript_flow?: ManuscriptFlowPair[]; inconsistencies?: V7Inconsistency[]; recommendations?: V7Recommendation[] }>(result: T): T {
+  const flow = result.manuscript_flow;
+  if (!Array.isArray(flow) || !flow.some(isNeighbourPair)) return result;
+  const dropped = new Set(flow.filter(isNeighbourPair).map(pair => pair.order));
+  return { ...result, manuscript_flow: flow.filter(pair => !dropped.has(pair.order)),
+    inconsistencies: result.inconsistencies?.filter(item => !dropped.has(item.pair_order)),
+    recommendations: result.recommendations?.filter(item => !dropped.has(item.pair_order)) };
 }

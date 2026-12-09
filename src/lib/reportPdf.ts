@@ -2,7 +2,7 @@
 // Order: the score report first (score, how it was made, scores by section, findings, recommendations, citations), then the
 // manuscript text. Every page links to the Resync site, never the report itself.
 import { jsPDF } from 'jspdf';
-import type { DimensionBreakdown, DimensionName, ManuscriptFlowPair, V7ScanResponse } from '../services/v7Result';
+import { withoutNeighbours, type DimensionBreakdown, type DimensionName, type ManuscriptFlowPair, type V7ScanResponse } from '../services/v7Result';
 import { GROUPS } from '../screens/results/ScoreExplainer';
 import type { DocxBlock } from './docxStructure';
 import { clearPairs } from '../screens/results/clearPairs';
@@ -84,6 +84,7 @@ export function sectionScores(flow: ManuscriptFlowPair[]): { name: string; score
 
 /** `manuscriptText` is the exact text of the uploaded file (paragraph by paragraph); without it the stored sections are printed. */
 export function buildReportPdf(result: V7ScanResponse, title: string, citations: PdfCitation[], locked = false, manuscriptText?: string | null, structure?: DocxBlock[] | null): jsPDF {
+  result = withoutNeighbours(result);   // an old saved report never prints neighbour pairs
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
@@ -272,7 +273,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
       const save = y; y = top + 54; bar(x + 12, cardW - 24, score, scoreColor(score)); y = save;
       doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); color(GREY);
       let line = top + 80;
-      for (const kind of ['flow', 'cross'] as const) {
+      for (const kind of ['cross'] as const) {   // only cross-section pairs are checked (2026-12-09)
         const half = entry![kind];
         if (!half?.items) continue;
         const label2 = GROUPS[name][kind].name;
@@ -287,12 +288,11 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
   });
 
   heading('How the score is made');
-  text('Your paper is checked in Neighbor Pairs (each part with the part right after it) and in Cross-Section Pairs (your '
+  text('Your paper is checked in Cross-Section Pairs (your '
     + 'objective against the Methodology, Results, Discussion and Conclusion, and other parts that must agree, such as the Methods '
     + 'and the Results). '
     + 'Each of the four areas has 100 points, shared equally by its checks. A check loses nothing when the parts agree, half its share '
-    + 'for a small difference, three quarters for a mismatch and all of it for a serious one; two neighbouring parts rated below 50% in an '
-    + 'area are weakly connected and lose most of their share. A problem only counts when it quotes your paper word for word, whether the AI review or a fixed '
+    + 'for a small difference, three quarters for a mismatch and all of it for a serious one. A problem only counts when it quotes your paper word for word, whether the AI review or a fixed '
     + 'rule found it. The overall score is the average of the areas that '
     + 'apply, rounded up, and at most 99 when anything was found. Bands: 85 or more is Strong, '
     + '70 to 84 is Solid, below 70 is Needs Revision.',
@@ -345,7 +345,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
       if (index % 2 === 0) { fill(SOFT); doc.rect(M, y, inner, rowHeight, 'F'); }
       doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); color(NAVY);
       doc.text(trim(pdfSafe(label), 46), colX[0] + 4, y + 14);
-      doc.text(pair.adjacent === false ? 'Cross-section' : 'Transition', colX[1] + 4, y + 14);
+      doc.text('Cross-section', colX[1] + 4, y + 14);
       if (points && score != null) { doc.setFont('helvetica', 'bold'); color(scoreColor(score * 100)); doc.text(`${pct(points.earned)}/${points.total} (${Math.round(score * 100)}%)`, colX[2] + 4, y + 14); }
       doc.setFont('helvetica', 'bold'); color(verdict === 'Clear' || verdict === 'All clear' ? GREEN : verdict === 'Not reviewed' ? GREY : verdict === 'Minor' || verdict === 'Weak link' || verdict === 'Small issue' || verdict === 'Missing link' ? AMBER : RED);
       doc.text(verdict, colX[3] + 4, y + 14);
@@ -461,7 +461,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
       doc.text(pair.pair_id ?? `P${pair.order}`, cols[0] + 4, y + 13);
       doc.setFont('helvetica', 'normal'); color(NAVY);
       doc.text(trim(pdfSafe(`${pair.section_a} <-> ${pair.section_b}`), 44), cols[1] + 4, y + 13);
-      doc.text(PAIR_TYPE_LABELS[pair.pair_type ?? (pair.adjacent === false ? 'cross_section' : 'neighbour')] ?? '', cols[2] + 4, y + 13);
+      doc.text(PAIR_TYPE_LABELS[pair.pair_type ?? 'cross_section'] ?? '', cols[2] + 4, y + 13);
       doc.setFont('helvetica', 'bold'); color(verdict.tone === 'red' ? RED : verdict.tone === 'orange' || verdict.tone === 'blue' ? AMBER : verdict.tone === 'green' ? GREEN : GREY);
       doc.text(verdict.label, cols[3] + 4, y + 13);
       doc.setFont('helvetica', 'normal'); color(NAVY);
@@ -492,7 +492,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
       text('Sections left out and pairs not compared', { size: 11, bold: true, gap: 2 });
       if (!pairing.excluded_sections.length) text('No section was left out.', { size: 9, gap: 1 });
       pairing.excluded_sections.forEach(item => text(`${item.name}: ${item.reason}`, { size: 9, gap: 1 }));
-      text(`${pairing.pairs_not_compared.length} possible pairs were not compared, each for a stated reason (for example: not a Neighbor or Cross-Section Pair).`, { size: 9, color: GREY, gap: 6 });
+      text(`${pairing.pairs_not_compared.length} possible pairs were not compared, each for a stated reason (for example: the two parts do not have to agree).`, { size: 9, color: GREY, gap: 6 });
     }
     if (scoring?.limitations.length) {
       text('What this score could not cover', { size: 11, bold: true, gap: 2 });

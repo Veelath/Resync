@@ -1,9 +1,9 @@
 import { notify } from '../../lib/notify';
 import { tableTexts, quotesTable } from '../../lib/tableContent';
-﻿import { useEffect, useRef, useState } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import type { Screen } from '../../lib/appTypes';
-import type { V7ScanResponse } from '../../services/v7Result';
+import { withoutNeighbours, type V7ScanResponse } from '../../services/v7Result';
 import { reviewUnfinished } from './reviewComplete';
 import { discardScan, getCreditBalance, getScanResult, unlockScan } from '../../services/api';
 import { forgetOpenReport, rememberOpenReport } from '../../lib/openReport';
@@ -47,7 +47,8 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flashedTarget = useRef<HTMLElement | null>(null);
   const [sampleId, setSampleId] = useState(() => sampleById(new URLSearchParams(window.location.search).get('paper')).id);
-  const result = isSample ? sampleById(sampleId).result : currentScan;
+  const shownScan = isSample ? sampleById(sampleId).result : currentScan;
+  const result = useMemo(() => shownScan ? withoutNeighbours(shownScan) : shownScan, [shownScan]);   // an old saved report never shows neighbour pairs
   const isGoogleDoc = /^https?:\/\/docs\.google\.com\//i.test(result?.doc_url ?? '');
   const locked = !isSample && result?.access?.unlocked === false;
   const [balance, setBalance] = useState<number | null>(null);

@@ -32,7 +32,7 @@ test('characters the standard PDF fonts cannot draw are swapped, not lost silent
 });
 
 test('a section scores by the points of the checks it takes part in, like the score does', () => {
-  const pair = (over: any) => ({ order: 1, section_a: 'a', section_b: 'b', adjacent: true, numeric_applicable: false, severity: 'None', failed_dimension: 'none',
+  const pair = (over: any) => ({ order: 1, section_a: 'a', section_b: 'b', adjacent: false, numeric_applicable: false, severity: 'None', failed_dimension: 'none',
     scores: { objectives_alignment: 0.9, methodology_fit: 0.9, claim_support: 0.9, numeric_consistency: 0.9, overall_coherence: 0.9 }, ...over }) as any;
   assert.deepEqual(pairPoints(pair({})), { earned: 3, total: 3 });
   assert.deepEqual(pairPoints(pair({ severity: 'Minor', failed_dimension: 'claim_support' })), { earned: 2.5, total: 3 });
@@ -43,7 +43,7 @@ test('a section scores by the points of the checks it takes part in, like the sc
 });
 
 test('PDF pair labels follow failures and preserve older report labels', () => {
-  const pair = (order: number, severity: string = 'None') => ({ order, section_a: `Section ${order}`, section_b: `Section ${order + 1}`, adjacent: true, numeric_applicable: false, severity, failed_dimension: 'none', scores: { objectives_alignment: 0.2, methodology_fit: 0.9, claim_support: 0.9, overall_coherence: 0.7 } });
+  const pair = (order: number, severity: string = 'None') => ({ order, section_a: `Section ${order}`, section_b: `Section ${order + 1}`, adjacent: false, numeric_applicable: false, severity, failed_dimension: 'none', scores: { objectives_alignment: 0.2, methodology_fit: 0.9, claim_support: 0.9, overall_coherence: 0.7 } });
   const report = structuredClone(result);
   report.manuscript_sections = [];
   report.manuscript_flow = [pair(1), pair(3), pair(5, 'Minor'), pair(7, 'None'), pair(9, null as any)];
@@ -60,6 +60,6 @@ test('PDF pair labels follow failures and preserve older report labels', () => {
   delete report.dimension_breakdown;
   delete report.score_breakdown.dimension_breakdown;
   const old = buildReportPdf(report, 'Test', []).output();
-  assert.match(old, /\(Weak link\)/);
+  assert.doesNotMatch(old, /Neighbor Pair|\(Transition\)/);   // no neighbour wording (2026-12-09)
   assert.doesNotMatch(old, /\(All clear\)|\(Small issue\)/);
 });

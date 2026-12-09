@@ -36,9 +36,8 @@ export function PartTooltip({ label, description, color, name, entry, rect, clic
     // A report saved before checks were counted.
     body = <p className="mt-2">This report was scored with an older method. Scan again to see how this score was made.</p>;
   } else {
-    const kinds = (['flow', 'cross'] as const).filter(kind => (entry[kind]?.items ?? 0) > 0);
+    const kinds = (['cross'] as const).filter(kind => (entry[kind]?.items ?? 0) > 0);
     const BASIS = {
-      flow: (n: number) => `The system found ${n} adjacent section connections in your manuscript.`,
       cross: (n: number) => `The system evaluated ${n} critical far-apart pairs (e.g., Objectives vs. Conclusion).`,
     };
     const exact = kinds.every(kind => entry[kind]!.credit != null);
