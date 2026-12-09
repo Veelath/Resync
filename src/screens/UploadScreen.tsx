@@ -185,7 +185,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
   const [newSectionText, setNewSectionText] = useState("");
   const [addingToChapter, setAddingToChapter] = useState<number | null>(null);
   // Selection mode for deleting several sections at once: the ticked sections, as "chapter:section" positions.
-  const [pickMode, setPickMode] = useState(false);
+  const [pickChapter, setPickChapter] = useState<number | null>(null);   // the chapter whose sections are being ticked
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
   // Saved template state & notification
@@ -563,6 +563,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
     if (!chapter || !window.confirm(`Remove "${chapter.title}" and its ${chapter.sections.length} ${chapter.sections.length === 1 ? "section" : "sections"} from the template?`)) return;
     setTemplateChapters(prev => prev.filter((_, i) => i !== cIdx));
     setPicked(new Set());
+    setPickChapter(null);
     showTemplateToast("Chapter removed.");
   }
 
@@ -572,6 +573,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
     setTemplateChapters(prev => prev.map((ch, c) => ({ ...ch, sections: ch.sections.filter((_, s) => !picked.has(`${c}:${s}`)) })));
     showTemplateToast(`${picked.size} ${picked.size === 1 ? "section" : "sections"} removed.`);
     setPicked(new Set());
+    setPickChapter(null);
   }
 
   function togglePicked(key: string) {
@@ -685,10 +687,6 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                   Save template
                 </button>
                 <button type="button" onClick={handleUseSavedTemplate} disabled={!savedTemplate} title={!savedTemplate ? "No saved template yet. Save one first." : undefined} className="uf-btn is-ghost is-sm">Use saved template</button>
-                <button type="button" onClick={() => { setPickMode(on => !on); setPicked(new Set()); }} disabled={!hasChapters} aria-pressed={pickMode} className="uf-btn is-ghost is-sm">
-                  {pickMode ? "Done selecting" : "Select sections"}
-                </button>
-                {pickMode && <button type="button" onClick={handleRemovePicked} disabled={!picked.size} className="uf-btn is-ghost is-danger is-sm">Delete selected ({picked.size})</button>}
                 <button type="button" onClick={handleRemoveAllSections} disabled={!hasChapters && !customTemplateFile} className="uf-btn is-ghost is-danger is-sm">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /></svg>
                   Remove all sections
@@ -702,15 +700,6 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
 
             <div className="uf-grid">
               <div className="uf-col">
-                {pickMode && (
-                  <div role="status" className="sticky top-2 z-10 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm shadow-sm">
-                    <span className="font-semibold text-[#0b0f3d]">{picked.size ? `${picked.size} ${picked.size === 1 ? "section" : "sections"} selected` : "Tick the sections you want to delete"}</span>
-                    <span className="flex gap-2">
-                      <button type="button" onClick={handleRemovePicked} disabled={!picked.size} className="uf-btn is-ghost is-danger is-sm">Delete selected ({picked.size})</button>
-                      <button type="button" onClick={() => { setPickMode(false); setPicked(new Set()); }} className="uf-btn is-ghost is-sm">Cancel</button>
-                    </span>
-                  </div>
-                )}
                 {templateChapters.map((ch, cIdx) => (
                   <div key={ch.id} className="p-5 rounded-2xl border border-gray-200 bg-white shadow-sm hover:border-gray-300 transition-all">
                     {/* Chapter header */}
@@ -722,14 +711,18 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                         <h3 className="text-sm font-bold text-gray-900">{ch.title}</h3>
                       </div>
                       <div className="flex items-center gap-2">
-                        {ch.sections.length > 0 && !pickMode && (
-                          <button type="button" onClick={() => { setPickMode(true); setPicked(new Set()); }} className="text-[11px] font-semibold text-gray-500 hover:text-blue-600 underline-offset-2 hover:underline">Select several</button>
+                        {ch.sections.length > 0 && pickChapter !== cIdx && (
+                          <button type="button" onClick={() => { setPickChapter(cIdx); setPicked(new Set()); }} className="text-[11px] font-semibold text-gray-500 hover:text-blue-600 underline-offset-2 hover:underline">Select several</button>
                         )}
-                        {pickMode && ch.sections.length > 0 && (
-                          <button type="button" className="text-[11px] font-semibold text-gray-500 hover:text-blue-600 underline-offset-2 hover:underline"
-                            onClick={() => setPicked(prev => { const next = new Set(prev); const all = ch.sections.every((_, sIdx) => next.has(`${cIdx}:${sIdx}`)); ch.sections.forEach((_, sIdx) => (all ? next.delete(`${cIdx}:${sIdx}`) : next.add(`${cIdx}:${sIdx}`))); return next; })}>
-                            {ch.sections.every((_, sIdx) => picked.has(`${cIdx}:${sIdx}`)) ? "Unselect all" : "Select all"}
-                          </button>
+                        {pickChapter === cIdx && (
+                          <>
+                            <button type="button" className="text-[11px] font-semibold text-gray-500 hover:text-blue-600 underline-offset-2 hover:underline"
+                              onClick={() => setPicked(ch.sections.every((_, sIdx) => picked.has(`${cIdx}:${sIdx}`)) ? new Set() : new Set(ch.sections.map((_, sIdx) => `${cIdx}:${sIdx}`)))}>
+                              {ch.sections.every((_, sIdx) => picked.has(`${cIdx}:${sIdx}`)) ? "Unselect all" : "Select all"}
+                            </button>
+                            <button type="button" onClick={handleRemovePicked} disabled={!picked.size} className="rounded-lg border border-red-200 px-2 py-0.5 text-[11px] font-semibold text-red-600 enabled:hover:bg-red-50 disabled:opacity-40">Delete selected ({picked.size})</button>
+                            <button type="button" onClick={() => { setPickChapter(null); setPicked(new Set()); }} className="text-[11px] font-semibold text-gray-500 hover:text-gray-800">Cancel</button>
+                          </>
                         )}
                         <span className="text-[11px] font-medium text-gray-400 mono">
                           {ch.sections.length} sections
@@ -749,7 +742,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                             key={sIdx}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium bg-gray-50/80 border-gray-200 text-gray-800 transition-colors hover:bg-gray-100/80"
                           >
-                            {pickMode && <input type="checkbox" checked={picked.has(`${cIdx}:${sIdx}`)} onChange={() => togglePicked(`${cIdx}:${sIdx}`)} aria-label={`Select ${sec}`} />}
+                            {pickChapter === cIdx && <input type="checkbox" checked={picked.has(`${cIdx}:${sIdx}`)} onChange={() => togglePicked(`${cIdx}:${sIdx}`)} aria-label={`Select ${sec}`} />}
                             {isEditing ? (
                               <input
                                 autoFocus
