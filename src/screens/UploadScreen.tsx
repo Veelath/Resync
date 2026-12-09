@@ -702,6 +702,15 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
 
             <div className="uf-grid">
               <div className="uf-col">
+                {pickMode && (
+                  <div role="status" className="sticky top-2 z-10 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm shadow-sm">
+                    <span className="font-semibold text-[#0b0f3d]">{picked.size ? `${picked.size} ${picked.size === 1 ? "section" : "sections"} selected` : "Tick the sections you want to delete"}</span>
+                    <span className="flex gap-2">
+                      <button type="button" onClick={handleRemovePicked} disabled={!picked.size} className="uf-btn is-ghost is-danger is-sm">Delete selected ({picked.size})</button>
+                      <button type="button" onClick={() => { setPickMode(false); setPicked(new Set()); }} className="uf-btn is-ghost is-sm">Cancel</button>
+                    </span>
+                  </div>
+                )}
                 {templateChapters.map((ch, cIdx) => (
                   <div key={ch.id} className="p-5 rounded-2xl border border-gray-200 bg-white shadow-sm hover:border-gray-300 transition-all">
                     {/* Chapter header */}
@@ -713,6 +722,15 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                         <h3 className="text-sm font-bold text-gray-900">{ch.title}</h3>
                       </div>
                       <div className="flex items-center gap-2">
+                        {ch.sections.length > 0 && !pickMode && (
+                          <button type="button" onClick={() => { setPickMode(true); setPicked(new Set()); }} className="text-[11px] font-semibold text-gray-500 hover:text-blue-600 underline-offset-2 hover:underline">Select several</button>
+                        )}
+                        {pickMode && ch.sections.length > 0 && (
+                          <button type="button" className="text-[11px] font-semibold text-gray-500 hover:text-blue-600 underline-offset-2 hover:underline"
+                            onClick={() => setPicked(prev => { const next = new Set(prev); const all = ch.sections.every((_, sIdx) => next.has(`${cIdx}:${sIdx}`)); ch.sections.forEach((_, sIdx) => (all ? next.delete(`${cIdx}:${sIdx}`) : next.add(`${cIdx}:${sIdx}`))); return next; })}>
+                            {ch.sections.every((_, sIdx) => picked.has(`${cIdx}:${sIdx}`)) ? "Unselect all" : "Select all"}
+                          </button>
+                        )}
                         <span className="text-[11px] font-medium text-gray-400 mono">
                           {ch.sections.length} sections
                         </span>
