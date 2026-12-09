@@ -15,7 +15,7 @@ import { ProblemDialog } from './ProblemDialog';
 import { keepManuscriptFile, tagManuscriptFile } from '../lib/manuscriptFile';
 import { canShowWordPreview } from '../lib/docxPreview';
 import { wordOutlineReady, googleOutlineReady } from '../lib/uploadReadiness';
-import { chosenOutlineSections, chosenSections, enoughSections, offeredSections, selectionToSend, toggleSection } from '../lib/sectionSelection';
+import { chosenOutlineSections, chosenSections, enoughSections, offeredSections, selectionToSend, templateSelection } from '../lib/sectionSelection';
 
 type UploadMode = "file" | "link";
 
@@ -184,6 +184,9 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
   const [editingSection, setEditingSection] = useState<{ cIdx: number; sIdx: number } | null>(null);
   const [newSectionText, setNewSectionText] = useState("");
   const [addingToChapter, setAddingToChapter] = useState<number | null>(null);
+  // Selection mode for deleting several sections at once: the ticked sections, as "chapter:section" positions.
+  const [pickMode, setPickMode] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
 
   // Saved template state & notification
   const [savedTemplate, setSavedTemplate] = useState<SavedTemplate | null>(null);
@@ -208,10 +211,9 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
   const [outlineLoading, setOutlineLoading] = useState(false);
   const [outlineError, setOutlineError] = useState<string | null>(null);
   // A document with no research-paper structure is not scanned (a school template can supply its own headings, so it is let through).
-  // Which sections the scan reads. null = every section (the usual scan); it starts over whenever a different document is read.
-  const [selectedSections, setSelectedSections] = useState<string[] | null>(null);
-  useEffect(() => { setSelectedSections(null); }, [outline]);
+  // Which sections the scan reads: those the template keeps (Step 1). null = every section (no template, or it names too few).
   const offered = offeredSections(outline);
+  const selectedSections = useMemo(() => templateSelection(templateChapters, outline), [templateChapters, outline]);
   const chosen = chosenSections(offered, selectedSections);
   const sectionsToSend = selectionToSend(offered, selectedSections);
   const enoughChosen = enoughSections(offered, selectedSections);
@@ -555,6 +557,27 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
     setTemplateChapters(prev => prev.map((ch, i) => i === cIdx ? { ...ch, sections: ch.sections.filter((_, si) => si !== sIdx) } : ch));
   }
 
+  /** Delete a whole chapter (for example Findings or Conclusion) with its sections. */
+  function handleRemoveChapter(cIdx: number) {
+    const chapter = templateChapters[cIdx];
+    if (!chapter || !window.confirm(`Remove "${chapter.title}" and its ${chapter.sections.length} ${chapter.sections.length === 1 ? "section" : "sections"} from the template?`)) return;
+    setTemplateChapters(prev => prev.filter((_, i) => i !== cIdx));
+    setPicked(new Set());
+    showTemplateToast("Chapter removed.");
+  }
+
+  /** Delete every section ticked in selection mode. */
+  function handleRemovePicked() {
+    if (!picked.size) return;
+    setTemplateChapters(prev => prev.map((ch, c) => ({ ...ch, sections: ch.sections.filter((_, s) => !picked.has(`${c}:${s}`)) })));
+    showTemplateToast(`${picked.size} ${picked.size === 1 ? "section" : "sections"} removed.`);
+    setPicked(new Set());
+  }
+
+  function togglePicked(key: string) {
+    setPicked(prev => { const next = new Set(prev); if (next.has(key)) next.delete(key); else next.add(key); return next; });
+  }
+
   function handleAddSectionSubmit(cIdx: number) {
     if (!newSectionText.trim()) { setAddingToChapter(null); return; }
     setTemplateChapters(prev => prev.map((ch, i) => i === cIdx ? { ...ch, sections: [...ch.sections, newSectionText.trim()] } : ch));
@@ -662,6 +685,10 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                   Save template
                 </button>
                 <button type="button" onClick={handleUseSavedTemplate} disabled={!savedTemplate} title={!savedTemplate ? "No saved template yet. Save one first." : undefined} className="uf-btn is-ghost is-sm">Use saved template</button>
+                <button type="button" onClick={() => { setPickMode(on => !on); setPicked(new Set()); }} disabled={!hasChapters} aria-pressed={pickMode} className="uf-btn is-ghost is-sm">
+                  {pickMode ? "Done selecting" : "Select sections"}
+                </button>
+                {pickMode && <button type="button" onClick={handleRemovePicked} disabled={!picked.size} className="uf-btn is-ghost is-danger is-sm">Delete selected ({picked.size})</button>}
                 <button type="button" onClick={handleRemoveAllSections} disabled={!hasChapters && !customTemplateFile} className="uf-btn is-ghost is-danger is-sm">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /></svg>
                   Remove all sections
@@ -685,9 +712,14 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                         </span>
                         <h3 className="text-sm font-bold text-gray-900">{ch.title}</h3>
                       </div>
-                      <span className="text-[11px] font-medium text-gray-400 mono">
-                        {ch.sections.length} sections
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-medium text-gray-400 mono">
+                          {ch.sections.length} sections
+                        </span>
+                        <button type="button" onClick={() => handleRemoveChapter(cIdx)} className="text-gray-400 hover:text-red-500 transition-colors" title="Delete this chapter" aria-label={`Delete chapter ${ch.title}`}>
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /></svg>
+                        </button>
+                      </div>
                     </div>
 
                     {/* Section pills / editable chips */}
@@ -699,6 +731,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                             key={sIdx}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium bg-gray-50/80 border-gray-200 text-gray-800 transition-colors hover:bg-gray-100/80"
                           >
+                            {pickMode && <input type="checkbox" checked={picked.has(`${cIdx}:${sIdx}`)} onChange={() => togglePicked(`${cIdx}:${sIdx}`)} aria-label={`Select ${sec}`} />}
                             {isEditing ? (
                               <input
                                 autoFocus
@@ -1062,26 +1095,16 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                     <p style={{ margin: 0, fontSize: 13.5, color: "#6b6890" }}>Finding the sections the scan will compare…</p>
                   ) : outline ? (
                     <>
-                      {offered.length > 0 && (
-                        <div style={{ display: "flex", gap: 8, fontSize: 12.5 }}>
-                          <button type="button" className="uf-btn is-ghost is-sm" disabled={isScanning || chosen.length === offered.length} onClick={() => setSelectedSections(null)}>Select all</button>
-                          <button type="button" className="uf-btn is-ghost is-sm" disabled={isScanning || chosen.length === 0} onClick={() => setSelectedSections([])}>Clear</button>
-                        </div>
-                      )}
-                      <ol className="uf-outline" role="group" aria-label="Sections to scan">
-                        {(offered.length ? offered : outline.sections.map(section => section.name)).map((name, index) => (
-                          <li key={`${name}-${index}`}>
-                            <label style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", cursor: offered.length ? "pointer" : "default" }}>
-                              {offered.length > 0 && <input type="checkbox" checked={chosen.includes(name)} disabled={isScanning} onChange={() => setSelectedSections(toggleSection(offered, selectedSections, name))} aria-label={`Scan ${name}`} />}
-                              <span className="uf-outline-n">{index + 1}</span>
-                              <span className="uf-outline-name">{name}</span>
-                            </label>
-                          </li>
+                      <p style={{ margin: 0, fontSize: 13, color: "#4d4a78" }}>
+                        {sectionsToSend ? "These come from your template. Only they are previewed, scanned and reported." : hasChapters ? "Your template names too few sections of this paper, so every section is scanned." : "No template, so every section is scanned. To scan only some sections, keep just those in the template."}
+                      </p>
+                      <ol className="uf-outline" role="list" aria-label="Sections to scan">
+                        {chosen.map((name, index) => (
+                          <li key={`${name}-${index}`}><span className="uf-outline-n">{index + 1}</span><span className="uf-outline-name">{name}</span></li>
                         ))}
                       </ol>
-                      {!enoughChosen
-                        ? <p role="alert" style={{ margin: 0, fontSize: 12.5, color: "#8f1d36", fontWeight: 600 }}>Choose at least two sections. A score is how well sections agree with each other, so one section alone cannot be scored.</p>
-                        : <p className="text-sm text-slate-700">{sectionsToSend ? "Only the sections you tick are previewed, scanned and reported." : "Untick a section to leave it out of the scan."} Very short sections are not compared.</p>}
+                      <button type="button" className="uf-btn is-ghost is-sm" disabled={isScanning} style={{ alignSelf: "flex-start" }} onClick={() => setStep(1)}>Change in the template</button>
+                      {!enoughChosen && <p role="alert" style={{ margin: 0, fontSize: 12.5, color: "#8f1d36", fontWeight: 600 }}>At least two sections are needed. A score is how well sections agree with each other.</p>}
                       {outline.structure !== "headings" && (
                         <p style={{ margin: 0, fontSize: 12.5, color: "#8a5a12" }}>
                           {outline.structure === "split" ? "No headings found, so the scan will read it in equal parts." : "Headings were found by their shape, not their name."}

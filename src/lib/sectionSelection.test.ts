@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chosenOutlineSections, chosenSections, enoughSections, isReferenceList, offeredSections, selectionToSend, toggleSection } from './sectionSelection';
+import { chosenOutlineSections, chosenSections, enoughSections, isReferenceList, offeredSections, selectionToSend, templateSelection, toggleSection, normalizeHeading } from './sectionSelection';
 
 const OFFERED = ['abstract', 'introduction', 'review of related literature', 'objectives of the study', 'methodology'];
 const outline = {
@@ -48,3 +48,35 @@ test('a scan needs at least two sections, because a score is how sections agree 
   assert.equal(enoughSections(OFFERED, null), true);
   assert.equal(enoughSections([], null), true);   // nothing offered (an outline that could not be read): the scan decides
 });
+
+test('a heading is compared by its words: no case, no "Chapter III", no punctuation', () => {
+  assert.equal(normalizeHeading('CHAPTER III: RESEARCH METHODOLOGY'), 'research methodology');
+  assert.equal(normalizeHeading('Objectives of the Study'), 'objectives of the study');
+  assert.equal(normalizeHeading('Chapter 2 - Review of Related Literature'), 'review of related literature');
+});
+
+test('the template keeps the sections of the paper that its chapters and sections name, and always the reference list', () => {
+  const chapters = [
+    { title: 'CHAPTER I INTRODUCTION', sections: ['Objectives of the Study'] },
+    { title: 'CHAPTER III METHODOLOGY', sections: ['Gantt chart that the paper does not have'] },
+  ];
+  assert.deepEqual(templateSelection(chapters, outline), ['introduction', 'objectives of the study', 'methodology', 'references']);
+});
+
+test('deleting a chapter or a section from the template leaves it out of the scan', () => {
+  const chapters = [{ title: 'Introduction', sections: [] }, { title: 'Objectives of the Study', sections: [] }];
+  assert.deepEqual(templateSelection(chapters, outline), ['introduction', 'objectives of the study', 'references']);
+  assert.equal(templateSelectionSends(chapters), true);
+});
+
+test('no template, or a template naming fewer than two sections of the paper, scans every section', () => {
+  assert.equal(templateSelection([], outline), null);
+  assert.equal(templateSelection([{ title: 'Findings', sections: [] }], outline), null);
+  assert.equal(templateSelection([{ title: 'Introduction', sections: [] }], outline), null);
+  assert.equal(templateSelection([{ title: 'Introduction', sections: ['Methodology'] }], null), null);
+});
+
+function templateSelectionSends(chapters: { title: string; sections: string[] }[]) {
+  const picked = templateSelection(chapters, outline);
+  return selectionToSend(offeredSections(outline), picked) !== undefined;
+}
