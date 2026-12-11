@@ -44,7 +44,7 @@ export function coverageLabel(entry: AreaEntry | undefined): string | null {
 /** What an area without a number is called: not verified (or partly checked), never a guess. Null when it has a number. */
 export function naLabel(entry: AreaEntry | undefined): string | null {
   if (!entry || entry.score !== 'N/A') return null;
-  if (!entry.coverage?.verified_only) return 'Not applicable';
+  if (!entry.coverage?.verified_only || entry.coverage.applicable === false) return 'Not applicable';
   return entry.coverage.state === 'partial' ? 'Partially checked' : 'Not verified';
 }
 

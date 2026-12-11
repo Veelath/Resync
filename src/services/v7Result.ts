@@ -16,7 +16,7 @@ export interface HeldFinding { part: string; section_a: string; section_b: strin
 export interface AreaReview { status: string; comparisons?: { what: string; verdict: 'agree' | 'conflict' | 'unclear'; section_a: string; quote_a: string; section_b: string; quote_b: string }[] }
 
 /** Newer reports only: how far an area's number can be trusted. 'insufficient' and 'incomplete' numbers are model estimates. */
-export interface AreaCoverage { state: 'inconsistency' | 'checked' | 'insufficient' | 'incomplete' | 'partial'; confidence: 'checked' | 'limited' | 'estimate' | 'not_verified'; /** Only a verified area has a number (profile proof_v1). */ verified_only?: boolean; eligible?: number; evaluated?: number; agreements: number; conflicts: number; note: string; /** An estimate that is part of the overall score (profile count_estimates_v1). */ counted?: boolean }
+export interface AreaCoverage { /** False when the manuscript has no pairing this area could compare. */ applicable?: boolean; state: 'inconsistency' | 'checked' | 'insufficient' | 'incomplete' | 'partial'; confidence: 'checked' | 'limited' | 'estimate' | 'not_verified'; /** Only a verified area has a number (profile proof_v1). */ verified_only?: boolean; eligible?: number; evaluated?: number; agreements: number; conflicts: number; note: string; /** An estimate that is part of the overall score (profile count_estimates_v1). */ counted?: boolean }
 export type DimensionBreakdown = Record<DimensionName, { coverage?: AreaCoverage; score: number | 'N/A'; items?: number; passed?: number; /** True when flow and chapter checks are weighed as two halves; with too few checks they are pooled. */ halves?: boolean; flow?: CheckCount; cross?: CheckCount; points?: CheckPoints; /** 'balanced' = flow and chapters each count half; otherwise only one kind of check existed. */ basis?: 'balanced' | 'flow_only' | 'chapters_only' | 'points_over_checks' | 'fixed_cost' | 'severity_penalty' | null; /** A kind of check had fewer than 3 checks, so one check moves this score a lot. */ limited?: boolean; /** Checks that rest on the model's rating alone because the AI review did not finish. */ estimated?: number; failures?: DimensionFailure[]; /** Why the category is N/A, e.g. "Not applicable: no numerical data". */ na_reason?: string; baseline?: number | null; penalty: number; issues?: number; pairs?: number; deductions?: DimensionDeduction[] }>;
 export interface RevisionItem { id?: string; quote: string; remaining?: string; note?: string }
 export type RevisionScores = Partial<Record<DimensionName | 'overall', number | 'N/A' | null>>;
@@ -92,6 +92,8 @@ export interface PairingInfo {
 
 export interface ManuscriptFlowPair {
   order: number;
+  /** Left out by the review limit: not sent to the AI, and not counted in any score. */
+  not_selected?: boolean;
   section_a: string;
   section_b: string;
   pair_weight: number | null;

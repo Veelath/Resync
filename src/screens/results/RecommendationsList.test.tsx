@@ -164,3 +164,12 @@ test('a pair that lost points on an estimate is listed in To fix as not fully ch
   assert.match(markup, /1 section pair could not be fully checked by the AI/);
   assert.match(markup, /Methods ↔ Results/);
 });
+
+test('pairs left out by the review limit are listed apart, closed, and not called a failed check', () => {
+  const skipped = { ...pair, order: 3, section_a: 'Abstract', section_b: 'Findings', severity: null, not_selected: true, scores: { overall_coherence: 0.4 } } as unknown as ManuscriptFlowPair;
+  const markup = renderToStaticMarkup(createElement(RecommendationsList, { pairs: [skipped], items: [], linkedIds: new Set<string>(), onShowInManuscript: () => {}, revealId: null }));
+  assert.match(markup, /1 section pair was not reviewed one by one\. It does not affect your score\./);
+  assert.match(markup, /<details/);
+  assert.doesNotMatch(markup, /could not be fully checked|Scan again|No recommendations to show/);
+});
+

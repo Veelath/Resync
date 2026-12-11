@@ -64,9 +64,9 @@ export function recommendationRanges(section: { name: string; text: string | nul
 
 /** The disagreeing quotes to mark: only for a pair with a card that rewrites one of its sentences. A pair whose only
  * advice is a linking sentence would otherwise mark passages no card changes. */
-export function quotedIssues<Pair extends { order: number; explanation?: { highlighted_inconsistencies?: { quote?: string | null }[] } | null }>(
+export function quotedIssues<Pair extends { order: number; explanation?: { highlighted_inconsistencies?: { quote?: string | null; source?: string }[] } | null }>(
   pairs: Pair[], recommendations: { pair: number; kind?: string }[]) {
   const rewritten = new Set(recommendations.filter(rec => rec.kind !== 'add').map(rec => rec.pair));
   return pairs.filter(pair => rewritten.has(pair.order)).flatMap(pair => (pair.explanation?.highlighted_inconsistencies ?? [])
-    .flatMap((item, index) => item.quote ? [{ id: `issue-${pair.order}-${index}`, text: item.quote }] : []));
+    .flatMap((item, index) => item.quote && item.source !== 'objective check' ? [{ id: `issue-${pair.order}-${index}`, text: item.quote }] : []));
 }

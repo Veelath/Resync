@@ -296,10 +296,13 @@ export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscrip
   // Pairs the AI could not judge are not "fine": they are shown with the recommendations as something still to do. So is a pair
   // that lost points on an estimate (the AI review or the same-study check did not answer, so its points rest on the model's
   // rating): it has no card of its own, and was listed nowhere in To fix while other cards existed (audit 2026-12-02).
-  const unreviewed = pairs
+  const unjudged = pairs
     .filter(pair => usablePair(pair, sections) && pair.scores.overall_coherence != null && (!onlyOrders || onlyOrders.has(pair.order)))
     .filter(pair => severityOf(pair, items.some(item => item.pair === pair.order)) === null
       || (!items.some(item => item.pair === pair.order) && lostOnEstimate(pair)));
+  // A pair left out by the review limit did not fail and takes no points, so it is listed apart and closed.
+  const unreviewed = unjudged.filter(pair => !pair.not_selected);
+  const skipped = unjudged.filter(pair => pair.not_selected);
 
   // Missing links with no sentence are placed among the cards by where they are in the paper too, and every card is numbered.
   const ordered: ({ kind: 'card'; row: typeof rows[number] } | { kind: 'link'; pair: ManuscriptFlowPair })[] = [
@@ -337,6 +340,11 @@ export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscrip
         : `${unreviewed.length} section ${unreviewed.length === 1 ? 'pair' : 'pairs'} could not be fully checked by the AI, so ${unreviewed.length === 1 ? 'its points rest' : 'their points rest'} on the model's rating and we can’t say whether ${unreviewed.length === 1 ? 'it is' : 'they are'} fine. Scan again to retry.`}</p>
       <ul className="space-y-1 text-xs text-amber-900">{unreviewed.map(pair => <li key={pair.order} >{sectionDisplayName(pair.section_a, sections)} ↔ {sectionDisplayName(pair.section_b, sections)}{costOf(pair) ? ` (${costOf(pair)})` : ''}</li>)}</ul>
     </div>}
-    {!rows.length && !linksWithoutAdvice.length && !classified.small.length && !(mode === 'issues' && unreviewed.length > 0) && <p className="text-sm text-gray-500">{mode === 'issues' ? 'No recommendations to show.' : 'Nothing here yet.'}</p>}
+    {mode === 'issues' && skipped.length > 0 && <details className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+      <summary className="cursor-pointer text-sm font-semibold text-gray-700">{`${skipped.length} section ${skipped.length === 1 ? 'pair was' : 'pairs were'} not reviewed one by one. ${skipped.length === 1 ? 'It does' : 'They do'} not affect your score.`}</summary>
+      <p className="mt-2 text-xs text-gray-600">A scan reviews a limited number of pairs, so these are not confirmed as fine or as wrong.</p>
+      <ul className="mt-2 space-y-1 text-xs text-gray-600">{skipped.map(pair => <li key={pair.order}>{sectionDisplayName(pair.section_a, sections)} ↔ {sectionDisplayName(pair.section_b, sections)}</li>)}</ul>
+    </details>}
+    {!rows.length && !linksWithoutAdvice.length && !classified.small.length && !(mode === 'issues' && unjudged.length > 0) && <p className="text-sm text-gray-500">{mode === 'issues' ? 'No recommendations to show.' : 'Nothing here yet.'}</p>}
   </div>;
 }

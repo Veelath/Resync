@@ -7,13 +7,6 @@ import { getScanStatus, subscribeScanStatus } from '../services/api';
 import { estimatedProgress, failureTitle, scanProgress } from '../lib/scanWait';
 import './processing-screen.css';
 
-const steps = [
-  { label: 'Reading your manuscript', detail: 'Extracting chapters, sections and references' },
-  { label: 'Checking section flow and links', detail: 'Comparing sections across your whole manuscript' },
-  { label: 'Verifying citation access', detail: 'Checking which sources are public or private' },
-  { label: 'Checking the AI-text indicator', detail: 'Reviewing the advisory indicator by section' },
-];
-
 export function ProcessingScreen({ onNavigate, outcome, startedAt, words, sending }: { onNavigate: (s: Screen) => void; outcome: { message: string; kind: string; failureKind?: string } | null; startedAt: number; words: number | null; sending: boolean }) {
   const status = useSyncExternalStore(subscribeScanStatus, getScanStatus);
   const [alerts, setAlerts] = useState(desktopAlertsState);
@@ -50,7 +43,6 @@ export function ProcessingScreen({ onNavigate, outcome, startedAt, words, sendin
       </div>
       {outcome?.kind === 'failed' ? <section className="processing-screen__card" role="alert"><h1>{failureTitle(outcome.failureKind)}</h1><p>{outcome.message}</p><button type="button" className="processing-screen__leave" style={{background: '#1a1fcc', color: 'white'}} onClick={() => onNavigate('upload')}>Start again</button></section> : <>
         <h1>{sending ? 'Sending your manuscript' : 'Analyzing your manuscript'}</h1>
-        {!sending && <p className="processing-screen__subtitle">Running {steps.length} checks as a holistic manuscript analysis</p>}
         {!sending && status?.reconnecting && <div className="processing-screen__notice" role="status"><p>Trying to reconnect to the server...</p></div>}
         {info && <section className="processing-screen__card" role="status"><p>{info}</p>{outcome && <button type="button" className="processing-screen__leave" style={{background: '#1a1fcc', color: 'white'}} onClick={() => onNavigate('upload')}>Start again</button>}</section>}
         {!outcome && <section className="processing-screen__card" aria-label="Scan progress">
@@ -58,10 +50,9 @@ export function ProcessingScreen({ onNavigate, outcome, startedAt, words, sendin
           <div className="processing-screen__progress-track" role="progressbar" aria-busy={!status?.completed && !paused} aria-label="Manuscript analysis progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><div className="processing-screen__progress-fill" style={{ width: `${progress}%` }} /></div>
           {sending && <p className="processing-screen__keep-open" role="status">{active.detail}</p>}
         </section>}
-        {!sending && <><p className="processing-screen__keep-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>You can leave this page; we will tell you when your report is ready.</p>
+        {!sending && <><p className="processing-screen__keep-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>Feel free to close this page. Your report will be on your dashboard when it is done.</p>
         <button type="button" className="processing-screen__leave" onClick={() => onNavigate('dashboard')}>Continue in background</button>
-        {alerts === 'default' && <button type="button" className="processing-screen__link" onClick={() => { void askForDesktopAlerts().then(setAlerts); }}>Turn on computer notifications, so you hear about it even in another app</button>}
-        {alerts === 'denied' && <p className="processing-screen__keep-open" style={{ marginTop: 10 }}>Computer notifications are blocked for this site. Allow them in your browser's site settings to get alerts while you use other apps.</p>}</>}
+        {alerts === 'default' && <button type="button" className="processing-screen__link" onClick={() => { void askForDesktopAlerts().then(setAlerts); }}>Turn on computer notifications, so you hear about it even in another app</button>}</>}
       </>}
     </div>
   </main>;
