@@ -1,8 +1,10 @@
 import { Fragment, useEffect } from 'react';
 import type { DimensionBreakdown, DimensionName, ManuscriptFlowPair, V7ScanResponse } from '../../services/v7Result';
-import { RULE_LABELS, areaFormula, checkLostText, fixedCost, pairsLostText, pointsOverChecks, points as pointText, shownLosses, wholePercent, lostText } from './traceability';
+import { RULE_LABELS, areaFormula, checkLostText, fixedCost, pairsLostText, pointsOverChecks, severityPenalty, points as pointText, shownLosses, wholePercent, lostText, isEstimate, naLabel } from './traceability';
 import { sectionDisplayName } from './recommendationPresentation';
 import { titleCase } from '../../lib/manuscriptBlocks';
+import { FindingProof, ScanProof } from './ScanProof';
+import type { AreaReview, HeldFinding, ProofFinding } from '../../services/v7Result';
 
 type Entry = DimensionBreakdown[DimensionName];
 type Kind = 'flow' | 'cross';
@@ -146,7 +148,7 @@ function PairLine({ pair, check, kind, nameOf, alsoCovers = [], fixed = false, s
 
 /** Click-through story of exactly how one area score was made: what it checks, how many pairs were checked, the points they
  *  earned, and every pair with its points. Every number is read from the report; nothing is calculated a second time. */
-export function ScoreExplainer({ name, label, description, color, entry, onClose, pairs, sections }: { name: DimensionName; label: string; description: string; color: string; entry: Entry; onClose: () => void; pairs?: ManuscriptFlowPair[]; sections?: V7ScanResponse['manuscript_sections'] }) {
+export function ScoreExplainer({ name, label, description, color, entry, onClose, pairs, sections, review, proof, held }: { name: DimensionName; label: string; description: string; color: string; entry: Entry; onClose: () => void; pairs?: ManuscriptFlowPair[]; sections?: V7ScanResponse['manuscript_sections']; review?: AreaReview; proof?: ProofFinding[]; held?: HeldFinding[] }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -161,7 +163,8 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
   // Only counted checks are listed; a pair represented by another (same roles) is folded into that pair's line.
   const crossChecks = crossRows.filter(row => row.check!.counted);
   const counted = crossChecks;   // only cross-section pairs are checked (2026-12-09)
-  const fixed = fixedCost(entry);
+  const penalty = severityPenalty(entry);
+  const fixed = fixedCost(entry) || penalty;   // both start at 100 and take points per problem
   // With fixed costs every problem costs, also one found in a far-apart pair that its group's representative stands for.
   const lost = fixed ? rows.filter(row => (row.check!.category_points_lost ?? 0) > 0.005) : counted.filter(row => (row.check!.credit ?? 0) < 1);
   // The points beside each pair add up to the points the area shows as lost.
@@ -174,6 +177,38 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
   const current = pointsOverChecks(entry);
   const box = 'rounded-xl bg-[#f6f7fb] p-3.5';
 
+  // An area that was not verified has no number: say why, and show what was looked at.
+  if (naLabel(entry) && entry.coverage?.verified_only) return <div role="dialog" aria-modal="true" aria-label={`Why ${label} has no score`} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+    <div className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 text-[13.5px] leading-relaxed text-gray-700 shadow-xl" onClick={event => event.stopPropagation()}>
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="text-lg font-bold text-[#0b0f3d]"><span className="mr-2 inline-block size-2.5 rounded-full align-middle" style={{ backgroundColor: color }} />{label}: {naLabel(entry)}</h2>
+        <button type="button" autoFocus onClick={onClose} aria-label="Close" className="shrink-0 rounded-md px-2 py-1 text-sm font-semibold text-gray-600 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2">Close</button>
+      </div>
+      <p className="mt-1 text-[13px] text-gray-600"><b className="text-[#0b0f3d]">What it checks:</b> {description}</p>
+      <p className={`mt-4 ${box}`}>{entry.coverage.note} It is not counted in your overall score.</p>
+      <FindingProof held={held} />
+      <ScanProof area={name} review={review} />
+    </div>
+  </div>;
+
+  // An estimated area has no points taken off: say where its number comes from instead of showing a calculation.
+  if (isEstimate(entry)) return <div role="dialog" aria-modal="true" aria-label={`How the ${label} score was made`} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+    <div className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 text-[13.5px] leading-relaxed text-gray-700 shadow-xl" onClick={event => event.stopPropagation()}>
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="text-lg font-bold text-[#0b0f3d]"><span className="mr-2 inline-block size-2.5 rounded-full align-middle" style={{ backgroundColor: color }} />{label}: {formatPercent(score)}%</h2>
+        <button type="button" autoFocus onClick={onClose} aria-label="Close" className="shrink-0 rounded-md px-2 py-1 text-sm font-semibold text-gray-600 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2">Close</button>
+      </div>
+      <p className="mt-1 text-[13px] text-gray-600"><b className="text-[#0b0f3d]">What it checks:</b> {description}</p>
+      <section className={`mt-4 ${box}`}>
+        <p className="font-bold text-[#0b0f3d]">Why it is not 100</p>
+        <p className="mt-1.5">No problem in your paper lowered this score. There was not enough to verify this area, so <b>{formatPercent(score)}% is the model’s estimate</b> of how well the compared sections match.</p>
+        <p className="mt-2">{entry.coverage!.counted ? 'It is counted in your overall score.' : 'It is not counted in your overall score.'}</p>
+        <p className="mt-2">{name === 'evidence_consistency' ? 'To have it checked, scan sections that state the same figures, such as Methodology and Results.' : 'To have it checked, scan more of the sections that discuss the same points.'}</p>
+      </section>
+      <ScanProof area={name} review={review} />
+    </div>
+  </div>;
+
   return <div role="dialog" aria-modal="true" aria-label={`How the ${label} score was made`} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
     <div className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 text-[13.5px] leading-relaxed text-gray-700 shadow-xl" onClick={event => event.stopPropagation()}>
       <div className="flex items-start justify-between gap-3">
@@ -182,13 +217,15 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
       </div>
       <p className="mt-1 text-[13px] text-gray-600"><b className="text-[#0b0f3d]">What it checks:</b> {description}</p>
 
-      <section className={`mt-4 ${box}`}>
+      {entry.coverage?.verified_only && !entry.items && !entry.deductions?.length ? <p className={`mt-4 ${box}`}>{entry.coverage.note}</p> : <section className={`mt-4 ${box}`}>
         <p className="font-bold text-[#0b0f3d]">Where this score comes from</p>
         <ul className="mt-1.5 space-y-1 text-[13px]">
           <li><b className="text-[#0b0f3d]">{g}</b> {g === 1 ? 'check' : 'checks'} of Cross-Section Pairs <span className="text-gray-500">{farPairs > g ? `(${farPairs} pairs; pairs of the same two kinds of part count once)` : '(such as your objective and the Conclusion)'}</span></li>
           {skipped.length > 0 && <li className="text-gray-500">{skipped.length} {skipped.length === 1 ? 'pair was' : 'pairs were'} not counted here: {name === 'evidence_consistency' ? 'no numbers to compare' : 'too little to judge'}.</li>}
         </ul>
-        {fixed
+        {penalty
+          ? <p className="mt-2 text-[13px]">The area starts at <b className="text-[#0b0f3d]">100</b>. Every verified problem takes points off by how serious it is: <b className="text-[#0b0f3d]">Critical −5, Moderate −5, Minor −1</b>. These weights come from a study of translation quality (Freitag et al., 2021); using them for manuscripts is Resync’s adaptation.</p>
+          : fixed
           ? <p className="mt-2 text-[13px]">The area starts at <b className="text-[#0b0f3d]">100</b>. Every problem found costs a fixed amount, however long the paper is: <b className="text-[#0b0f3d]">Critical −30, Moderate −15, Minor −5</b>.{name === 'logical_support' && (entry.deductions ?? []).some(d => d.severity === 'Missing link') ? ' A missing link between two neighbouring parts costs −3 (at most 3 are charged).' : ''}</p>
           : <p className="mt-2 text-[13px]">The area has <b className="text-[#0b0f3d]">100 points</b>, shared equally by its {total} {total === 1 ? 'check' : 'checks'}{total > 1 ? <> (about {Math.round(100 / total)} each)</> : null}. A check loses nothing when the parts agree, half its share for a small difference, three quarters for a mismatch and all of it for a serious one. Two neighbouring parts the model rates below 50% in this area are weakly connected and lose most of their share.</p>}
         {fixed
@@ -200,7 +237,10 @@ export function ScoreExplainer({ name, label, description, color, entry, onClose
           <div className="h-full rounded-full" style={{ width: `${score}%`, backgroundColor: color }} />
         </div>
         {!!entry.estimated && <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-xs leading-relaxed text-amber-900"><b>{entry.estimated} {entry.estimated === 1 ? 'pair is' : 'pairs are'} estimated.</b> The AI review of {entry.estimated === 1 ? 'this pair' : 'these pairs'} did not finish (it took too long, or the daily AI limit was reached), so {entry.estimated === 1 ? 'its' : 'their'} points come from the model's rating alone. This is not a problem in your paper. Scan again later for a full check. {entry.estimated === 1 ? 'The pair is' : 'The pairs are'} marked "estimated" in the list below.</p>}
-      </section>
+      </section>}
+
+      <FindingProof proof={proof} held={held} />
+      <ScanProof area={name} review={review} />
 
       {rows.length > 0 && <section className="mt-4 space-y-3">
         {lost.length > 0 && <div>

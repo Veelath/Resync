@@ -37,7 +37,7 @@ test('show more doubles and stops at the hard limit', () => {
   assert.equal(nextBudget(MAX_ELEMENTS), MAX_ELEMENTS);
 });
 
-test('generated archive retains formatting and replaces large media without inflating it', async () => {
+test('generated archive retains formatting and every picture, however large', async () => {
   const original = new JSZip();
   original.file('word/document.xml', wrap(p('one') + p('two')));
   original.file('word/styles.xml', '<styles>font</styles>');
@@ -50,7 +50,7 @@ test('generated archive retains formatting and replaces large media without infl
   assert.equal(result.truncated, true);
   assert.equal(await view.file('word/styles.xml')!.async('string'), '<styles>font</styles>');
   assert.equal((await view.file('word/media/small.png')!.async('uint8array')).length, 10);
-  assert.ok((await view.file('word/media/large.png')!.async('uint8array')).length < 100);
+  assert.equal((await view.file('word/media/large.png')!.async('uint8array')).length, 4_000_001);
   assert.equal((await view.file('word/media/photo.png')!.async('uint8array')).length, 900_000);   // an ordinary picture is shown
   assert.ok(!(await view.file('word/document.xml')!.async('string')).includes('two'));
 });
@@ -80,7 +80,7 @@ test('guard stays active until finished or cancelled', () => {
   assert.equal(cancelled.finish(), false);
 });
 
-test('aggregate media budget keeps only the first thirty megabytes', async () => {
+test('no total picture budget: pictures past thirty megabytes are kept', async () => {
   const original = new JSZip();
   const xml = wrap(p('text'));
   original.file('word/document.xml', xml);
@@ -89,7 +89,7 @@ test('aggregate media budget keeps only the first thirty megabytes', async () =>
   const result = await preparePreview(zip, xml, 150);
   const view = await JSZip.loadAsync(result.bytes);
   assert.equal((await view.file('word/media/6.png')!.async('uint8array')).length, 3_900_000);
-  assert.ok((await view.file('word/media/7.png')!.async('uint8array')).length < 100);
+  assert.equal((await view.file('word/media/7.png')!.async('uint8array')).length, 3_900_000);
 });
 
 test('larger budgets retain a large element and following content', () => {

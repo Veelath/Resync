@@ -2,7 +2,7 @@
 // Every block starts collapsed, so the reader opens only what they want to check.
 import { useEffect, type ReactNode } from 'react';
 import type { DimensionBreakdown, ManuscriptFlowPair, V7ScanResponse } from '../../services/v7Result';
-import { CATEGORY_ORDER, areaFormula, checkRows, PAIR_TYPE_LABELS, pairVerdict, passageWhere, points, roleGroups, STATUS_LABELS, overallSteps, wholePercent, lostText, ratingPercent, checkLostText, shownLosses } from './traceability';
+import { CATEGORY_ORDER, areaFormula, checkRows, PAIR_TYPE_LABELS, pairVerdict, passageWhere, points, roleGroups, STATUS_LABELS, overallSteps, wholePercent, lostText, ratingPercent, checkLostText, shownLosses, coverageLabel, isEstimate } from './traceability';
 import { Chip } from './PairAnalysisTab';
 
 function Block({ title, children, open = false }: { title: string; children: ReactNode; open?: boolean }) {
@@ -34,6 +34,7 @@ function ReportTrace({ result, breakdown, onPair }: { result: V7ScanResponse; br
         const entry = breakdown[name];
         if (!entry) return null;
         if (entry.score === 'N/A') return <p key={name}><b>{label}:</b> {entry.na_reason ?? 'Not applicable'}.</p>;
+        if (isEstimate(entry)) return <p key={name}><b>{label}: {wholePercent(entry.score as number)}%</b> ({coverageLabel(entry)}; {entry.coverage!.counted ? 'counted in' : 'not in'} the overall score). {entry.coverage!.note}</p>;
         const groups = roleGroups(result.manuscript_flow, name);
         const losses = shownLosses(result.manuscript_flow, name, entry);
         return <div key={name} className="space-y-1">

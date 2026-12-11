@@ -22,6 +22,38 @@ export function hasNoScore(result: Pick<V7ScanResponse, 'scoring'>, breakdown: D
 }
 
 type AreaEntry = DimensionBreakdown[DimensionName];
+
+/** True when an area's number is the model's estimate, not a result of a finished check. */
+export function isEstimate(entry: AreaEntry | undefined): boolean {
+  return entry?.coverage?.confidence === 'estimate' && typeof entry.score === 'number';
+}
+
+/** An estimate that the overall score leaves out. */
+export function isLeftOut(entry: AreaEntry | undefined): boolean {
+  return isEstimate(entry) && !entry?.coverage?.counted;
+}
+
+/** The short label of an area's coverage, or null for reports without it. */
+export function coverageLabel(entry: AreaEntry | undefined): string | null {
+  if (!entry?.coverage) return null;
+  if (entry.coverage.state === 'inconsistency') return 'Problem found';
+  if (entry.coverage.verified_only) return naLabel(entry) ?? 'Checked';
+  return { checked: 'Checked', insufficient: 'Estimate: not verified', incomplete: 'Estimate: scan unfinished', partial: 'Partially checked' }[entry.coverage.state];
+}
+
+/** What an area without a number is called: not verified (or partly checked), never a guess. Null when it has a number. */
+export function naLabel(entry: AreaEntry | undefined): string | null {
+  if (!entry || entry.score !== 'N/A') return null;
+  if (!entry.coverage?.verified_only) return 'Not applicable';
+  return entry.coverage.state === 'partial' ? 'Partially checked' : 'Not verified';
+}
+
+/** "3 of 4 areas checked", shown with an overall score that covers verified areas only. Null for other reports. */
+export function areasChecked(breakdown: Record<string, AreaEntry> | undefined): string | null {
+  const entries = Object.values(breakdown ?? {});
+  if (!entries.some(entry => entry.coverage?.verified_only)) return null;
+  return `${entries.filter(entry => typeof entry.score === 'number').length} of ${entries.length} areas checked`;
+}
 const fmt2 = (value: number) => String(Number(value.toFixed(2)));
 
 // Every number a student sees is a whole number (owner decision 2026-12-01): an area has 100 points, shared equally by its checks, and
@@ -38,7 +70,7 @@ export const lostText = (value: number) => { const n = wholePoints(value); retur
  *  scored another way (fixed costs, or the two halves), which keep their own numbers. */
 export function shownLosses(flow: ManuscriptFlowPair[], name: DimensionName, entry: AreaEntry | undefined): Map<number, number> {
   const shown = new Map<number, number>();
-  if (!entry || !pointsOverChecks(entry) || typeof entry.score !== 'number') return shown;
+  if (!entry || !(pointsOverChecks(entry) || severityPenalty(entry)) || typeof entry.score !== 'number') return shown;
   const lost = flow.flatMap(pair => {
     const check = pair.score_trace?.checks?.[name];
     const value = check?.counted ? check.category_points_lost ?? 0 : 0;
@@ -92,6 +124,9 @@ export const ratingPercent = (value: number | null | undefined) => (value == nul
 export const pointsOverChecks = (entry: AreaEntry) => entry.basis === 'points_over_checks';
 /** scoring-2026-11-30: each area starts at 100 and every verified problem costs a fixed amount, however long the paper is. */
 export const fixedCost = (entry: AreaEntry) => entry.basis === 'fixed_cost';
+/** Each verified finding takes points off its area by grade (backend profile penalty_v1): the numbers are v7_scan.PENALTY_POINTS. */
+export const severityPenalty = (entry: AreaEntry) => entry.basis === 'severity_penalty';
+export const PENALTY_POINTS = { Critical: 5, Moderate: 5, Minor: 1 } as const;
 export const PROBLEM_COST = { Critical: 30, Moderate: 15, Minor: 5 } as const;
 /** scoring-2026-11-30.3: a missing link costs Logical Support this much, for at most MAX_CHARGED_LINKS of them. */
 export const LINK_COST = 3;
@@ -101,7 +136,7 @@ export const MAX_CHARGED_LINKS = 3;
  *  points / checks for current reports, the average of the two kinds' rates for reports scored before scoring-2026-11-29.2. */
 export function areaFormula(entry: AreaEntry): string | null {
   if (typeof entry.score !== 'number') return null;
-  if (fixedCost(entry)) {
+  if (fixedCost(entry) || severityPenalty(entry)) {
     // "100 − 30 (Critical) − 5 (Minor) = 65%": every problem found, then what the estimated checks lost, if any.
     const costs = (entry.deductions ?? []).map(d => `${wholePoints(d.points)} (${d.severity})`);
     const estimated = Math.max(0, (entry.penalty ?? 0) - (entry.deductions ?? []).reduce((sum, d) => sum + d.points, 0));
@@ -139,6 +174,11 @@ export const RULE_LABELS: Record<string, string> = {
   not_rated: 'Too little text to rate',
   same_issue: 'Same issue already counted',
   advice_filtered: 'No problem in the argument: the AI quoted only supporting text, so nothing is charged',
+  not_applicable_for_pair: 'This category does not apply to these two parts',
+  ai_unavailable: 'Not reviewed: the AI did not answer, so it is not counted',
+  provisional_pair: 'This pairing is still being validated, so it is not counted',
+  unverified_numbers: 'The figures could not be matched to the same quantity',
+  matched_quantity: 'The same figures agree',
 };
 
 export const STATUS_LABELS: Record<TraceCheck['status'], string> = {
@@ -186,13 +226,17 @@ export function checkRows(pair: ManuscriptFlowPair): CheckRow[] {
 /** The overall score, step by step: each category, their average, the rounding and the cap. */
 export function overallSteps(result: Pick<V7ScanResponse, 'overall_coherence_score' | 'scoring'>, breakdown: DimensionBreakdown | undefined): string[] {
   if (!breakdown) return [];
-  const applicable = CATEGORY_ORDER.filter(({ name }) => typeof breakdown[name]?.score === 'number');
+  const applicable = CATEGORY_ORDER.filter(({ name }) => typeof breakdown[name]?.score === 'number' && !isLeftOut(breakdown[name]));
   if (!applicable.length) return [];
   const values = applicable.map(({ name }) => breakdown[name].score as number);
   const average = values.reduce((sum, value) => sum + value, 0) / values.length;
   const steps = [`Average of the ${applicable.length} applicable categories, rounded up: (${values.map(wholePercent).join(' + ')}) ÷ ${values.length} → ${Math.ceil(Number(average.toFixed(6)))}`];
   const na = CATEGORY_ORDER.filter(({ name }) => breakdown[name]?.score === 'N/A');
-  if (na.length) steps.splice(1, 0, `Left out (not applicable): ${na.map(({ name, label }) => `${label} (${breakdown[name].na_reason?.replace(/^Not applicable:\s*/, '') ?? 'no checks'})`).join(', ')}`);
+  if (na.length) steps.splice(1, 0, `Left out (${na.some(({ name }) => breakdown[name].coverage?.verified_only) ? 'not verified' : 'not applicable'}): ${na.map(({ name, label }) => `${label} (${breakdown[name].na_reason?.replace(/^Not applicable:\s*/, '') ?? 'no checks'})`).join(', ')}`);
+  const estimates = CATEGORY_ORDER.filter(({ name }) => isLeftOut(breakdown[name]));
+  if (estimates.length) steps.splice(1, 0, `Left out (estimate, not verified): ${estimates.map(({ label }) => label).join(', ')}`);
+  const included = applicable.filter(({ name }) => isEstimate(breakdown[name]));
+  if (included.length) steps.splice(1, 0, `Counted although not verified (the model's estimate): ${included.map(({ label }) => label).join(', ')}`);
   const cap = result.scoring?.score_cap;
   if (cap) steps.push(cap.note);
   return steps;

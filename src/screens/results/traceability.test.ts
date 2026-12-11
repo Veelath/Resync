@@ -49,3 +49,20 @@ test('verdicts, passage locations and role groups are put into words', () => {
   ];
   assert.deepEqual(roleGroups(flow, 'operational_alignment'), [{ group: 'Methodology vs Results', pairs: ['P2', 'P5'], counted: 'P2', credit: 0.25 }]);
 });
+
+test('an estimated area is labelled and left out of the overall steps', () => {
+  const area = (score: number, state: string, confidence: string) => ({ score, penalty: 0, coverage: { state, confidence, agreements: 0, conflicts: 0, note: 'n' } });
+  const breakdown = { context_alignment: area(83, 'inconsistency', 'limited'), operational_alignment: area(41, 'incomplete', 'estimate'),
+    evidence_consistency: area(75, 'inconsistency', 'limited'), logical_support: area(100, 'checked', 'checked') } as unknown as Parameters<typeof overallSteps>[1];
+  assert.equal(isEstimate(breakdown!.operational_alignment), true);
+  assert.equal(coverageLabel(breakdown!.operational_alignment), 'Estimate: scan unfinished');
+  const steps = overallSteps({ overall_coherence_score: 87, scoring: undefined }, breakdown);
+  assert.match(steps[0], /3 applicable categories.*\(83 \+ 75 \+ 100\)/);
+  assert.match(steps[1], /estimate, not verified/);
+  breakdown!.operational_alignment.coverage!.counted = true;
+  const counted = overallSteps({ overall_coherence_score: 75, scoring: undefined }, breakdown);
+  assert.match(counted[0], /4 applicable categories/);
+  assert.match(counted[1], /Counted although not verified/);
+});
+import { isEstimate } from './traceability.ts';
+import { coverageLabel } from './traceability.ts';

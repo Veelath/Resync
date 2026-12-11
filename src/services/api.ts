@@ -466,6 +466,8 @@ export interface ManuscriptOutline {
   sections: { name: string; words: number; role?: string | null; label?: string | null; excerpt?: string[] }[]; excerpt: string[];
   /** The section names a scan can be limited to, in reading order. Missing on an older server. */
   scan_sections?: string[];
+  /** The sections the template keeps, matched by meaning (newer servers, when switched on). */
+  template_sections?: string[];
   /** False when the document has no research-paper structure; paper_problem says why, in words for the student. */
   looks_like_paper?: boolean; paper_problem?: string | null;
 }

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { DimensionBreakdown, DimensionName } from '../../services/v7Result';
 import { BarLegend, HalfBar, formatPercent, formatPoints, groupName } from './ScoreExplainer';
-import { areaFormula, fixedCost, pointsOverChecks } from './traceability';
+import { areaFormula, fixedCost, pointsOverChecks, severityPenalty } from './traceability';
 
 export { formatPercent, formatPoints };
 
@@ -30,8 +30,8 @@ export function PartTooltip({ label, description, color, name, entry, rect, clic
   let body: ReactNode;
   if (!applicable) {
     body = <p className="mt-2">{name === 'evidence_consistency'
-      ? 'Your paper has no numbers to compare, so this category is skipped.'
-      : 'There was not enough text to check this category, so it is skipped.'}</p>;
+      ? 'There were no numbers to compare between your sections, so this category is skipped.'
+      : 'No pair of your sections could be checked for this category, so it is skipped.'}</p>;
   } else if (entry.items == null || entry.passed == null) {
     // A report saved before checks were counted.
     body = <p className="mt-2">This report was scored with an older method. Scan again to see how this score was made.</p>;
@@ -61,14 +61,15 @@ export function PartTooltip({ label, description, color, name, entry, rect, clic
         <p className="font-bold text-[#0b0f3d]">How are these computed</p>
         <p className="mt-1 tabular-nums">Total Checks = {kinds.map(kind => entry[kind]!.items).join(' + ')}{kinds.length > 1 ? ` = ${total}` : ''}</p>
         {exact && kinds.map(kind => <p key={kind} className="tabular-nums">{groupName(name, kind)}: {formatPercent(pct(kind))}%</p>)}
-        {(pointsOverChecks(entry) || fixedCost(entry)) && areaFormula(entry)
+        {(pointsOverChecks(entry) || fixedCost(entry) || severityPenalty(entry)) && areaFormula(entry)
           ? <p className="mt-1 font-bold tabular-nums text-[#0b0f3d]">Category Score = {areaFormula(entry)}</p>
           : kinds.length === 2
           ? <p className="mt-1 font-bold tabular-nums text-[#0b0f3d]">{exact
               ? `Category Score = (${formatPercent(pct('flow'))}% + ${formatPercent(pct('cross'))}%) ÷ 2 = ${formatPercent(entry.score as number)}%`
               : `Category Score = (${groupName(name, 'flow')} % + ${groupName(name, 'cross')} %) ÷ 2 = ${formatPercent(entry.score as number)}%`}</p>
           : <p className="mt-1 font-bold tabular-nums text-[#0b0f3d]">Category Score = {formatPercent(entry.score as number)}%</p>}
-        {fixedCost(entry) ? <p className="text-gray-500">Starts at 100; each problem found costs Critical 30, Moderate 15, Minor 5{name === 'logical_support' ? '; a missing link 3' : ''}.</p>
+        {severityPenalty(entry) ? <p className="text-gray-500">Starts at 100; each problem found takes off Critical 5, Moderate 5, Minor 1.</p>
+          : fixedCost(entry) ? <p className="text-gray-500">Starts at 100; each problem found costs Critical 30, Moderate 15, Minor 5{name === 'logical_support' ? '; a missing link 3' : ''}.</p>
           : pointsOverChecks(entry) ? <p className="text-gray-500">100 points shared equally by the checks: every check weighs the same.</p>
           : kinds.length === 2 && <p className="text-gray-500">Older report: each group counted for half.</p>}
         {!exact && <p className="text-amber-900">Older report: part-points were not saved. Scan again to see the exact numbers.</p>}

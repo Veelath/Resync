@@ -7,7 +7,7 @@ import { GROUPS } from '../screens/results/ScoreExplainer';
 import type { DocxBlock } from './docxStructure';
 import { clearPairs } from '../screens/results/clearPairs';
 import { plainText } from '../screens/results/helpers';
-import { CATEGORY_ORDER, PAIR_TYPE_LABELS, RULE_LABELS, areaFormula, hasNoScore, overallSteps, pairVerdict, passageWhere, roleGroups, scoringVersionNote, wholePercent, wholePoints, checkLostText, shownLosses } from '../screens/results/traceability';
+import { CATEGORY_ORDER, PAIR_TYPE_LABELS, RULE_LABELS, areaFormula, hasNoScore, overallSteps, pairVerdict, passageWhere, roleGroups, scoringVersionNote, wholePercent, wholePoints, checkLostText, shownLosses, coverageLabel, isEstimate, naLabel, areasChecked } from '../screens/results/traceability';
 
 export const RESYNC_SITE = 'https://resync-web-m.onrender.com';
 
@@ -264,8 +264,9 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
     doc.text(label, x + 12, top + 20);
     if (!applicable) {
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); color(GREY);
-      doc.text('Not applicable', x + 12, top + 44);
-      doc.text(name === 'evidence_consistency' ? 'No numbers to compare in this paper.' : 'Not enough text to check.', x + 12, top + 58);
+      doc.text(naLabel(entry) ?? 'Not applicable', x + 12, top + 44);
+      if (entry?.coverage?.verified_only) doc.text(doc.splitTextToSize(pdfSafe(entry.coverage.note), cardW - 24), x + 12, top + 58);
+      else doc.text(name === 'evidence_consistency' ? 'No numbers to compare in this paper.' : 'Not enough text to check.', x + 12, top + 58);
     } else {
       const score = entry!.score as number;
       doc.setFontSize(20); color(scoreColor(score));
@@ -281,18 +282,26 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
         doc.text(`${label2} ${half.passed}/${half.items}${credit}`, x + 12, line);
         line += 11;
       }
-      const formula = areaFormula(entry!);
+      const formula = isEstimate(entry) ? null : areaFormula(entry!);
       if (formula) { doc.setFont('helvetica', 'bold'); doc.text(pdfSafe(formula), x + 12, line + 1); }
+      const state = coverageLabel(entry);
+      if (state) { doc.setFont('helvetica', 'bold'); doc.text(state, x + 12, top + cardH - 8); }
     }
     if (index % 2 === 1 || index === CATEGORIES.length - 1) y = top + cardH + 12;
   });
 
   heading('How the score is made');
+  const checkedNote = areasChecked(breakdown);
+  if (checkedNote) text(`The overall score covers verified areas only: ${checkedNote}.`);
   text('Your paper is checked in Cross-Section Pairs (your '
     + 'objective against the Methodology, Results, Discussion and Conclusion, and other parts that must agree, such as the Methods '
     + 'and the Results). '
-    + 'Each of the four areas has 100 points, shared equally by its checks. A check loses nothing when the parts agree, half its share '
-    + 'for a small difference, three quarters for a mismatch and all of it for a serious one. A problem only counts when it quotes your paper word for word, whether the AI review or a fixed '
+    + (Object.values(breakdown ?? {}).some(entry => entry.basis === 'severity_penalty')
+      ? 'Each of the four areas starts at 100. A small difference takes off 1 point; a mismatch or a serious contradiction takes off 5 '
+        + '(the weights of Freitag et al., 2021, for translation quality, adapted by Resync to manuscripts). '
+      : 'Each of the four areas has 100 points, shared equally by its checks. A check loses nothing when the parts agree, half its share '
+        + 'for a small difference, three quarters for a mismatch and all of it for a serious one. ')
+    + 'A problem only counts when it quotes your paper word for word, whether the AI review or a fixed '
     + 'rule found it. The overall score is the average of the areas that '
     + 'apply, rounded up, and at most 99 when anything was found. Bands: 85 or more is Strong, '
     + '70 to 84 is Solid, below 70 is Needs Revision.',
@@ -433,6 +442,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
         const entry = breakdown[name];
         if (!entry) continue;
         if (entry.score === 'N/A') { text(`${label}: ${entry.na_reason ?? 'Not applicable'}.`, { size: 9.5, gap: 2 }); continue; }
+        if (isEstimate(entry)) { text(`${label}: ${pct(entry.score as number)}% (${coverageLabel(entry)}; ${entry.coverage!.counted ? 'counted in' : 'not in'} the overall score). ${entry.coverage!.note}`, { size: 9.5, gap: 2 }); continue; }
         const formula = areaFormula(entry);
         text(`${label}: ${pct(entry.score as number)}%${formula ? ` = ${formula.replace(/ = [\d.]+%$/, '')}` : ''}`, { size: 9.5, bold: true, gap: 1 });
         const grouped = roleGroups(result.manuscript_flow, name).filter(group => group.pairs.length > 1);

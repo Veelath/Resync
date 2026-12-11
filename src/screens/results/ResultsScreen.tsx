@@ -298,7 +298,7 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
   async function placementElement(section: string, placement: Placement, anchor?: string) {
     const sectionText = result?.manuscript_sections?.[findSectionIndex((result?.manuscript_sections ?? []).map(item => item.name), section)]?.text;
     for (;;) {
-      const paragraphs = [...(manuscriptScroll.current?.querySelectorAll<HTMLElement>(docxFile ? '.docx-host p, .docx-host h1, .docx-host h2, .docx-host h3, .docx-host h4, .docx-host li' : '[data-section-index] p, [data-section-index] li, [data-section-index] h2') ?? [])]
+      const paragraphs = [...(manuscriptScroll.current?.querySelectorAll<HTMLElement>(docxFile ? '.docx-host p, .docx-host h1, .docx-host h2, .docx-host h3, .docx-host h4, .docx-host li' : '[data-section-index] p, [data-section-index] li, [data-section-index] h2, [data-section-index] td, [data-section-index] th') ?? [])]
         .filter(element => !element.closest('.docx-hidden-visual'));
       const at = placementParagraph(paragraphs.map(element => element.textContent ?? ''), section, sectionText, placement, anchor);
       if (at >= 0) return paragraphs[at];

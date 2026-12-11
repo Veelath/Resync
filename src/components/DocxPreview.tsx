@@ -82,7 +82,7 @@ export function DocxPreview({ file, onFailed, autoLoad = true }: { file: File; o
       <span className="uf-skeleton" aria-hidden="true"><i style={{ width: '92%' }} /><i style={{ width: '78%' }} /><i style={{ width: '86%' }} /><i style={{ width: '54%' }} /></span>
     </div>}
     {status === 'loading' && hasContent && <p role="status">Opening more pages...</p>}
-    <div role="region" aria-label="Document preview" tabIndex={0} className="confirm-docx-scroll" style={{ height: hasContent ? 'clamp(260px, calc(100vh - 260px), 880px)' : 0, overflowY: 'auto', overflowX: 'hidden' }}>
+    <div role="region" aria-label="Document preview" tabIndex={0} className="confirm-docx-scroll" style={{ height: hasContent ? 'clamp(300px, calc(100vh - 200px), 880px)' : 0, overflowY: 'auto', overflowX: 'hidden' }}>
       <div className="confirm-docx" ref={host} style={{ zoom: scale, visibility: hasContent ? 'visible' : 'hidden' }} />
     </div>
     {hasContent && <>

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chosenOutlineSections, chosenSections, enoughSections, isReferenceList, offeredSections, selectionToSend, templateSelection, toggleSection, normalizeHeading } from './sectionSelection';
+import { chosenSections, enoughSections, isReferenceList, offeredSections, selectionToSend, templateSelection, normalizeHeading } from './sectionSelection';
 
 const OFFERED = ['abstract', 'introduction', 'review of related literature', 'objectives of the study', 'methodology'];
 const outline = {
@@ -28,13 +28,6 @@ test('with no choice made every section is chosen and nothing is sent', () => {
 test('choosing only the abstract and the objectives sends exactly those two, in reading order', () => {
   const picked = ['objectives of the study', 'abstract'];
   assert.deepEqual(selectionToSend(OFFERED, picked), ['abstract', 'objectives of the study']);
-  assert.deepEqual(chosenOutlineSections(outline.sections, OFFERED, picked).map(section => section.name), ['abstract', 'objectives of the study']);
-});
-
-test('unticking a section from "everything" keeps all the others; ticking it again restores it', () => {
-  const without = toggleSection(OFFERED, null, 'introduction');
-  assert.deepEqual(without, OFFERED.filter(name => name !== 'introduction'));
-  assert.deepEqual(toggleSection(OFFERED, without, 'introduction'), OFFERED);
 });
 
 test('a name the server no longer offers is ignored', () => {

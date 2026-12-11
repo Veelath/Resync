@@ -149,16 +149,8 @@
 .uf-grid.is-wide { grid-template-columns: minmax(0, 1fr) 400px; }
 .uf-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 /* the confirm step's right column starts level with the paper card, not with the small "Your paper" label above it (17px label + 12px gap) */
-.uf-col-offset { padding-top: 29px; }
 /* Confirm step: the cards beside the preview stay compact and in view while the preview scrolls, so the page itself barely scrolls. */
-.uf-side-compact { gap: 10px; align-self: start; position: sticky; top: 12px; }
-.uf-side-compact .uf-outline { max-height: 104px; }   /* about three sections; the rest scroll inside the card */
-.uf-side-compact .uf-outline li { padding: 5px 0; font-size: 13px; }
-.uf-side-compact .uf-outline + p { font-size: 12px; }
 /* The scan summary as a 2 x 2 grid: four short facts in two rows instead of four. */
-.uf-side-compact .uf-rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
-.uf-side-compact .uf-row { flex-direction: column; gap: 0; padding: 4px 0; font-size: 12px; }
-.uf-side-compact .uf-row b { text-align: left; font-size: 13px; }
 .uf-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
 .uf-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
@@ -294,8 +286,6 @@
 
 @media (max-width: 1000px) {
   .uf-grid, .uf-grid.is-wide { grid-template-columns: minmax(0, 1fr); }
-  .uf-col-offset { padding-top: 0; }
-  .uf-side-compact { position: static; }
   .uf-stp { flex-wrap: wrap; gap: 14px; padding: 16px; }
   .uf-cn { display: none; }
   .uf-si .uf-st { display: none; }
@@ -363,12 +353,42 @@
 .uf-pages-host .docx-wrapper { background: transparent !important; padding: 12px 0 !important; }
 .uf-pages-host .docx-wrapper > section.docx { box-shadow: 0 1px 8px rgba(11, 15, 61, 0.18); margin-bottom: 12px !important; }
 
-.uf-outline { list-style: none; margin: 0; padding: 0; max-height: clamp(120px, calc(100vh - 560px), 300px); overflow-y: auto; }
-.uf-outline li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid #eeedfb; font-size: 13.5px; }
+.uf-outline { list-style: none; margin: 0; padding: 0; max-height: clamp(140px, calc(100vh - 460px), 360px); overflow-y: auto; }
+.uf-outline li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #eeedfb; font-size: 13.5px; }
 .uf-outline li:first-child { border-top: 0; }
-.uf-outline-n { display: flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; border-radius: 8px; background: #eeedff; color: var(--uf-brand); font-size: 12px; font-weight: 800; }
+.uf-outline li.is-left-out { color: var(--uf-muted); }
 .uf-outline-name { flex: 1; min-width: 0; font-weight: 700; text-transform: capitalize; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
+.uf-outline-note { flex: none; font-size: 11.5px; }
+.uf-template-scroll { display: flex; flex-direction: column; gap: 16px; }
+/* Steps 1 and 3 stay still on a desktop screen: only what is inside their boxes scrolls. */
+@media (min-width: 1001px) and (min-height: 480px) {
+  .uf.is-still { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  .uf.is-still > nav { flex: none; }
+  .uf.is-still > .uf-wrap { flex: 1; min-height: 0; padding-top: 16px; padding-bottom: 16px; gap: 14px; }
+  .uf.is-still .uf-stp { flex: none; }
+  .uf.is-still .uf-confirm { flex: 1; min-height: 0; }
+  .uf.is-still .uf-confirm > .uf-grid { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .uf.is-still .uf-confirm .uf-col { min-height: 0; }
+  .uf.is-still .uf-paper { flex: 1; min-height: 0 !important; display: flex; flex-direction: column; }
+  .uf.is-still .confirm-docx-scroll { flex: 1; min-height: 0; height: auto !important; }
+  .uf.is-still .uf-actionbar { position: static; flex: none; max-width: none; padding: 0; background: none; }
+  .uf.is-still .uf-confirm-side > .uf-card { flex: none; }
+  .uf.is-still .uf-confirm-side > .uf-confirm-sections { flex: 1; min-height: 0; overflow-y: auto; }
+  .uf.is-still .uf-confirm-sections .uf-outline { flex: 1; min-height: 72px; max-height: none; }
+  .uf.is-still .uf-template { flex: 1; min-height: 0; gap: 14px; }
+  .uf.is-still .uf-template > .uf-actions { flex: none; }
+  .uf.is-still .uf-template > .uf-grid { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .uf.is-still .uf-template .uf-col { min-height: 0; gap: 14px; }
+  .uf.is-still .uf-template-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+  .uf.is-still .uf-template-scroll > * { flex: none; }
+  .uf.is-still .uf-template-scroll > .uf-template-card { flex: 1 0 auto; padding: 16px !important; gap: 10px !important; }
+  .uf.is-still .uf-template-card .uf-dz { flex: 1; min-height: 96px; padding-top: 10px; padding-bottom: 10px; gap: 4px; justify-content: center; }
+  .uf.is-still .uf-template-side { overflow-y: auto; }
+  .uf.is-still .uf-template-side > * { flex: none; }
+  .uf.is-still .uf-template-side > .uf-card { padding: 11px 18px !important; gap: 8px !important; }
+  .uf.is-still .uf-template-side .uf-row { padding: 3px 0; }
+}
+.uf-textlink { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--uf-brand); text-decoration: underline; cursor: pointer; }
 .uf-ok-note { padding: 14px 16px; border-radius: 14px; background: #e3f8ef; border: 1px solid #b6ecd3; color: #0b6b4b; font-size: 14px; font-weight: 600; }
 
 /* Loading state for the document preview */
@@ -393,3 +413,11 @@
 @media (prefers-reduced-motion: reduce) { .uf-scanbar-spin { animation: none; } }
 
 .uf-paper:focus-visible { outline: 3px solid #2b25c8; outline-offset: 3px; }
+
+/* Before a scan: the score areas that have nothing to compare among the chosen sections. */
+.uf-areas { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; border: 1px solid #dad8f2; background: #f4f3fe; border-radius: 10px; padding: 8px 10px; font-size: 12.5px; line-height: 1.4; color: #4d4a78; }
+.uf-areas p { margin: 0; flex: 1; min-width: 150px; }
+.uf-areas b { color: #0b0a2e; }
+.uf-areas-add { flex: none; border: 0; background: var(--uf-brand); color: #fff; border-radius: 999px; padding: 5px 12px; font: inherit; font-weight: 700; cursor: pointer; }
+.uf-areas-add span { text-transform: capitalize; }
+.uf-areas-add:disabled { opacity: .6; cursor: default; }

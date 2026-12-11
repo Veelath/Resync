@@ -10,7 +10,22 @@ export interface DimensionFailure { order: number | null; section_a: string; sec
 export interface CheckCount { items: number; passed: number; /** Points earned by these checks: 1 for a pass, partial credit for a failed one. Missing in older reports. */ credit?: number; /** Far-apart only: how many pairs were compared, and how many role groups they make (each group is one check). */ pairs?: number; groups?: number }
 /** Every check is worth one point. */
 export interface CheckPoints { perfect: number; partial: number; zero: number; earned: number; total: number }
-export type DimensionBreakdown = Record<DimensionName, { score: number | 'N/A'; items?: number; passed?: number; /** True when flow and chapter checks are weighed as two halves; with too few checks they are pooled. */ halves?: boolean; flow?: CheckCount; cross?: CheckCount; points?: CheckPoints; /** 'balanced' = flow and chapters each count half; otherwise only one kind of check existed. */ basis?: 'balanced' | 'flow_only' | 'chapters_only' | 'points_over_checks' | 'fixed_cost' | null; /** A kind of check had fewer than 3 checks, so one check moves this score a lot. */ limited?: boolean; /** Checks that rest on the model's rating alone because the AI review did not finish. */ estimated?: number; failures?: DimensionFailure[]; /** Why the category is N/A, e.g. "Not applicable: no numerical data". */ na_reason?: string; baseline?: number | null; penalty: number; issues?: number; pairs?: number; deductions?: DimensionDeduction[] }>;
+export interface ProofFinding { part: string; severity: string; section_a: string; section_b: string; what?: string; rationale?: string | null; /** The published source behind comparing these two, or that it is Resync's own rule. */ basis?: string | null; within?: string | null; searched?: string[]; quotes: { section: string; quote: string }[] }
+export interface HeldFinding { part: string; section_a: string; section_b: string; section?: string | null; quote?: string | null; what?: string | null; reason: string }
+
+export interface AreaReview { status: string; comparisons?: { what: string; verdict: 'agree' | 'conflict' | 'unclear'; section_a: string; quote_a: string; section_b: string; quote_b: string }[] }
+
+/** Newer reports only: how far an area's number can be trusted. 'insufficient' and 'incomplete' numbers are model estimates. */
+export interface AreaCoverage { state: 'inconsistency' | 'checked' | 'insufficient' | 'incomplete' | 'partial'; confidence: 'checked' | 'limited' | 'estimate' | 'not_verified'; /** Only a verified area has a number (profile proof_v1). */ verified_only?: boolean; eligible?: number; evaluated?: number; agreements: number; conflicts: number; note: string; /** An estimate that is part of the overall score (profile count_estimates_v1). */ counted?: boolean }
+export type DimensionBreakdown = Record<DimensionName, { coverage?: AreaCoverage; score: number | 'N/A'; items?: number; passed?: number; /** True when flow and chapter checks are weighed as two halves; with too few checks they are pooled. */ halves?: boolean; flow?: CheckCount; cross?: CheckCount; points?: CheckPoints; /** 'balanced' = flow and chapters each count half; otherwise only one kind of check existed. */ basis?: 'balanced' | 'flow_only' | 'chapters_only' | 'points_over_checks' | 'fixed_cost' | 'severity_penalty' | null; /** A kind of check had fewer than 3 checks, so one check moves this score a lot. */ limited?: boolean; /** Checks that rest on the model's rating alone because the AI review did not finish. */ estimated?: number; failures?: DimensionFailure[]; /** Why the category is N/A, e.g. "Not applicable: no numerical data". */ na_reason?: string; baseline?: number | null; penalty: number; issues?: number; pairs?: number; deductions?: DimensionDeduction[] }>;
+export interface RevisionItem { id?: string; quote: string; remaining?: string; note?: string }
+export type RevisionScores = Partial<Record<DimensionName | 'overall', number | 'N/A' | null>>;
+/** What became of the previous version's findings. A locked report holds only counts and scores. */
+export interface RevisionRecord {
+  scores: { before: RevisionScores; after: RevisionScores }; locked?: boolean; counts?: Record<string, number>;
+  resolved?: RevisionItem[]; partial?: RevisionItem[]; unresolved?: RevisionItem[]; introduced?: RevisionItem[];
+  newly_found?: RevisionItem[]; not_verified?: RevisionItem[]; not_rechecked?: RevisionItem[];
+}
 export type PairScores = Record<DimensionKey | 'overall_coherence', number | null>;
 
 /** How one check (a pair judged for one category) earned its point. See docs/SCORING.md in the backend. */
@@ -66,6 +81,8 @@ export interface PairingInfo {
   compared_text: string;
   sections_compared: { name: string; role: string }[];
   excluded_sections: { name: string; reason: string }[];
+  /** How many sections that could have been compared were left out by the person's choice (for example by a template). */
+  sections_not_scanned_count?: number;
   pairs_compared: number;
   pairs_by_type: Record<string, number>;
   pairs_not_compared: { section_a: string; section_b: string; reason: string }[];
@@ -185,6 +202,8 @@ export interface V7ScanResponse {
   /** Set when the paper had no usual headings, saying how it was split into sections. */
   structure_note?: string | null;
   rescan_unchanged?: boolean;
+  /** Newer servers, when this paper is a revised version of an earlier scan. */
+  revision?: RevisionRecord;
   dimension_breakdown?: DimensionBreakdown;
   /** How the pairs were chosen (Phase 1) and how the points were given (Phase 2). Missing in older reports. */
   pairing?: PairingInfo;
@@ -196,7 +215,7 @@ export interface V7ScanResponse {
   inconsistencies_found: number;
   inconsistencies: V7Inconsistency[];
   recommendations: V7Recommendation[];
-  ai_synthesis: { summary: string | null; strongest_pair: PairPointer | null; weakest_pair: PairPointer | null; review_status?: { status: 'complete' | 'partial' | 'daily_limit'; unreviewed: number; /** complete: every weak pair was AI-reviewed. degraded: some were not. incomplete: under half were, so the score is an ML-only estimate. Missing in older reports. */ analysis?: 'complete' | 'degraded' | 'incomplete'; basis?: 'ai_verified' | 'mixed' | 'ml_estimate'; reviewed?: number; needs_review?: number; whole_paper_check?: 'ran' | 'skipped'; unverified?: number } };
+  ai_synthesis: { summary: string | null; strongest_pair: PairPointer | null; weakest_pair: PairPointer | null; review_status?: { /** Per area (keyed by the part's internal name): what the review compared, with both quotes. Empty in a locked preview. */ area_review?: Record<string, AreaReview>; /** What each charge rests on, and findings held back without points (profile proof_v1). */ proof?: ProofFinding[]; to_check?: HeldFinding[]; status: 'complete' | 'partial' | 'daily_limit'; unreviewed: number; /** complete: every weak pair was AI-reviewed. degraded: some were not. incomplete: under half were, so the score is an ML-only estimate. Missing in older reports. */ analysis?: 'complete' | 'degraded' | 'incomplete'; basis?: 'ai_verified' | 'mixed' | 'ml_estimate'; reviewed?: number; needs_review?: number; whole_paper_check?: 'ran' | 'skipped'; unverified?: number } };
   citations_audited: number;
   citations: CitationReport[];
   score_breakdown: {

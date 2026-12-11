@@ -3,7 +3,7 @@ import React from 'react';
 import { LockKeyhole } from 'lucide-react';
 import { matchedRecommendations, recommendationRanges } from './highlights';
 import { inconsistencyTone, severityOf, severityTones } from './RecommendationsList';
-import { isListLine, isSubheading, leadLabel, manuscriptBlocks, sectionHeading } from '../../lib/manuscriptBlocks';
+import { hasTableHeader, isListLine, isSubheading, leadLabel, manuscriptBlocks, sectionHeading } from '../../lib/manuscriptBlocks';
 import './manuscript.css';
 
 export function AlignmentLegend() {
@@ -22,6 +22,19 @@ export function AlignmentLegend() {
 function PaperHeading({ name }: { name: string }) {
   const chapter = name.match(/^(chapter\s+(?:[ivxlcdm]+|\d+))\b[\s:.-]*(.*)$/i);
   return <h2 tabIndex={-1} className="manuscript-heading">{chapter ? <><span className="block">{chapter[1]}</span>{chapter[2] && <span className="block">{chapter[2]}</span>}</> : name}</h2>;
+}
+
+/** A table of the paper, drawn as rows and columns. A row that repeats one longer text in every column was a single merged cell. */
+function PaperTable({ rows }: { rows: string[][]; key?: number }) {
+  if (!rows.some(row => row.some(cell => cell.trim()))) return null;
+  const header = hasTableHeader(rows);
+  return <div className="manuscript-table-wrap"><table className="manuscript-table"><tbody>
+    {rows.map((row, rowIndex) => {
+      const merged = row.length > 1 && row[0].length > 12 && row.every(cell => cell === row[0]);
+      const Cell = header && rowIndex === 0 ? 'th' : 'td';
+      return <tr key={rowIndex}>{(merged ? row.slice(0, 1) : row).map((cell, column) => <Cell key={column} colSpan={merged ? row.length : undefined}>{cell}</Cell>)}</tr>;
+    })}
+  </tbody></table></div>;
 }
 
 export function ManuscriptSections({ result, onHighlight, locked, unlockControl, revealed }: { result: V7ScanResponse; onHighlight?: (id: string, pair: number) => void; locked?: boolean; unlockControl?: React.ReactNode; revealed?: boolean }) {
@@ -66,8 +79,9 @@ export function ManuscriptSections({ result, onHighlight, locked, unlockControl,
             const cells = lines[line][0].split(' | ');
             let tableEnd = line;
             if (cells.length > 1) while (tableEnd < lines.length && lines[tableEnd][0].split(' | ').length === cells.length && (tableEnd === line || lines[tableEnd].index! - (lines[tableEnd - 1].index! + lines[tableEnd - 1][0].length) <= 2)) tableEnd++;
-            if (tableEnd - line >= 2) {
-              line = tableEnd;   // table rows are not shown in the report; the text around them is
+            if (tableEnd - line >= 2) {   // a report without table data: the rows are the "a | b" lines of its text
+              rendered.push(<PaperTable key={line} rows={lines.slice(line, tableEnd).map(item => item[0].trim().split(' | '))} />);
+              line = tableEnd;
               continue;
             }
             let end = line;
@@ -101,7 +115,7 @@ export function ManuscriptSections({ result, onHighlight, locked, unlockControl,
           };
           return blocks.map((block, blockIndex) => {
             if (block.type === 'paragraph') return <React.Fragment key={blockIndex}>{renderParagraphs(block.text, locate(block.text))}</React.Fragment>;
-            return null;   // a table block is not shown in the report
+            return <PaperTable key={blockIndex} rows={block.rows} />;
           });
         })()}
       </section>;

@@ -6,7 +6,7 @@ import type { RecommendationCategory } from './categoryColors';
 import { plainText } from './helpers';
 import type { Placement } from '../../lib/sectionNavigation';
 import { cardHeading, sectionDisplayName, severityRank, usablePair, type Sections } from './recommendationPresentation';
-import { costText, lostSummary, lostText, missingLinkPoints, pairCosts, weakAreas } from './traceability';
+import { costText, lostText, missingLinkPoints, pairCosts, weakAreas } from './traceability';
 import { manuscriptPosition } from './recommendationPresentation';
 
 export interface RecommendationItem {
@@ -307,10 +307,8 @@ export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscrip
     ...linksWithoutAdvice.map(pair => ({ kind: 'link' as const, pair, at: manuscriptPosition(pair, [], sections) })),
   ].sort((a, b) => mode === 'issues' ? a.at - b.at : 0);
   const total = ordered.length;
-  const summary = mode === 'issues' ? lostSummary(pairs, scoreBreakdown) : null;
   const costOf = (pair: ManuscriptFlowPair) => costText(pairCosts(pair, pairs, scoreBreakdown));
   return <div className="space-y-3">
-    {summary && total > 0 && <p role="note" className="rounded-xl bg-[#fff8e6] px-3.5 py-2.5 text-[12.5px] font-semibold leading-snug text-amber-900">{summary.text}</p>}
     {ordered.map((entry, index) => entry.kind === 'link'
       ? <Fragment key={`link-${entry.pair.order}`}><MissingLinkCard pair={entry.pair} sections={sections} onShowPlacement={onShowPlacement} cost={costOf(entry.pair)}
           number={mode === 'issues' && total > 1 ? index + 1 : undefined} total={mode === 'issues' && total > 1 ? total : undefined} /></Fragment>

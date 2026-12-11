@@ -15,7 +15,9 @@ import { ProblemDialog } from './ProblemDialog';
 import { keepManuscriptFile, tagManuscriptFile } from '../lib/manuscriptFile';
 import { canShowWordPreview } from '../lib/docxPreview';
 import { wordOutlineReady, googleOutlineReady } from '../lib/uploadReadiness';
-import { chosenOutlineSections, chosenSections, enoughSections, offeredSections, selectionToSend, templateSelection } from '../lib/sectionSelection';
+import { chosenSections, enoughSections, offeredSections, selectionToSend, templateSelection } from '../lib/sectionSelection';
+import { areaGaps, recommendedSections } from '../lib/areaCheck';
+import { AreaWarning } from './AreaWarning';
 
 type UploadMode = "file" | "link";
 
@@ -213,17 +215,25 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
   // A document with no research-paper structure is not scanned (a school template can supply its own headings, so it is let through).
   // Which sections the scan reads: those the template keeps (Step 1). null = every section (no template, or it names too few).
   const offered = offeredSections(outline);
-  const selectedSections = useMemo(() => templateSelection(templateChapters, outline), [templateChapters, outline]);
+  // The template only suggests which sections to read (the server matches its headings by meaning when it can); the ticks decide.
+  const suggestedSections = useMemo(() => (!templateChapters.length ? null
+    : outline?.template_sections ?? templateSelection(templateChapters, outline)), [templateChapters, outline]);
+  const pickKey = JSON.stringify([offered, suggestedSections]);   // another paper or template starts from its own suggestion
+  const selectedSections = suggestedSections;
   const chosen = chosenSections(offered, selectedSections);
   const sectionsToSend = selectionToSend(offered, selectedSections);
   const enoughChosen = enoughSections(offered, selectedSections);
+  // Score areas with nothing to compare among the chosen sections: said before the scan, never blocking it.
+  const checked = offered.map(name => ({ name, role: outline?.sections.find(section => section.name === name)?.role }));
+  const gaps = outline && enoughChosen ? areaGaps(checked, chosen) : [];
+  const recommended = gaps.length ? recommendedSections(checked, chosen) : [];
+  // The recommendation goes into the template's last chapter, since the template decides what is scanned. The saved template is untouched.
+  const addToTemplate = (names: string[]) => setTemplateChapters(chapters => chapters.map((chapter, index) =>
+    index === chapters.length - 1 ? { ...chapter, sections: [...chapter.sections, ...names] } : chapter));
   const notAPaper = outline?.looks_like_paper === false && (isUnreadableDocument(outline.paper_problem) || !templateChapters.some(chapter => chapter.sections.length));
   // On the confirm step a problem is also shown as a pop-up, so it cannot be missed below the preview. Closing it keeps the message on the page.
   const [dismissedProblem, setDismissedProblem] = useState<string | null>(null);
   useEffect(() => { setDismissedProblem(null); }, [uploadedFile, link, mode, step]);   // a new document, or coming back to this step, shows its problem again
-  const replaceInputRef = useRef<HTMLInputElement>(null);
-  const [linkDraft, setLinkDraft] = useState("");
-  useEffect(() => { setLinkDraft(link); }, [link, step]);
 
   // A Google Doc is downloaded as a Word file the moment a valid link is in, so a link then behaves exactly like an upload:
   // same preview, same sections, same scan, same highlighted report.
@@ -595,7 +605,6 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
     { n: 1, title: "1. Chapter Template (Optional)", sub: "Attach, edit or use saved headings" },
     { n: 2, title: "2. Upload Manuscript", sub: "Word file or Google Docs link" },
     { n: 3, title: "3. Confirm Document", sub: "Check it is the right file" },
-    { n: 4, title: "4. Coherence Scan", sub: "Then review your report" },
   ];
   const stepName = ["Chapter Template", "Manuscript", "Confirm"][step - 1];
   const hasChapters = templateChapters.some(chapter => chapter.sections.length);
@@ -603,7 +612,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
 
   function removeSource() {
     sourceToken.current.invalidate();
-    setUploadedFile(null); setUploadedPreviewFile(null); setLink(""); setLinkDraft(""); setLinkFile(null); setLinkPreviewFile(null);
+    setUploadedFile(null); setUploadedPreviewFile(null); setLink(""); setLinkFile(null); setLinkPreviewFile(null);
     setOutline(null); setOutlineError(null); setOutlineLoading(false); setDocInfo(null);
     setLinkProblem(null); setLinkState("idle"); setScanError(null); lastScanError = null; clearScanRunError();
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -624,7 +633,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
   if (isScanning) return <div role="status">Sending your manuscript...</div>;
 
   return (
-    <div className="uf upload-motion" style={{ ["--um-brand" as string]: B }}>
+    <div className={`uf upload-motion ${step !== 2 ? "is-still" : ""}`} style={{ ["--um-brand" as string]: B }}>
       <UploadTour open={tourOpen} onStepChange={setStep} onClose={() => setTourOpen(false)} />
       <nav className="sticky top-0 z-50 bg-white/90 backdrop-blur-xl border-b border-[#e6e5f7]">
         <div className="w-full px-6 md:px-10 lg:px-16 h-16 flex items-center justify-between">
@@ -633,25 +642,19 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
             {step > 1 ? `Back to Step ${step - 1}` : "Back"}
           </button>
           <div className="flex items-center gap-2">
-            <span className="uf-pill tabular-nums">Step {step} of 4: {stepName}</span>
+            <span className="uf-pill tabular-nums">Step {step} of 3: {stepName}</span>
           </div>
         </div>
       </nav>
 
       <div className="uf-wrap">
-        {/* Four-step progress */}
+        {/* Three-step progress */}
         <div data-tour="progress" className="uf-card uf-stp" role="list">
           {stepMeta.map((meta, index) => {
-            const state = meta.n === 4 ? "" : step === meta.n ? "is-on" : step > meta.n ? "is-done" : "";
+            const state = step === meta.n ? "is-on" : step > meta.n ? "is-done" : "";
             return (
               <Fragment key={meta.n}>
                 {index > 0 && <div className={`uf-cn ${step > index ? "is-done" : ""}`} />}
-                {meta.n === 4 ? (
-                  <div className="uf-si" role="listitem" style={{ cursor: "default", opacity: 0.8 }}>
-                    <span className="uf-sn">4</span>
-                    <div><b>{meta.title}</b><span className="uf-st">{meta.sub}</span></div>
-                  </div>
-                ) : (
                   <button type="button" role="listitem" className={`uf-si ${state}`} aria-label={`Go to Step ${meta.n}: ${meta.title.slice(3)}`} aria-current={step === meta.n ? "step" : undefined}
                     onClick={() => { if (meta.n < 3 || fileLabel) setStep(meta.n as 1 | 2 | 3); }}>
                     <span className="uf-sn">
@@ -659,29 +662,17 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                     </span>
                     <div><b>{meta.title}</b><span className="uf-st">{meta.sub}</span></div>
                   </button>
-                )}
               </Fragment>
             );
           })}
         </div>
 
         {step === 1 && (
-          <div key="step1" className="um-panel flex flex-col gap-[22px]">
+          <div key="step1" className="um-panel uf-template flex flex-col gap-[22px]">
             {templateDialog && <ProblemDialog title="We could not use this template" message={templateDialog} actionLabel="Choose another file"
               onAction={() => { setTemplateDialog(null); customTemplateInputRef.current?.click(); }} onClose={() => setTemplateDialog(null)} />}
-            <div className="uf-head">
-              <div>
-                <div className="uf-eb">Step 1 · Chapter template (optional)</div>
-                <h1 className="uf-h1">Optional chapter template</h1>
-                <p className="uf-sub">Attach, edit or load a saved template to check that your manuscript follows your school's headings, or skip this step.</p>
-              </div>
-              <div className="uf-actions">
-                {templateNotification && (
-                  <span className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5 animate-fade-in">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-3 h-3 text-emerald-600"><polyline points="20 6 9 17 4 12" /></svg>
-                    {templateNotification}
-                  </span>
-                )}
+            <h1 className="sr-only">Optional chapter template</h1>
+            <div className="uf-actions">
                 <button type="button" onClick={handleSaveTemplate} disabled={!templateChapters.length} className="uf-btn is-ghost is-sm">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z" /><polyline points="17 21 17 13 7 13 7 21" /><polyline points="7 3 7 8 15 8" /></svg>
                   Save template
@@ -695,11 +686,19 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>
                   Clear
                 </button>
-              </div>
+                {templateNotification && (
+                  <span className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5 animate-fade-in">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-3 h-3 text-emerald-600"><polyline points="20 6 9 17 4 12" /></svg>
+                    {templateNotification}
+                  </span>
+                )}
             </div>
 
             <div className="uf-grid">
               <div className="uf-col">
+                <div className="uf-template-scroll">
+                {/* A paper is already uploaded (the person came back from Step 3): what its kept sections cannot compare yet. */}
+                {hasChapters && <AreaWarning gaps={gaps} recommended={recommended} onAdd={addToTemplate} />}
                 {templateChapters.map((ch, cIdx) => (
                   <div key={ch.id} className="p-5 rounded-2xl border border-gray-200 bg-white shadow-sm hover:border-gray-300 transition-all">
                     {/* Chapter header */}
@@ -817,7 +816,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                     </div>
                   </div>
                 ))}
-                <div data-tour="template" className="uf-card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 16 }}>
+                <div data-tour="template" className="uf-card uf-template-card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 16 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
                     <span className="uf-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h4" /></svg></span>
                     <div>
@@ -841,22 +840,12 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                   {customTemplateFile && templateChapters.length > 0 && <button type="button" onClick={() => setViewingTemplate('current')} className="uf-btn is-ghost is-sm" style={{ alignSelf: "flex-start" }}>View uploaded template</button>}
                 </div>
 
-                {savedTemplate && <section aria-label="Your saved template" className="uf-card" style={{ padding: 22, display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 14 }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div className="uf-eb is-muted">Your saved template</div>
-                    <b style={{ display: "block", fontSize: 15.5, overflowWrap: "anywhere" }}>{savedTemplate.fileName ?? "Saved headings"}</b>
-                    <span style={{ fontSize: 13, color: "#6b6890" }}>{savedOn ? `Saved ${savedOn} · ` : ""}{savedTemplate.chapters.length} {savedTemplate.chapters.length === 1 ? "chapter" : "chapters"} · {savedSections} {savedSections === 1 ? "section" : "sections"} · kept in this browser</span>
-                  </div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    <button type="button" onClick={() => setViewingTemplate('saved')} className="uf-btn is-ghost is-sm">View</button>
-                    <button type="button" onClick={handleUseSavedTemplate} className="uf-btn is-ghost is-sm">Use this template</button>
-                    <button type="button" onClick={handleDeleteSavedTemplate} className="uf-btn is-ghost is-danger is-sm">Delete</button>
-                  </div>
-                </section>}
                 {viewingTemplate === 'current' && customTemplateFile && <TemplateViewer name={customTemplateFile.name} detail="The template attached to this scan"
                   file={customTemplateFile} onClose={() => setViewingTemplate(null)} />}
                 {viewingTemplate === 'saved' && savedTemplate && <TemplateViewer name={savedTemplate.fileName ?? "Saved template"} detail={savedOn ? `Saved ${savedOn} in this browser` : "Saved in this browser"}
                   file={savedTemplateFile} onClose={() => setViewingTemplate(null)} />}
+
+                </div>
 
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
                   <button type="button" onClick={() => { handleResetTemplate(); setStep(2); }} className="uf-btn is-ghost is-lg" style={{ padding: "0 26px" }}>Skip, use detected headings</button>
@@ -867,24 +856,27 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                 </div>
               </div>
 
-              <div className="uf-col um-stagger">
+              <div className="uf-col um-stagger uf-template-side">
                 <div className="uf-card" style={{ padding: 22 }}>
                   <div className="uf-eb is-muted">Scan configuration</div>
                   <div style={{ fontSize: 19, fontWeight: 800, margin: "8px 0 6px" }}>Template summary</div>
                   <div className="uf-rows">
-                    <div className="uf-row"><span>Template</span><b style={{ color: "#2b25c8" }}>{hasChapters ? "Custom" : "Auto-detect"}</b></div>
                     <div className="uf-row"><span>Chapters</span><b>{templateChapters.length} {templateChapters.length === 1 ? "chapter" : "chapters"}</b></div>
                     <div className="uf-row"><span>Total sections</span><b>{templateToc?.length ?? 0} headings</b></div>
-                    <div className="uf-row"><span>Scan preview</span><b style={{ color: "#0b9f6e" }}>Free</b></div>
                   </div>
                 </div>
-                <div className="uf-tip">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5 shrink-0" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 00-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0012 2z" /></svg>
-                  <div>
-                    <b>Template tip</b>
-                    {hasChapters ? "Click a heading pill to rename it. Your manuscript must have most of these headings to be scanned." : "No template selected. Resync will detect sections from your manuscript."}
+                {savedTemplate && <section aria-label="Your saved template" className="uf-card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 12 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="uf-eb is-muted">Your saved template</div>
+                    <b style={{ display: "block", fontSize: 15.5, overflowWrap: "anywhere" }}>{savedTemplate.fileName ?? "Saved headings"}</b>
+                    <span style={{ fontSize: 13, color: "#6b6890" }}>{savedOn ? `Saved ${savedOn} · ` : ""}{savedTemplate.chapters.length} {savedTemplate.chapters.length === 1 ? "chapter" : "chapters"} · {savedSections} {savedSections === 1 ? "section" : "sections"} · kept in this browser</span>
                   </div>
-                </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                    <button type="button" onClick={handleUseSavedTemplate} className="uf-btn is-ghost is-sm" style={{ gridColumn: "1 / -1", justifyContent: "center" }}>Use this template</button>
+                    <button type="button" onClick={() => setViewingTemplate('saved')} className="uf-btn is-ghost is-sm" style={{ justifyContent: "center" }}>View</button>
+                    <button type="button" onClick={handleDeleteSavedTemplate} className="uf-btn is-ghost is-danger is-sm" style={{ justifyContent: "center" }}>Delete</button>
+                  </div>
+                </section>}
               </div>
             </div>
           </div>
@@ -892,16 +884,11 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
 
         {step === 2 && (
           <div key="step2" className="um-panel flex flex-col gap-[22px]">
-            <div>
-              <div className="uf-eb">Step 2 · Manuscript intake</div>
-              <h1 className="uf-h1">Upload manuscript</h1>
-              <p className="uf-sub">Upload a Word document or add a Google Docs link. If you added a template in Step 1, Resync checks that your manuscript follows it. The score is worked out the same way with or without one.</p>
-            </div>
+            <h1 className="sr-only">Upload manuscript</h1>
 
             <div className="uf-grid">
               <div className="uf-col" style={{ gap: 14 }}>
                 <div data-tour="source" className="uf-col" style={{ gap: 14 }}>
-                  <div className="uf-eb is-muted">Manuscript source</div>
                   <div className="uf-src">
                     {([
                       ["file", "Upload Word file", ".docx · max 25 MB", "M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8"],
@@ -977,10 +964,6 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
               </div>
 
               <div className="uf-col um-stagger" style={{ gap: 12 }}>
-                <div className="uf-prep">
-                  <div className="uf-eb">Scan preparation</div>
-                  <div>Clear chapter headings help Resync check cross-chapter coherence.</div>
-                </div>
                 {[
                   ["1", "Chapter template (optional)", "In Step 1, attach, edit or load saved headings. You can skip to use detected headings."],
                   ["2", "Upload manuscript", ".docx under 25 MB, or a Google Docs link set to “Anyone with the link can view”."],
@@ -997,36 +980,13 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
         )}
 
         {step === 3 && (
-          <div key="step3" className="um-panel flex flex-col gap-5">
-            <div className="uf-head">
-              <div>
-                <div className="uf-eb">Step 3 · Confirm document</div>
-                <h1 className="uf-h1">Is this the right document?</h1>
-              </div>
-              <div className="uf-toggle" role="group" aria-label="Manuscript source">
-                <button type="button" className={mode === "file" ? "is-on" : ""} onClick={() => { setMode("file"); if (!uploadedFile) setStep(2); }} aria-pressed={mode === "file"}>Word file</button>
-                <button type="button" className={mode === "link" ? "is-on" : ""} onClick={() => { setMode("link"); if (!link.trim()) setStep(2); }} aria-pressed={mode === "link"}>Google Docs link</button>
-              </div>
-            </div>
-
+          <div key="step3" className="um-panel uf-confirm flex flex-col gap-5">
+            <h1 className="sr-only">Is this the right document?</h1>
             <div className="uf-grid is-wide">
               <div className="uf-col" style={{ gap: 12 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <div className="uf-eb is-muted">{mode === "file" ? "Your paper" : "Your Google Doc"}</div>
-                </div>
-
-                  <div className="uf-paper" style={canShowWordPreview(previewFile, previewFailed) && !(sectionsToSend && outline) ? { height: "auto", minHeight: 320, padding: 10, overflow: "clip" } : { height: "auto", minHeight: 260, maxHeight: "calc(100vh - 260px)", overflow: "auto" }} role={canShowWordPreview(previewFile, previewFailed) && !(sectionsToSend && outline) ? undefined : "region"} tabIndex={canShowWordPreview(previewFile, previewFailed) && !(sectionsToSend && outline) ? undefined : 0} aria-label={canShowWordPreview(previewFile, previewFailed) && !(sectionsToSend && outline) ? undefined : "Simplified document preview"}>
-                    {sectionsToSend && outline ? (
-                      <div data-testid="selected-sections-preview">
-                        <b>Preview of the {chosen.length === 1 ? "section" : "sections"} you chose</b>
-                        {chosenOutlineSections<ManuscriptOutline["sections"][number]>(outline.sections, offered, selectedSections).map((section, index) => (
-                          <div key={`${section.name}-${index}`}>
-                            <h3 style={{ textTransform: "capitalize" }}>{section.label || section.name}</h3>
-                            {previewParagraphs(section.excerpt ?? []).map((paragraph, at) => <p key={at}>{paragraph}</p>)}
-                          </div>
-                        ))}
-                      </div>
-                    ) : canShowWordPreview(previewFile, previewFailed) && previewFile ? (
+                  <div className="uf-paper" style={canShowWordPreview(previewFile, previewFailed) ? { height: "auto", minHeight: 320, padding: 10, overflow: "clip" } : { height: "auto", minHeight: 260, maxHeight: "calc(100vh - 260px)", overflow: "auto" }} role={canShowWordPreview(previewFile, previewFailed) ? undefined : "region"} tabIndex={canShowWordPreview(previewFile, previewFailed) ? undefined : 0} aria-label={canShowWordPreview(previewFile, previewFailed) ? undefined : "Simplified document preview"}>
+                    {/* The preview is the uploaded file itself and takes no part in choosing sections: that is done in the template (Step 1). */}
+                    {canShowWordPreview(previewFile, previewFailed) && previewFile ? (
                       <DocxPreview file={previewFile} onFailed={() => setPreviewFailed(previewFile)} />
                     ) : linkState === "loading" || outlineLoading ? (
                       <div className="uf-loading" role="status" aria-live="polite">
@@ -1055,87 +1015,57 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                       <p style={{ color: "#514d72" }}><b>Simplified preview</b><br />{outlineError ?? "We could not read a preview of this document, but it can still be scanned. Check the name on the right."}</p>
                     )}
                   </div>
+            <div className="uf-actionbar">
+              <button type="button" onClick={() => setStep(2)} disabled={isScanning} className="uf-btn is-ghost is-lg" style={{ padding: "0 26px" }}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="w-4 h-4" aria-hidden="true"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>
+                Choose a different document
+              </button>
+              <button type="button" onClick={handleScan} disabled={isScanning || notAPaper || !enoughChosen || (mode === "file" ? !uploadedFile || !wordOutlineReady(outlineLoading, outlineError, !!outline) : !link.trim() || !googleOutlineReady(linkState, outlineLoading, outlineError, !!outline))} className="uf-btn is-lg is-grow um-cta">
+                {isScanning ? "Scanning manuscript…" : gaps.length ? "Scan anyway" : "Yes, run coherence scan"}
+                {!isScanning && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" className="w-4 h-4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>}
+              </button>
+            </div>
               </div>
 
-              <div className="uf-col uf-col-offset uf-side-compact">
-                <div className="uf-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
-                  <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                    <span className="uf-ic" style={{ width: 44, height: 44, borderRadius: 12, flex: "none" }}>
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-7 h-7" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M16 13H8M16 17H8" /></svg>
-                    </span>
-                    <div style={{ minWidth: 0 }}>
-                      <b style={{ fontSize: 16.5, wordBreak: "break-word" }}>{fileLabel || "No document chosen"}</b>
-                      <div style={{ fontSize: 11.5, color: "#6b6890", fontFamily: "ui-monospace, monospace" }}>
-                        {activeFile ? `${mode === "link" ? "Google Doc · " : ""}${formatBytes(activeFile.size)}${(outline?.words ?? docInfo?.words) ? ` · ~${(outline?.words ?? docInfo?.words ?? 0).toLocaleString("en-US")} words` : ""}` : mode === "link" ? "Google Docs link" : ""}
-                      </div>
-                    </div>
+              <div className="uf-col uf-confirm-side">
+                <div className="uf-card" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div className="uf-eb is-muted">Scan summary</div>
+                  <div className="uf-rows" style={{ marginTop: 0 }}>
+                    <div className="uf-row"><span>Document</span><b style={{ minWidth: 0, overflowWrap: "anywhere" }}>{fileLabel || "No document chosen"}</b></div>
+                    <div className="uf-row"><span>Full report unlock</span><b>{firstScanFree ? "Free (your first scan)" : "1 credit"}</b></div>
+                    <div className="uf-row"><span>Your credits</span><b>{creditBalance ?? "—"}</b></div>
+                  </div>
                   </div>
 
-                  <div style={{ display: "flex", gap: 8 }}>
-                  <button type="button" aria-label={mode === "file" ? "Cancel and remove this file" : "Cancel and remove this link"} onClick={removeSource} className="uf-btn is-ghost is-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700" style={{ flex: 1 }}>Cancel</button>
-                  {mode === "file" ? (
-                    <>
-                      <button type="button" className="uf-btn is-ghost is-sm" style={{ flex: 1 }} disabled={isScanning} onClick={() => replaceInputRef.current?.click()}>
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="w-4 h-4" aria-hidden="true"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>
-                        Replace file
-                      </button>
-                      <input ref={replaceInputRef} type="file" accept={WORD_ACCEPT} className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) acceptManuscriptFile(f); e.target.value = ""; }} />
-                    </>
-                  ) : (
-                    <div className="uf-fld">
-                      <span className="uf-lab">Edit the link</span>
-                      <span className="uf-inp">
-                        <input type="url" aria-label="Google Docs link" value={linkDraft} onChange={e => setLinkDraft(e.target.value)} placeholder="https://docs.google.com/document/d/…" />
-                      </span>
-                      <button type="button" className="uf-btn is-ghost is-sm" disabled={isScanning || !linkDraft.trim() || linkDraft.trim() === link.trim()}
-                        onClick={() => {
-                          if (!linkDraft.includes("docs.google.com")) { setScanError("Please provide a valid Google Docs link."); return; }
-                          setScanError(null); setOutline(null); setOutlineError(null); setLink(linkDraft.trim());
-                        }}>Update link</button>
-                    </div>
-                  )}
-                  </div>
-                </div>
-
-                <div className="uf-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
+                <div className="uf-card uf-confirm-sections" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 8 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div className="uf-eb is-muted">Sections to scan</div>
-                    {outline && <span className="uf-pill" data-testid="sections-count">{chosen.length} of {offered.length} {offered.length === 1 ? "section" : "sections"}</span>}
+                    {!!offered.length && <span className="uf-pill" data-testid="sections-count">{sectionsToSend ? `${chosen.length} of ${offered.length}` : `All ${offered.length}`}</span>}
                   </div>
                   {outlineLoading ? (
                     <p style={{ margin: 0, fontSize: 13.5, color: "#6b6890" }}>Finding the sections the scan will compare…</p>
                   ) : outline ? (
                     <>
-                      <p style={{ margin: 0, fontSize: 13, color: "#4d4a78" }}>
-                        {sectionsToSend ? "These come from your template. Only they are previewed, scanned and reported." : hasChapters ? "Your template names too few sections of this paper, so every section is scanned." : "No template, so every section is scanned. To scan only some sections, keep just those in the template."}
-                      </p>
-                      <ol className="uf-outline" role="list" aria-label="Sections to scan">
-                        {chosen.map((name, index) => (
-                          <li key={`${name}-${index}`}><span className="uf-outline-n">{index + 1}</span><span className="uf-outline-name">{name}</span></li>
+                      <AreaWarning gaps={gaps} recommended={recommended} onAdd={addToTemplate} disabled={isScanning} />
+                      <ol className="uf-outline" role="list" aria-label="Sections to scan" tabIndex={0}>
+                        {offered.map((name, index) => (
+                          <li key={`${name}-${index}`} className={chosen.includes(name) ? undefined : "is-left-out"}>
+                            <span className="uf-outline-name">{name}</span>
+                            {!chosen.includes(name) && <span className="uf-outline-note">Not scanned</span>}
+                          </li>
                         ))}
                       </ol>
-                      <button type="button" className="uf-btn is-ghost is-sm" disabled={isScanning} style={{ alignSelf: "flex-start" }} onClick={() => setStep(1)}>Change in the template</button>
+                      {hasChapters && !!offered.length && !suggestedSections && <p style={{ margin: 0, fontSize: 13, color: "#4d4a78" }}>
+                        Your template names too few sections of this paper, so every section is scanned.
+                      </p>}
                       {!enoughChosen && <p role="alert" style={{ margin: 0, fontSize: 12.5, color: "#8f1d36", fontWeight: 600 }}>At least two sections are needed. A score is how well sections agree with each other.</p>}
-                      {outline.structure !== "headings" && (
-                        <p style={{ margin: 0, fontSize: 12.5, color: "#8a5a12" }}>
-                          {outline.structure === "split" ? "No headings found, so the scan will read it in equal parts." : "Headings were found by their shape, not their name."}
-                        </p>
-                      )}
+                      {outline.structure !== "headings" && <p style={{ margin: 0, fontSize: 12.5, color: "#8a5a12" }}>
+                        {outline.structure === "split" ? "No headings found, so the scan will read it in equal parts." : "Headings were found by their shape, not their name."}
+                      </p>}
                     </>
                   ) : (
                     <p style={{ margin: 0, fontSize: 13.5, color: "#6b6890" }}>{mode === "link" && outlineError ? outlineError : "The sections will be found when the scan starts."}</p>
                   )}
-                </div>
-
-                <div className="uf-card" style={{ padding: 16 }}>
-                  <div className="uf-eb is-muted">Scan summary</div>
-                  <div className="uf-rows" style={{ borderTop: 0, marginTop: 4 }}>
-                    <div className="uf-row"><span>Sections scanned</span><b data-testid="summary-sections">{offered.length ? (sectionsToSend ? `${chosen.length} of ${offered.length}` : "All") : "Auto-detect"}</b></div>
-                    <div className="uf-row"><span>Chapter template</span><b style={{ color: "#2b25c8" }}>{hasChapters ? "Custom" : "Auto-detect"}</b></div>
-                    <div className="uf-row"><span>Scan preview</span><b style={{ color: "#0b9f6e" }}>Free</b></div>
-                    <div className="uf-row"><span>Full report unlock</span><b>{firstScanFree ? "Free (your first scan)" : "1 credit"}</b></div>
-                    <div className="uf-row"><span>Your credits</span><b>{creditBalance ?? "—"}</b></div>
-                  </div>
                 </div>
               </div>
             </div>
@@ -1149,16 +1079,6 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
               return <ProblemDialog title={title} message={problem} actionLabel={refused ? "OK" : "Choose a different document"}
                 onAction={() => { setDismissedProblem(problem); if (!refused) setStep(2); }} onClose={() => setDismissedProblem(problem)} />;
             })()}
-            <div className="uf-actionbar">
-              <button type="button" onClick={() => setStep(2)} disabled={isScanning} className="uf-btn is-ghost is-lg" style={{ padding: "0 26px" }}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="w-4 h-4" aria-hidden="true"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>
-                Choose a different document
-              </button>
-              <button type="button" onClick={handleScan} disabled={isScanning || notAPaper || !enoughChosen || (mode === "file" ? !uploadedFile || !wordOutlineReady(outlineLoading, outlineError, !!outline) : !link.trim() || !googleOutlineReady(linkState, outlineLoading, outlineError, !!outline))} className="uf-btn is-lg is-grow um-cta">
-                {isScanning ? "Scanning manuscript…" : "Yes, run coherence scan"}
-                {!isScanning && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" className="w-4 h-4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>}
-              </button>
-            </div>
           </div>
         )}
       </div>

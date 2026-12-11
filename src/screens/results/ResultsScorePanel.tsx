@@ -4,7 +4,8 @@ import { categoryColors } from './categoryColors';
 import { PartTooltip, formatPercent } from './PartTooltip';
 import { ScoreExplainer } from './ScoreExplainer';
 import { OverallExplainer } from './OverallExplainer';
-import { hasNoScore, scoringVersionNote } from './traceability';
+import { REVIEW_PART } from './ScanProof';
+import { hasNoScore, scoringVersionNote, coverageLabel, isEstimate, naLabel, areasChecked } from './traceability';
 import type { Placement } from '../../lib/sectionNavigation';
 import { sectionDisplayName, usablePair, severityRank } from './recommendationPresentation';
 import { titleCase } from '../../lib/manuscriptBlocks';
@@ -63,25 +64,10 @@ export function ResultsScorePanel({ result, large = false, items = [], linkedIds
   const open = DIMENSIONS.find(dimension => dimension.name === openName) ?? null;
   // Weak pairs the AI review could not judge (severity is null, not just missing from an older report).
   const unreviewed = result.manuscript_flow.filter(pair => pair.severity === null && pair.scores.overall_coherence != null).length;
-  /** The one plain line on a card: what in this area lost points, named. The full calculation is in the card's pop-up. */
-  const nameOf = (name: string) => titleCase(sectionDisplayName(name, result.manuscript_sections ?? []));
-  const cardLine = (entry: DimensionBreakdown[DimensionName]) => {
-    if (entry.items == null || entry.passed == null) return null;
-    const failures = entry.failures ?? [];
-    if (!failures.length) return entry.items === entry.passed ? 'No problems found' : `${entry.items - entry.passed} to improve`;
-    // the most important first: a disagreement, then a missing link, then a check the AI could not finish (not the student's to fix)
-    // older reports name a missing link only by its reason, newer ones by its rule as well
-    const rank = (failure: typeof failures[number]) => failure.reason === 'contradiction' ? 0 : failure.reason === 'loose_link' || failure.rule === 'loose_link' ? 1 : 2;
-    // Short and countable; which parts, and why, is in the card's pop-up and in "To fix".
-    const count = (r: number) => failures.filter(failure => rank(failure) === r).length;
-    const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-    const parts = [
-      count(0) ? plural(count(0), 'disagreement to fix', 'disagreements to fix') : '',
-      count(1) ? plural(count(1), 'linking sentence to add', 'linking sentences to add') : '',
-      // the AI review of a pair did not finish, so its points come from the model's rating alone: say so, and why
-      count(2) ? `${plural(count(2), 'pair', 'pairs')} estimated: the AI review did not finish` : '',
-    ].filter(Boolean);
-    return parts.join(', ');
+  /** The one line on a card: how many problems were found in this area. Everything else is in the card's pop-up. */
+  const problemLine = (entry: DimensionBreakdown[DimensionName]) => {
+    const found = entry.deductions?.length || entry.failures?.filter(failure => failure.reason === 'contradiction').length || 0;
+    return `${found} ${found === 1 ? 'problem' : 'problems'} found`;
   };
 
   useEffect(() => {
@@ -120,6 +106,7 @@ export function ResultsScorePanel({ result, large = false, items = [], linkedIds
           {unreviewed > 0 && <span className="rp-badge">Provisional</span>}
           <span className="rp-hero-title">{noScore ? 'No score' : 'Overall coherence score'}</span>
           {!noScore && <span className="rp-hero-sub">{band}</span>}
+          {areasChecked(breakdown) && <span className="rp-hero-sub">{areasChecked(breakdown)}</span>}
         </div>
       </div>
       {/* No "Capped at …" banner here (removed 2026-11-29: P-numbers meant nothing to students). The cap is explained in the score
@@ -139,26 +126,27 @@ export function ResultsScorePanel({ result, large = false, items = [], linkedIds
             const entry = breakdown[name];
             const applicable = entry.score !== 'N/A';
             const value = applicable ? entry.score as number : 0;
-            const caption = applicable ? null : name === 'evidence_consistency' ? 'Your paper has no numbers to compare.' : 'Not enough text to check.';
-            const line = applicable ? cardLine(entry) : null;
+            const estimate = isEstimate(entry);
+            const missing = naLabel(entry);
+            const line = applicable ? problemLine(entry) : missing === 'Not applicable' ? null : entry.coverage?.note;
             const checks = line ?? '';
-            const explainable = applicable && entry.items != null && entry.passed != null;
-            const title = `${description} ${applicable ? `${formatPercent(value)} percent${checks ? `, ${checks}` : ''}.` : 'Not applicable.'}`;
+            const explainable = (applicable && (estimate || (entry.items != null && entry.passed != null))) || !!entry.coverage?.verified_only;
+            const title = `${description} ${applicable ? `${formatPercent(value)} percent${checks ? `, ${checks}` : ''}.` : `${missing}.`}${entry.coverage ? ` ${coverageLabel(entry)}. ${entry.coverage.note}` : ''}`;
             return <div key={name} tabIndex={0} onMouseEnter={event => setTip({ name, rect: event.currentTarget.getBoundingClientRect() })} onFocus={event => setTip({ name, rect: event.currentTarget.getBoundingClientRect() })} onMouseLeave={() => setTip(null)} onBlur={() => setTip(null)}
               onClick={() => { if (explainable) { setTip(null); setExplainName(name); } }}
               onKeyDown={event => { if (explainable && (event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget) { event.preventDefault(); setTip(null); setExplainName(name); } }}
-              className={`rp-card min-w-0 outline-none ${explainable ? 'cursor-pointer' : ''}`} role={explainable ? 'button' : 'group'} aria-haspopup={explainable ? 'dialog' : undefined} aria-label={`${label}: ${applicable ? `${formatPercent(value)} percent` : 'Not applicable'}. ${title}${explainable ? ' Press Enter to see how this score was made.' : ''}`}>
+              className={`rp-card min-w-0 outline-none ${explainable ? 'cursor-pointer' : ''}`} role={explainable ? 'button' : 'group'} aria-haspopup={explainable ? 'dialog' : undefined} aria-label={`${label}: ${applicable ? `${formatPercent(value)} percent` : missing}. ${title}${explainable ? ' Press Enter to see how this score was made.' : ''}`}>
               <div className="flex flex-col gap-1 text-xs text-gray-700">
                 <div className="flex min-h-[2.5rem] items-center gap-2">
                   <span className={`mt-1 size-2 shrink-0 rounded-full ${applicable ? '' : 'bg-gray-300'}`} style={applicable ? { backgroundColor: color } : undefined} aria-hidden="true" />
                   <span className="min-w-0 leading-tight">{label}</span>
                 </div>
-                <span className="font-bold tabular-nums text-[#0b0f3d]">{applicable ? <>{formatPercent(value)}<span className="text-xs font-semibold text-gray-400">%</span></> : 'Not applicable'}</span>
+                <span className="font-bold tabular-nums text-[#0b0f3d]">{applicable ? <>{formatPercent(value)}<span className="text-xs font-semibold text-gray-400">%</span></> : missing}</span>
               </div>
-              <div className="mt-3 h-1.5 rounded-full bg-gray-100 overflow-hidden" role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-valuetext={applicable ? `${formatPercent(value)} percent` : 'Not applicable'}>
+              <div className="mt-3 h-1.5 rounded-full bg-gray-100 overflow-hidden" role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-valuetext={applicable ? `${formatPercent(value)} percent` : missing ?? undefined}>
                 <div className="h-full rounded-full" style={{ width: `${value}%`, backgroundColor: applicable ? color : undefined }} />
               </div>
-              {caption && <p className="mt-2 text-[11px] text-gray-500">{caption}</p>}
+              {line && <p className="mt-2 text-[11px] font-semibold text-gray-700">{line}</p>}
             </div>;
           })}
         </div>
@@ -173,7 +161,10 @@ export function ResultsScorePanel({ result, large = false, items = [], linkedIds
       {explainName && (() => {
         const dimension = DIMENSIONS.find(item => item.name === explainName)!;
         return <ScoreExplainer name={dimension.name} label={dimension.label} description={dimension.description} color={dimension.color} entry={breakdown[explainName]} onClose={() => setExplainName(null)}
-          pairs={result.manuscript_flow} sections={result.manuscript_sections} />;
+          pairs={result.manuscript_flow} sections={result.manuscript_sections}
+          review={result.ai_synthesis?.review_status?.area_review?.[REVIEW_PART[explainName]]}
+          proof={result.ai_synthesis?.review_status?.proof?.filter(finding => finding.part === REVIEW_PART[explainName])}
+          held={result.ai_synthesis?.review_status?.to_check?.filter(finding => finding.part === REVIEW_PART[explainName])} />;
       })()}
       {overallOpen && <OverallExplainer result={result} breakdown={breakdown} onClose={() => setOverallOpen(false)}
         onArea={name => { setOverallOpen(false); setExplainName(name); }} onOpenTrace={onOpenTrace && (() => { setOverallOpen(false); onOpenTrace(); })} />}
