@@ -2,11 +2,11 @@ import { notify } from '../../lib/notify';
 import { NOTIFICATION_PREFS_KEY } from '../../components/ScanNotifications';
 import { checkAuthError } from '../../services/api';
 import '../upload-flow.css';
-import { CreditsPanel, type CreditActivity } from './CreditsPanel';
+import { CreditsPanel } from './CreditsPanel';
 import { ChangePasswordCard } from './ChangePasswordCard';
 import { DashboardHeader } from './DashboardHeader';
 import type { AppNotification, NotificationPrefs } from '../../components/ScanNotifications';
-import { PaymentModal } from './PaymentModal';
+import { PaymentModal, type CreditModalStep } from './PaymentModal';
 import { DashboardHome } from './DashboardHome';
 import { AcademicProfileView } from './AcademicProfileView';
 import { parseUserProfileMetadata, CREDIT_PACKAGES, AVATAR_MAX_BYTES, avatarKey, resizeAvatar } from './helpers';
@@ -21,8 +21,8 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
 import { emailError } from '../../lib/validation';
 import { isPasswordValid, passwordPolicyMessage } from '../../components/PasswordRequirements';
-import { announcePayment, payWithProof, PROOF_METHOD_LABEL, type ProofPayment } from '../../lib/paymentProof';
-import { getCreditBalance, getCreditHistory, purchaseCredits, getMyPayments, type PaymentRequest } from '../../services/api';
+import { announcePayment, payWithProof, type ProofPayment } from '../../lib/paymentProof';
+import { getCreditBalance, getCreditHistory, getMyPayments, isAdministrator, type MyPayment } from '../../services/api';
 
 type AcademicInfo = { university: string; program: string; yearLevel: string; researchTitle: string };
 const readAcademic = (meta?: Record<string, unknown> | null): AcademicInfo => ({
@@ -131,9 +131,9 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
   const [creditBalance, setCreditBalance] = useState<number | null>(null);
   const [creditsUsed, setCreditsUsed] = useState<number | null>(null);
   const [settingsSection, setSettingsSection] = useState<string>("settings-profile");
-  const [creditHistory, setCreditHistory] = useState<CreditActivity[]>([]);
+  const [payments, setPayments] = useState<MyPayment[]>([]);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [creditsLoading, setCreditsLoading] = useState(false);
-  const [payments, setPayments] = useState<PaymentRequest[]>([]);
   // An approval or rejection noticed by the app refreshes the balance and the list.
   useEffect(() => {
     const onChange = () => void refreshCredits();
@@ -141,15 +141,14 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
     return () => window.removeEventListener('resync:payments-changed', onChange);
   }, [session?.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Balance, credits used and the purchase/scan history, read from the account.
+  // Balance, credits used and this student's payments, read from the account.
   async function refreshCredits() {
     if (!session?.user?.id) return;
     try {
-      const [bal, hist] = await Promise.all([getCreditBalance(session.user.id), getCreditHistory(session.user.id, 100)]);
+      const [bal, hist, mine] = await Promise.all([getCreditBalance(session.user.id), getCreditHistory(session.user.id, 100), getMyPayments(session.user.id)]);
       setCreditBalance(bal.balance);
       setCreditsUsed(hist.entries.filter(e => e.kind === 'debit').reduce((a, e) => a + Math.abs(e.delta), 0));
-      setCreditHistory(hist.entries);
-      void getMyPayments().then(data => setPayments(data.items)).catch(() => setPayments([]));
+      setPayments(mine);
     } catch (e) {
       console.error('credits fetch failed:', e);
       notify({ kind: 'error', title: "Couldn't load your credits", message: 'Refresh the page to try again.' });
@@ -162,23 +161,22 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
     refreshCredits().finally(() => setCreditsLoading(false));
   }, [session?.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Credit purchase & mock checkout modal states
+  // Only an administrator sees the Admin link; the /admin page checks again on its own.
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    isAdministrator().then(setIsAdmin).catch(() => setIsAdmin(false));
+  }, [session?.user?.id]);
+
+  // Buy credits: the receipt goes with the purchase, and the credits are added at once.
   const [showBuyCreditsModal, setShowBuyCreditsModal] = useState(false);
-  const [creditModalStep, setCreditModalStep] = useState<"package" | "payment" | "processing" | "success">("package");
+  const [creditModalStep, setCreditModalStep] = useState<CreditModalStep>("package");
   const [selectedPkgId, setSelectedPkgId] = useState<string>("standard");
   const selectedPkg = CREDIT_PACKAGES.find(p => p.id === selectedPkgId) ?? CREDIT_PACKAGES[2];
   const [receiptRef, setReceiptRef] = useState<string | null>(null);
   const [receiptTime, setReceiptTime] = useState<Date | null>(null);
-  const [receiptLast4, setReceiptLast4] = useState<string>("");
   const [receiptAmount, setReceiptAmount] = useState<number>(0);
-  const [receiptPkgId, setReceiptPkgId] = useState<string>("");
-  const [cardNumber, setCardNumber] = useState("4242 4242 4242 4242");
-  const [cardExpiry, setCardExpiry] = useState("12/28");
-  const [cardCvc, setCardCvc] = useState("123");
-  const [cardName, setCardName] = useState("");
   const [paymentError, setPaymentError] = useState("");
   const [purchasedCredits, setPurchasedCredits] = useState<number>(0);
-  const [receiptMethod, setReceiptMethod] = useState<string | undefined>(undefined);
 
   function closeBuyCreditsModal() {
     setShowBuyCreditsModal(false);
@@ -186,93 +184,25 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
     setPaymentError("");
     setReceiptRef(null);
     setReceiptTime(null);
-    setReceiptLast4("");
     setReceiptAmount(0);
-    setReceiptPkgId("");
-  }
-
-  useEffect(() => {
-    if (showBuyCreditsModal && !cardName) {
-      setCardName(profile.fullName || "Thesis Author");
-    }
-  }, [showBuyCreditsModal, cardName, profile.fullName]);
-
-  async function handlePaymentSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setPaymentError("");
-
-    const digits = cardNumber.replace(/\D/g, "");
-    if (digits.length < 16) {
-      setPaymentError("Please enter a valid 16-digit card number.");
-      return;
-    }
-
-    const expiryMatch = cardExpiry.trim().match(/^(0[1-9]|1[0-2])\/?([0-9]{2})$/);
-    if (!expiryMatch) {
-      setPaymentError("Please enter a valid expiration date (MM/YY, months 01-12).");
-      return;
-    }
-
-    const cvcDigits = cardCvc.replace(/\D/g, "");
-    if (cvcDigits.length < 3 || cvcDigits.length > 4) {
-      setPaymentError("Please enter a valid 3 or 4 digit CVC security code.");
-      return;
-    }
-
-    if (!cardName.trim()) {
-      setPaymentError("Please enter cardholder name.");
-      return;
-    }
-
-    setCreditModalStep("processing");
-    await new Promise(r => setTimeout(r, 2000));
-
-    if (!session?.user?.id) {
-      setPaymentError("Please sign in again before buying credits.");
-      setCreditModalStep("payment");
-      return;
-    }
-    try {
-      const checkout = await purchaseCredits(session.user.id, selectedPkg.credits, "card");
-      setCreditBalance(checkout.balance);
-      void refreshCredits();
-      setReceiptRef(checkout.checkout_reference);
-      setReceiptTime(new Date());
-      setReceiptLast4(cardNumber.replace(/\s/g, "").slice(-4));
-      setReceiptAmount(checkout.amount);
-      setReceiptPkgId(selectedPkg.id);
-    } catch (err) {
-      // A payment that did not go through must never add credits: say so and let the person try again.
-      console.error("Checkout failed:", err);
-      setPaymentError(err instanceof Error && err.message ? err.message : "Your purchase could not be completed. No credits were added. Please try again.");
-      setCreditModalStep("payment");
-      return;
-    }
-
-    setPurchasedCredits(selectedPkg.credits);
-    setReceiptMethod(undefined);
-    setCreditModalStep("success");
-    announcePayment(selectedPkg.credits, selectedPkg.price);
   }
 
   async function handleProofSubmit(proof: ProofPayment) {
     setPaymentError("");
-    if (!session?.user?.id) { setPaymentError("Sign in to upload a proof of payment."); return; }
+    if (!session?.user?.id) { setPaymentError("Sign in to buy credits."); return; }
     setCreditModalStep("processing");
     try {
-      const { checkout, balance } = await payWithProof(session.user.id, selectedPkg, proof);
-      setCreditBalance(balance);
+      const purchase = await payWithProof(session.user.id, selectedPkg, proof);
+      setCreditBalance(purchase.balance);
       void refreshCredits();
-      setReceiptRef(checkout.checkout_reference);
+      setReceiptRef(purchase.checkout_reference);
       setReceiptTime(new Date());
-      setReceiptAmount(checkout.amount);
-      setReceiptPkgId(selectedPkg.id);
+      setReceiptAmount(purchase.amount);
       setPurchasedCredits(selectedPkg.credits);
-      setReceiptMethod(`${PROOF_METHOD_LABEL[proof.method]} · proof uploaded`);
       setCreditModalStep("success");
-      announcePayment(selectedPkg.credits, checkout.amount);
+      announcePayment(selectedPkg.credits, purchase.amount);
     } catch (err) {
-      setPaymentError(err instanceof Error ? err.message : "We could not save your proof of payment. Try again.");
+      setPaymentError(err instanceof Error && err.message ? err.message : "We could not save your purchase. No credits were added. Try again.");
       setCreditModalStep("payment");
     }
   }
@@ -350,7 +280,7 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
     <div className="phase2-dashboard-shell min-h-full" style={{ background: activeNav === 'Academic Profile' ? '#f7f9ff' : '#f8f9ff' }}>
 
       {/* ── Top nav ── */}
-      <DashboardHeader activeNav={activeNav} setActiveNav={setActiveNav} onNavigate={onNavigate} creditsLoading={creditsLoading} creditBalance={creditBalance} profile={profile} profileMenuOpen={profileMenuOpen} setProfileMenuOpen={setProfileMenuOpen} profileMenuRef={profileMenuRef} onLogout={onLogout} notifications={notifications} onMarkNotificationsRead={onMarkNotificationsRead} onOpenReport={onOpenReport} notifOpen={notifOpen} setNotifOpen={setNotifOpen} notifRef={notifRef} unreadCount={unreadCount} avatarUrl={avatarUrl} />
+      <DashboardHeader activeNav={activeNav} setActiveNav={setActiveNav} onNavigate={onNavigate} isAdmin={isAdmin} creditsLoading={creditsLoading} creditBalance={creditBalance} profile={profile} profileMenuOpen={profileMenuOpen} setProfileMenuOpen={setProfileMenuOpen} profileMenuRef={profileMenuRef} onLogout={onLogout} notifications={notifications} onMarkNotificationsRead={onMarkNotificationsRead} onOpenReport={onOpenReport} notifOpen={notifOpen} setNotifOpen={setNotifOpen} notifRef={notifRef} unreadCount={unreadCount} avatarUrl={avatarUrl} />
 
       {activeNav === "Settings" ? (
         <main className="uf" style={{ minHeight: "auto", background: "transparent" }}>
@@ -443,7 +373,7 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
           </div>
         </main>
       ) : activeNav === "Usage / Credits" ? (
-        <CreditsPanel creditsLoading={creditsLoading} creditBalance={creditBalance} creditsUsed={creditsUsed} history={creditHistory} payments={payments} setPaymentError={setPaymentError} setCreditModalStep={setCreditModalStep} cardName={cardName} setCardName={setCardName} profile={profile} setShowBuyCreditsModal={setShowBuyCreditsModal} onNavigate={onNavigate} />
+        <CreditsPanel creditsLoading={creditsLoading} creditBalance={creditBalance} creditsUsed={creditsUsed} payments={payments} setPaymentError={setPaymentError} setCreditModalStep={setCreditModalStep} setShowBuyCreditsModal={setShowBuyCreditsModal} onNavigate={onNavigate} />
       ) : activeNav === "Academic Profile" ? (
         /* ═══════════════════════════════════════════════════
            ACADEMIC PROFILE VIEW (SIMPLIFIED)
@@ -454,9 +384,9 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
         <BackToTop />
       </>)}
 
-      {/* ── Mock Payment Modal ── */}
+      {/* ── Buy credits modal ── */}
       {showBuyCreditsModal && (
-        <PaymentModal receiptMethod={receiptMethod} handleProofSubmit={handleProofSubmit} creditBalance={creditBalance} creditModalStep={creditModalStep} setCreditModalStep={setCreditModalStep} selectedPkgId={selectedPkgId} setSelectedPkgId={setSelectedPkgId} selectedPkg={selectedPkg} receiptRef={receiptRef} receiptTime={receiptTime} receiptLast4={receiptLast4} receiptAmount={receiptAmount} cardNumber={cardNumber} setCardNumber={setCardNumber} cardExpiry={cardExpiry} setCardExpiry={setCardExpiry} cardCvc={cardCvc} setCardCvc={setCardCvc} cardName={cardName} setCardName={setCardName} paymentError={paymentError} setPaymentError={setPaymentError} purchasedCredits={purchasedCredits} closeBuyCreditsModal={closeBuyCreditsModal} handlePaymentSubmit={handlePaymentSubmit} />
+        <PaymentModal handleProofSubmit={handleProofSubmit} creditBalance={creditBalance} creditModalStep={creditModalStep} setCreditModalStep={setCreditModalStep} selectedPkgId={selectedPkgId} setSelectedPkgId={setSelectedPkgId} selectedPkg={selectedPkg} receiptRef={receiptRef} receiptTime={receiptTime} receiptAmount={receiptAmount} paymentError={paymentError} setPaymentError={setPaymentError} purchasedCredits={purchasedCredits} closeBuyCreditsModal={closeBuyCreditsModal} />
       )}
     </div>
   );

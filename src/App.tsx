@@ -6,8 +6,6 @@ import { dropManuscriptFile } from './lib/manuscriptFile';
 import { readRoute, routePath } from './lib/routes';
 import { discardScan, getScanResult, subscribeSessionEnded, notifySessionEnded, getMyPayments } from './services/api';
 import { paymentChanges, type SeenPayments } from './lib/paymentStatus';
-import { AdminScreen } from './screens/admin/AdminScreen';
-import { useAdminRole } from './lib/useAdminRole';
 import { createSignOutController } from './lib/signOutController';
 import type { Session } from '@supabase/supabase-js';
 import { ResetPasswordScreen } from './screens/ResetPasswordScreen';
@@ -20,6 +18,7 @@ import { HomeScreen } from './screens/HomeScreen';
 import { ProcessingScreen } from './screens/ProcessingScreen';
 import { UploadScreen } from './screens/UploadScreen';
 import { DashboardScreen } from './screens/dashboard/DashboardScreen';
+import { AdminScreen } from './screens/admin/AdminScreen';
 import { ResultsScreen } from './screens/results/ResultsScreen';
 import type { V7ScanResponse } from './services/v7Result';
 import { PAYMENT_EVENT } from './lib/paymentProof';
@@ -270,7 +269,7 @@ export default function App() {
     let stopped = false;
     async function check() {
       try {
-        const { items } = await getMyPayments();
+        const items = await getMyPayments(userId);
         if (stopped) return;
         let seen: SeenPayments | null = null;
         try { const saved = localStorage.getItem(key); seen = saved ? JSON.parse(saved) as SeenPayments : null; } catch { /* storage unavailable */ }
@@ -429,18 +428,6 @@ export default function App() {
     }
   }
 
-  const adminRole = useAdminRole(session?.user?.id);
-  // An admin account has one page. Whatever address or back step it arrives by, it is brought to payment verification;
-  // anyone else who opens /admin is sent to their dashboard.
-  useEffect(() => {
-    if (sessionLoading || !session) return;
-    const target = adminRole && !['admin', 'reset-password', 'privacy', 'terms'].includes(screen) ? '/admin'
-      : adminRole === false && screen === 'admin' ? '/dashboard' : null;
-    if (!target) return;
-    window.history.replaceState({ resync: { index: historyIndex.current } }, '', target);
-    showRoute(target, historyIndex.current);
-  }, [adminRole, screen, sessionLoading, session?.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
   if (screen === 'privacy') {
     return <PrivacyScreen />;
   }
@@ -449,19 +436,10 @@ export default function App() {
     return <TermsScreen />;
   }
 
-  const spinner = (
-    <div className="min-h-screen flex items-center justify-center bg-white">
-      <div className="w-8 h-8 rounded-full border-4 border-blue-600 border-t-transparent animate-spin" />
-    </div>
-  );
-  if (sessionLoading) return spinner;
-  // Decided before any screen is drawn, so an admin never sees the student pages, not even for a moment.
-  if (session && screen !== 'reset-password') {
-    if (adminRole === null) return spinner;
-    if (adminRole) return (
-      <div className="min-h-full bg-white">
-        <ToastBanner toast={toast} soundBlocked={false} onEnableSound={enableSound} onClose={() => setToast(null)} />
-        <AdminScreen email={session.user.email} onLogout={() => void handleLogout()} />
+  if (sessionLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-white">
+        <div className="w-8 h-8 rounded-full border-4 border-blue-600 border-t-transparent animate-spin" />
       </div>
     );
   }
@@ -489,6 +467,7 @@ export default function App() {
       {screen === "signup" && <SignupScreen onNavigate={navigate} onBack={goBack} onSignupSuccess={() => navigate("dashboard")} />}
       {screen === "reset-password" && <ResetPasswordScreen onNavigate={navigate} onBack={goBack} />}
       {screen === "dashboard" && dashboardNotice && <div role="status" className="p-4 text-center bg-blue-50 text-blue-900">{dashboardNotice} <button type="button" onClick={() => setDashboardNotice(null)} aria-label="Dismiss notice" className="rounded-sm underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900">Dismiss</button></div>}
+      {screen === "admin" && <AdminScreen onNavigate={navigate} />}
       {screen === "dashboard" && <DashboardScreen scanRunning={scanRunning} finishedScanId={finishedScanId} onViewResult={() => finishedScanId && navigate("results", false, finishedScanId)} onViewProgress={() => navigate("processing")} onNavigate={navigate} session={session} onLogout={handleLogout} notifications={notifications} onMarkNotificationsRead={markNotificationsRead} notificationPrefs={notificationPrefs} onNotificationPrefsChange={prefs => { setNotificationPrefs(prefs); saveNotificationPrefs(prefs); void supabase.auth.updateUser({ data: prefsToMetadata(prefs) }).then(({ error }) => { if (error) notify({ kind: "error", title: "Couldn't save your settings", message: "Saved on this browser only. Please try again." }); }); }} onOpenReport={scanId => { const id = scanId ?? scanResult?.analysis_run_id; if (id) navigate("results", false, id); }} />}
     </div>
   );
