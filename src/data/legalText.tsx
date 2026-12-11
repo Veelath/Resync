@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 // service providers and its limits of responsibility). It describes what the service actually does today; if the service changes, change
 // this text with it. It is a careful draft, not legal advice: have a lawyer or the school's legal office review it before any real launch.
 
-export const LEGAL_UPDATED = 'November 22, 2026';
+export const LEGAL_UPDATED = 'December 12, 2026';
 export const CONTACT_EMAIL = 'resync.uc.edu@gmail.com';
 export const CONTACT_PLACE = 'University of Cebu - Banilad';
 
@@ -78,7 +78,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
     body: [
       'Starting a scan is free. Opening the full Report costs Credits, unless a free first Report is shown to you. Credits are prepaid, personal, not transferable and have no cash value. Prices and packages are shown before you buy.',
       'Opening a Report uses one Credit and is final, because the Report is deleted when you leave it. If a scan fails because of an error on our side, or you are charged twice for the same Report, we will restore the Credit. Otherwise purchases are not refundable. Credits stay on your account while it is active and are lost if the account is closed, including when it is closed for breaking these terms.',
-      'While Resync is in its capstone and testing phase, the checkout is a simulated sandbox: it does not charge real money, and any transfer details shown are demonstration details, not a real account. Do not send real money to them. Credits bought there may be reset or removed. If real payments are introduced, we will say who processes them and show the price and the rules before you pay.',
+      'You pay by GCash or bank transfer to the account shown when you buy, and upload the receipt with its reference number. Credits are added to your account at once. An administrator then checks the payment. If the payment cannot be found or the receipt is not genuine, the purchase is rejected, the Credits from it that are still on your account are taken back, and the reason is shown in your payment history. Each reference number can be used only once.',
       'We may refuse, cancel or reverse a purchase or Credits that we reasonably believe are fraudulent, mistaken or abusive.',
     ],
   },
@@ -174,7 +174,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
       '• Account details: your name, email address and sign-in method (password or Google). Passwords are handled by our sign-in provider and are not readable by us. If you sign in with Google, Google tells us your name and email.',
       '• Your manuscripts: the Word file or Google Doc you submit, the text extracted from it, the headings you choose, and the sections we find in it. This can include personal or sensitive information if your document contains it. Please remove anything you do not want processed.',
       '• Your reports: the scores, findings, recommendations, citation checks and AI-text indicator Resync produces about your manuscript.',
-      '• Credits and payments: your credit balance, credit and purchase records, and, if you choose to give them, a payer name, a reference number and a proof-of-payment image or PDF. While checkout is a simulated sandbox no real payment details are taken. We never ask for card numbers or passwords for payment.',
+      '• Credits and payments: your credit balance, credit and purchase records, and the payer name, reference number and proof-of-payment image or PDF you send with a purchase. Administrators see them only to check the payment. We never ask for card numbers or passwords for payment.',
       '• Notifications: your notification choices, and, if you use a connected mobile device, a device identifier used to send you a "scan complete" notice.',
       '• Technical information: sign-in sessions, your IP address and basic request logs kept by our hosting providers and servers, and error records used to fix faults.',
       'We collect this information from you directly, from your sign-in provider, and from your use of Resync. We do not buy information about you.',
