@@ -4,8 +4,8 @@ export function readRoute(pathname: string): { screen: Screen; scanId?: string; 
   const path = pathname.replace(/\/+$/, '') || '/';
   const paths: Record<string, Screen> = {
     '/': 'home', '/login': 'login', '/signup': 'signup', '/reset-password': 'reset-password',
-    '/dashboard': 'dashboard', '/upload': 'upload', '/processing': 'processing',
-    '/privacy': 'privacy', '/terms': 'terms', '/admin': 'admin',
+    '/dashboard': 'dashboard', '/upload': 'upload', '/processing': 'processing', '/admin': 'admin',
+    '/privacy': 'privacy', '/terms': 'terms',
   };
   if (path === '/sample') return { screen: 'results', sample: true };
   if (paths[path]) return { screen: paths[path] };

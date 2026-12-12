@@ -5,8 +5,9 @@
 
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+// Optional chaining: under Node (the unit tests) import.meta.env is undefined; in the app it is always set by Vite.
+const supabaseUrl = import.meta.env?.VITE_SUPABASE_URL as string;
+const supabaseAnonKey = import.meta.env?.VITE_SUPABASE_ANON_KEY as string;
 
 if (!supabaseUrl || !supabaseAnonKey) {
   console.warn(

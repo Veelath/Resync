@@ -1,34 +1,22 @@
 import type { Screen } from '../../lib/appTypes';
 import type { Dispatch, SetStateAction } from 'react';
 import '../upload-flow.css';
+import type { MyPayment } from '../../services/api';
 import { PaymentHistory } from './PaymentHistory';
-import type { PaymentRequest } from '../../services/api';
 
-export interface CreditActivity { ledger_id: string; kind: string; delta: number; balance_after: number; note?: string | null; created_at: string }
-
-function when(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
-}
-
-export function CreditsPanel({ creditsLoading, creditBalance, creditsUsed, history = [], payments = [], setPaymentError, setCreditModalStep, cardName, setCardName, profile, setShowBuyCreditsModal, onNavigate }: {
+export function CreditsPanel({ creditsLoading, creditBalance, creditsUsed, payments, setPaymentError, setCreditModalStep, setShowBuyCreditsModal, onNavigate }: {
   creditsLoading: boolean;
   creditBalance: number | null;
   creditsUsed: number | null;
-  history?: CreditActivity[];
-  payments?: PaymentRequest[];
+  payments: MyPayment[];
   setPaymentError: Dispatch<SetStateAction<string>>;
   setCreditModalStep: Dispatch<SetStateAction<"package" | "payment" | "processing" | "success">>;
-  cardName: string;
-  setCardName: Dispatch<SetStateAction<string>>;
-  profile: { fullName: string };
   setShowBuyCreditsModal: Dispatch<SetStateAction<boolean>>;
   onNavigate: (screen: Screen, asSample?: boolean) => void;
 }) {
   function openBuyCredits() {
     setPaymentError("");
     setCreditModalStep("package");
-    if (!cardName) setCardName(profile.fullName || "Thesis Author");
     setShowBuyCreditsModal(true);
   }
 
@@ -37,7 +25,6 @@ export function CreditsPanel({ creditsLoading, creditBalance, creditsUsed, histo
   const total = available !== null ? available + used : null;
   const usedShare = total ? Math.min(100, Math.max(2, Math.round((used / total) * 100))) : 2;
   const text = (value: number | null) => creditsLoading ? "…" : value !== null ? String(value) : "—";
-  const purchases = history.filter(entry => entry.kind === "purchase");
 
   return (
     <main className="uf" style={{ minHeight: "auto", background: "transparent" }}>
@@ -117,26 +104,7 @@ export function CreditsPanel({ creditsLoading, creditBalance, creditsUsed, histo
           </div>
         </div>
 
-        <PaymentHistory payments={payments} />
-
-        <div className="uf-card" style={{ padding: "24px 28px", display: "flex", flexDirection: "column", gap: 6 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <b style={{ fontSize: 16 }}>Purchase history</b>
-            <span className="uf-pill">{purchases.length} {purchases.length === 1 ? "purchase" : "purchases"}</span>
-          </div>
-          {purchases.length === 0 ? (
-            <div style={{ padding: "22px 0 12px", textAlign: "center", color: "#7d7b9e", fontSize: 14 }}>No purchases yet. Credits you buy will be listed here.</div>
-          ) : (
-            <ul style={{ listStyle: "none", margin: "8px 0 0", padding: 0 }}>
-              {purchases.slice(0, 8).map(entry => (
-                <li key={entry.ledger_id} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "12px 0", borderTop: "1px solid #eeedfb", fontSize: 14 }}>
-                  <span>Bought credits<span style={{ display: "block", fontSize: 12, color: "#7d7b9e" }}>{when(entry.created_at)}</span></span>
-                  <b style={{ color: "#0b9f6e", whiteSpace: "nowrap" }}>+{entry.delta} credits · {entry.balance_after} total</b>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <PaymentHistory payments={payments} loading={creditsLoading} />
       </div>
     </main>
   );

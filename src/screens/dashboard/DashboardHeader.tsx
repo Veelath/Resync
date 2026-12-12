@@ -6,7 +6,7 @@ import { Logo, LOGO_HEADER_CLASS } from '../../components/AppPrimitives';
 
 type ActiveNav = "Dashboard" | "Academic Profile" | "Settings" | "Usage / Credits";
 
-export function DashboardHeader({ activeNav, setActiveNav, onNavigate, creditsLoading, creditBalance, profile, profileMenuOpen, setProfileMenuOpen, profileMenuRef, onLogout, notifications, onMarkNotificationsRead, onOpenReport, notifOpen, setNotifOpen, notifRef, unreadCount, avatarUrl }: {
+export function DashboardHeader({ activeNav, setActiveNav, onNavigate, isAdmin, creditsLoading, creditBalance, profile, profileMenuOpen, setProfileMenuOpen, profileMenuRef, onLogout, notifications, onMarkNotificationsRead, onOpenReport, notifOpen, setNotifOpen, notifRef, unreadCount, avatarUrl }: {
   activeNav: ActiveNav;
   setActiveNav: Dispatch<SetStateAction<ActiveNav>>;
   onNavigate: (screen: Screen) => void;
@@ -25,6 +25,7 @@ export function DashboardHeader({ activeNav, setActiveNav, onNavigate, creditsLo
   notifRef: RefObject<HTMLDivElement | null>;
   unreadCount: number;
   avatarUrl: string | null;
+  isAdmin: boolean;
 }) {
   return (
       <header className={`phase2-header sticky top-0 z-30 bg-white border-b ${activeNav === 'Academic Profile' ? 'phase2-header-profile' : ''}`}>
@@ -115,7 +116,11 @@ export function DashboardHeader({ activeNav, setActiveNav, onNavigate, creditsLo
                       action: () => setActiveNav("Usage / Credits"),
                       icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg>,
                     },
-                  ].map(item => (
+                  ].concat(isAdmin ? [{
+                      label: "Admin",
+                      action: () => onNavigate("admin"),
+                      icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>,
+                    }] : []).map(item => (
                     <button key={item.label} role="menuitem" onClick={() => { item.action(); setProfileMenuOpen(false); }}
                       className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a1fcc]">
                       <span className="text-gray-400">{item.icon}</span>

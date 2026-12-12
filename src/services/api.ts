@@ -9,7 +9,7 @@ import { supabase } from '../lib/supabase.js';
 import { adaptScanResult, type ScanResult } from './v7Result';
 import { reviewUnfinished } from '../screens/results/reviewComplete';
 
-export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '');
+export const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '');
 
 const sessionEndedListeners = new Set<() => void>();
 export function subscribeSessionEnded(listener: () => void): () => void {
@@ -524,24 +524,60 @@ export async function isEmailRegistered(email: string): Promise<boolean> {
   return (await resp.json()).registered === true;
 }
 
-export interface PurchaseResult {
-  pymt_txn_id: string; checkout_reference: string; amount: number; credit_amount: number; balance: number; method: string;
-  /** 'pending': credits are added only when an administrator approves the payment. */
-  status?: string;
+export type PaymentMethod = 'gcash' | 'bank_transfer';
+
+/** The receipt a purchase must carry. The server refuses a purchase without it. */
+export interface PaymentProof {
+  reference_number: string;
+  payer_name?: string;
+  file_name?: string;
+  content_type: string;
+  proof_data: string;
 }
 
-/** Buy a credit package: the server records the payment and its proof; no credit is added until it is approved. */
-export async function purchaseCredits(
-  userId: string, creditAmount: number, method: 'card' | 'gcash' | 'bank_transfer' = 'card',
-  proof?: { reference_number: string; payer_name?: string; file_name?: string; content_type: string; proof_data: string },
-): Promise<PurchaseResult> {
+export interface PurchaseResult {
+  pymt_txn_id: string; checkout_reference: string; amount: number; credit_amount: number; balance: number;
+  method: PaymentMethod; status: string; review_state: string;
+}
+
+/** Buy a credit package with a receipt. The server records it and adds the credits at once; an administrator reviews it afterwards. */
+export async function purchaseCredits(userId: string, creditAmount: number, method: PaymentMethod, proof: PaymentProof): Promise<PurchaseResult> {
   const resp = await apiFetch(`${API_BASE_URL}/api/credits/purchase`, {
     method: 'POST',
     headers: creditHeaders(userId, await authHeaders()),
-    body: JSON.stringify({ credit_amount: creditAmount, method, ...(proof ? { proof } : {}) }),
+    body: JSON.stringify({ credit_amount: creditAmount, method, proof }),
   });
   if (!resp.ok) throw new Error(await extractErrorDetail(resp));
   return resp.json();
+}
+
+/** One of a student's own payments, as the server lists it. */
+export interface MyPayment {
+  pymt_txn_id: string; reference: string; status: string; credit_amount: number; amount: number; method: string;
+  reference_number: string; payer_name: string | null; has_proof: boolean; submitted_at: string; reviewed_at: string | null;
+  reject_reason: string | null; review_state: string; credits_taken_back: number;
+}
+
+export async function getMyPayments(userId: string): Promise<MyPayment[]> {
+  const resp = await apiFetch(`${API_BASE_URL}/api/credits/payments`, { headers: creditHeaders(userId, await authHeaders()) });
+  if (!resp.ok) throw new Error(await extractErrorDetail(resp));
+  return (await resp.json()).items;
+}
+
+/** Opens a receipt in a new tab. The tab opens first so the browser does not block it as a pop-up. */
+export async function viewReceipt(path: string): Promise<void> {
+  const tab = window.open('about:blank', '_blank');
+  if (!tab) throw new Error('Your browser blocked the receipt. Allow pop-ups for Resync and try again.');
+  try {
+    const resp = await apiFetch(`${API_BASE_URL}${path}`, { headers: await authHeaders() });
+    if (!resp.ok) throw new Error(await extractErrorDetail(resp));
+    const url = URL.createObjectURL(await resp.blob());
+    tab.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (error) {
+    tab.close();
+    throw error;
+  }
 }
 
 export async function getCreditHistory(userId: string, limit = 50): Promise<CreditHistoryResponse> {
@@ -550,6 +586,65 @@ export async function getCreditHistory(userId: string, limit = 50): Promise<Cred
   });
   if (!resp.ok) throw new Error(await extractErrorDetail(resp));
   return resp.json();
+}
+
+// ---------------------------------------------------------------------------
+// Administrator API. The server checks every call; a 403 means the account is not an administrator.
+// ---------------------------------------------------------------------------
+
+async function adminJson<T>(path: string, options: { method?: 'POST'; body?: unknown } = {}): Promise<T> {
+  const hasBody = options.body !== undefined;
+  const resp = await apiFetch(`${API_BASE_URL}${path}`, {
+    method: options.method ?? 'GET',
+    headers: { ...(hasBody ? { 'Content-Type': 'application/json' } : {}), ...(await authHeaders()) },
+    ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
+  });
+  if (!resp.ok) throw new Error(await extractErrorDetail(resp));
+  return resp.json();
+}
+
+export async function isAdministrator(): Promise<boolean> {
+  return (await adminJson<{ is_admin: boolean }>('/api/admin/me')).is_admin === true;
+}
+
+export interface AdminTotals { count: number; credits: number; amount: number }
+
+export interface AdminOverview {
+  philippine_date: string;
+  all_time: AdminTotals;
+  today: AdminTotals;
+  by_status: Record<string, number>;
+  by_review_state: Record<string, number>;
+  unreviewed_count: number;
+}
+
+export interface PaymentAuditEntry { action: string; reason: string | null; credits_taken_back: number | null; at: string; by: string | null }
+
+export interface AdminPayment extends MyPayment {
+  user_name: string; user_email: string; reviewed_by: string | null; audit: PaymentAuditEntry[];
+}
+
+export interface AdminPaymentsPage { items: AdminPayment[]; total: number; limit: number; offset: number; pending_count: number }
+
+export function getAdminOverview(): Promise<AdminOverview> {
+  return adminJson<AdminOverview>('/api/admin/overview');
+}
+
+/** `query` comes from paymentsQuery() in lib/paymentReview.ts. */
+export function getAdminPayments(query: string): Promise<AdminPaymentsPage> {
+  return adminJson<AdminPaymentsPage>(`/api/admin/payments?${query}`);
+}
+
+export function viewAdminReceipt(pymtTxnId: string): Promise<void> {
+  return viewReceipt(`/api/admin/payments/${encodeURIComponent(pymtTxnId)}/proof`);
+}
+
+export function confirmAdminPayment(pymtTxnId: string): Promise<{ status: string; changed: boolean; credited: boolean; balance: number }> {
+  return adminJson(`/api/admin/payments/${encodeURIComponent(pymtTxnId)}/confirm`, { method: 'POST' });
+}
+
+export function rejectAdminPayment(pymtTxnId: string, reason: string): Promise<{ status: string; changed: boolean; credited: boolean; credits_taken_back: number; balance: number }> {
+  return adminJson(`/api/admin/payments/${encodeURIComponent(pymtTxnId)}/reject`, { method: 'POST', body: { reason } });
 }
 
 export interface ManuscriptResponse {
@@ -601,39 +696,4 @@ export async function fetchManuscript(analysisRunId: string): Promise<Manuscript
   } finally {
     if (timeoutId) clearTimeout(timeoutId);
   }
-}
-
-// ---- payment verification ------------------------------------------------------------------------------------------
-export type PaymentStatus = 'pending' | 'approved' | 'rejected' | 'failed';
-
-export interface PaymentRequest {
-  pymt_txn_id: string; reference: string; status: PaymentStatus; credit_amount: number; amount: number;
-  method: 'card' | 'gcash' | 'bank_transfer'; reference_number: string | null; payer_name: string | null; has_proof: boolean;
-  submitted_at: string | null; reviewed_at: string | null; reject_reason: string | null;
-}
-
-export interface AdminPayment extends PaymentRequest {
-  user_name: string; user_email: string | null; reviewed_by: string | null;
-  audit: { action: 'submitted' | 'approved' | 'rejected'; reason: string | null; at: string; by: string }[];
-}
-
-async function authorized<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const resp = await apiFetch(`${API_BASE_URL}${path}`, { ...init, headers: { ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...(await authHeaders()) } });
-  if (!resp.ok) throw new Error(await extractErrorDetail(resp));
-  return resp.json();
-}
-
-export const getMyPayments = () => authorized<{ items: PaymentRequest[] }>('/api/credits/payments');
-export const getAdminMe = () => authorized<{ is_admin: boolean }>('/api/admin/me');
-export const getAdminPayments = (status: 'pending' | 'approved' | 'rejected' | 'all') =>
-  authorized<{ items: AdminPayment[]; pending_count: number }>(`/api/admin/payments?status=${status}`);
-export const approvePayment = (id: string) => authorized<{ status: PaymentStatus; credited: boolean }>(`/api/admin/payments/${encodeURIComponent(id)}/approve`, { method: 'POST' });
-export const rejectPayment = (id: string, reason: string) =>
-  authorized<{ status: PaymentStatus }>(`/api/admin/payments/${encodeURIComponent(id)}/reject`, { method: 'POST', body: JSON.stringify({ reason }) });
-
-/** The proof file, fetched with the person's sign-in (it has no public address). */
-export async function fetchProof(id: string, admin: boolean): Promise<Blob> {
-  const resp = await apiFetch(`${API_BASE_URL}/api/${admin ? 'admin' : 'credits'}/payments/${encodeURIComponent(id)}/proof`, { headers: await authHeaders() });
-  if (!resp.ok) throw new Error(await extractErrorDetail(resp));
-  return resp.blob();
 }
