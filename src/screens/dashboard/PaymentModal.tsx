@@ -64,17 +64,6 @@ export function PaymentModal({ handleProofSubmit, creditBalance, creditModalStep
         aria-modal="true"
         aria-labelledby="buy-credits-title"
       >
-        {/* Top banner */}
-        <div className="bg-amber-500/10 border-b border-amber-500/20 px-5 py-1.5 flex items-center justify-between gap-2 text-amber-800 text-[11px] font-semibold leading-snug">
-          <span className="flex items-center gap-1.5">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true">
-              <path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-            </svg>
-            Test mode: no money is charged, but credits are added for real.
-          </span>
-          <span className="text-[10px] uppercase tracking-wider bg-amber-200/60 px-2 py-0.5 rounded text-amber-900 font-bold">Test mode</span>
-        </div>
-
         {/* Header */}
         <div className="px-5 pt-3.5 pb-2.5 flex items-start justify-between border-b border-gray-100">
           <div>
