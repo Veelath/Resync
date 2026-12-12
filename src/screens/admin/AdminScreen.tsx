@@ -9,7 +9,7 @@ import { AdminPayments } from './AdminPayments';
 type Access = 'checking' | 'admin' | 'error';
 
 /** The /admin page. The server decides who is an administrator; anyone else is sent back to the dashboard. */
-export function AdminScreen({ onNavigate }: { onNavigate: (screen: Screen) => void }) {
+export function AdminScreen({ onNavigate, email, onLogout }: { onNavigate: (screen: Screen) => void; email?: string; onLogout: () => void }) {
   const [access, setAccess] = useState<Access>('checking');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [overviewError, setOverviewError] = useState('');
@@ -41,12 +41,11 @@ export function AdminScreen({ onNavigate }: { onNavigate: (screen: Screen) => vo
     <div className="min-h-full bg-[#f8f9ff]">
       <header className="sticky top-0 z-30 bg-white border-b">
         <div className="px-4 sm:px-6 md:px-10 lg:px-16 xl:px-20 flex items-center gap-3" style={{ height: 64 }}>
-          <button type="button" aria-label="Dashboard" onClick={() => onNavigate('dashboard')} className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a1fcc]">
-            <Logo header className={LOGO_HEADER_CLASS} />
-          </button>
+          <Logo header className={LOGO_HEADER_CLASS} />
           <span className="text-sm font-bold text-gray-800">Admin</span>
           <div className="flex-1" />
-          <button type="button" onClick={() => onNavigate('dashboard')} className="uf-btn is-ghost is-sm">Back to dashboard</button>
+          {email && <span className="hidden sm:inline text-sm text-gray-500">{email}</span>}
+          <button type="button" onClick={onLogout} className="uf-btn is-ghost is-sm">Log out</button>
         </div>
       </header>
 

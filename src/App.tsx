@@ -4,7 +4,7 @@ import { supabase } from './lib/supabase';
 import { clearAllSourceFiles } from './lib/sourceFile';
 import { dropManuscriptFile } from './lib/manuscriptFile';
 import { readRoute, routePath } from './lib/routes';
-import { discardScan, getScanResult, subscribeSessionEnded, notifySessionEnded, getMyPayments } from './services/api';
+import { discardScan, getScanResult, subscribeSessionEnded, notifySessionEnded, getMyPayments, isAdministrator } from './services/api';
 import { paymentChanges, type SeenPayments } from './lib/paymentStatus';
 import { createSignOutController } from './lib/signOutController';
 import type { Session } from '@supabase/supabase-js';
@@ -418,6 +418,22 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  // An administrator account has one page: whatever address it opens, it is brought to /admin (the server decides who is an admin).
+  const [adminRole, setAdminRole] = useState<boolean | null>(null);
+  const adminUserId = session?.user?.id;
+  useEffect(() => {
+    setAdminRole(adminUserId ? null : false);
+    if (!adminUserId) return;
+    let live = true;
+    isAdministrator().then(yes => { if (live) setAdminRole(yes); }).catch(() => { if (live) setAdminRole(false); });
+    return () => { live = false; };
+  }, [adminUserId]);
+  useEffect(() => {
+    if (!adminRole || ['admin', 'reset-password', 'privacy', 'terms'].includes(screen)) return;
+    window.history.replaceState({ resync: { index: historyIndex.current } }, '', '/admin');
+    showRoute('/admin', historyIndex.current);
+  }, [adminRole, screen]); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function handleLogout() {
     try {
       await signOutRef.current?.run(false);
@@ -436,7 +452,7 @@ export default function App() {
     return <TermsScreen />;
   }
 
-  if (sessionLoading) {
+  if (sessionLoading || (session && adminRole === null && screen !== 'reset-password')) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-white">
         <div className="w-8 h-8 rounded-full border-4 border-blue-600 border-t-transparent animate-spin" />
@@ -467,7 +483,7 @@ export default function App() {
       {screen === "signup" && <SignupScreen onNavigate={navigate} onBack={goBack} onSignupSuccess={() => navigate("dashboard")} />}
       {screen === "reset-password" && <ResetPasswordScreen onNavigate={navigate} onBack={goBack} />}
       {screen === "dashboard" && dashboardNotice && <div role="status" className="p-4 text-center bg-blue-50 text-blue-900">{dashboardNotice} <button type="button" onClick={() => setDashboardNotice(null)} aria-label="Dismiss notice" className="rounded-sm underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900">Dismiss</button></div>}
-      {screen === "admin" && <AdminScreen onNavigate={navigate} />}
+      {screen === "admin" && <AdminScreen onNavigate={navigate} email={session?.user?.email} onLogout={() => void handleLogout()} />}
       {screen === "dashboard" && <DashboardScreen scanRunning={scanRunning} finishedScanId={finishedScanId} onViewResult={() => finishedScanId && navigate("results", false, finishedScanId)} onViewProgress={() => navigate("processing")} onNavigate={navigate} session={session} onLogout={handleLogout} notifications={notifications} onMarkNotificationsRead={markNotificationsRead} notificationPrefs={notificationPrefs} onNotificationPrefsChange={prefs => { setNotificationPrefs(prefs); saveNotificationPrefs(prefs); void supabase.auth.updateUser({ data: prefsToMetadata(prefs) }).then(({ error }) => { if (error) notify({ kind: "error", title: "Couldn't save your settings", message: "Saved on this browser only. Please try again." }); }); }} onOpenReport={scanId => { const id = scanId ?? scanResult?.analysis_run_id; if (id) navigate("results", false, id); }} />}
     </div>
   );
