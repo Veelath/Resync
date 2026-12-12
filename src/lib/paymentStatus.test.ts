@@ -19,3 +19,9 @@ test('old decisions are not announced on the first look, but one decided before 
   assert.deepEqual(paymentChanges(null, [request('A', 'confirmed')]).notices, []);
   assert.deepEqual(paymentChanges({}, [request('C', 'confirmed')]).notices.map(n => n.title), ['Payment confirmed']);
 });
+
+test('a rejection decided in the same check as a confirmation comes last, so the pop-up shows it', () => {
+  const first = paymentChanges(null, [request('R', 'unreviewed'), request('C', 'unreviewed')]);
+  const next = paymentChanges(first.seen, [request('R', 'rejected', { reject_reason: 'Blurry' }), request('C', 'confirmed')]);
+  assert.deepEqual(next.notices.map(n => n.title), ['Payment confirmed', 'Payment rejected']);
+});

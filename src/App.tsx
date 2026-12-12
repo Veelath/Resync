@@ -250,17 +250,17 @@ export default function App() {
     return () => window.removeEventListener(NOTICE_EVENT, onNotice);
   }, []);
 
-  // Paying (by card or by uploading proof) lands in the bell and pops up like a finished scan does.
+  // Paying with a receipt lands in the bell and pops up like a finished scan does.
   useEffect(() => {
     const onPayment = (event: Event) => {
       const { credits, amount } = (event as CustomEvent<{ credits: number; amount: number }>).detail;
-      pushNotification("success", "Payment sent for verification", `₱${amount.toLocaleString("en-PH")} for ${credits} credit${credits === 1 ? "" : "s"}. They are added once an admin approves your payment.`);
+      pushNotification("success", "Credits added", `₱${amount.toLocaleString("en-PH")} for ${credits} credit${credits === 1 ? "" : "s"}. They are in your balance now; an admin will check your receipt.`);
     };
     window.addEventListener(PAYMENT_EVENT, onPayment);
     return () => window.removeEventListener(PAYMENT_EVENT, onPayment);
   }, []);
 
-  // An admin approving or rejecting a payment reaches the person here: checked on opening the app, every minute, and when they
+  // An admin confirming or rejecting a payment reaches the person here: checked on opening the app, every minute, and when they
   // come back to the tab. What was already seen is remembered per account, so each decision is announced once.
   useEffect(() => {
     const userId = session?.user?.id;

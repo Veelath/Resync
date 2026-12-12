@@ -134,7 +134,7 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
   const [payments, setPayments] = useState<MyPayment[]>([]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [creditsLoading, setCreditsLoading] = useState(false);
-  // An approval or rejection noticed by the app refreshes the balance and the list.
+  // A confirmation or rejection noticed by the app refreshes the balance and the list.
   useEffect(() => {
     const onChange = () => void refreshCredits();
     window.addEventListener('resync:payments-changed', onChange);

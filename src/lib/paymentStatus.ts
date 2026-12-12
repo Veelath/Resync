@@ -22,5 +22,7 @@ export function paymentChanges(seen: SeenPayments | null, items: MyPayment[]): {
     if (item.review_state === 'confirmed') notices.push({ kind: 'success', title: 'Payment confirmed', message: `${ref(item)}: ${credits(item.credit_amount)} in your balance.` });
     if (item.review_state === 'rejected') notices.push({ kind: 'error', title: 'Payment rejected', message: `${ref(item)}: ${sentence(item.reject_reason ?? 'No reason given')} ${item.credits_taken_back > 0 ? `${credits(item.credits_taken_back)} taken back.` : 'No credits were taken back.'}` });
   }
+  // The pop-up shows only the newest notice, so rejections go last and are the one the person sees.
+  notices.sort((a, b) => (a.kind === 'error' ? 1 : 0) - (b.kind === 'error' ? 1 : 0));
   return { notices, seen: next };
 }
