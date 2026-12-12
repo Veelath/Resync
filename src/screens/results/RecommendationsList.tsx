@@ -128,7 +128,7 @@ function MissingLinkCard({ pair, sections, onShowPlacement, number, total, cost 
   return <section data-pair-order={pair.order} aria-label={`${a} and ${b}`} className="space-y-3 rounded-2xl border border-[#e3e1fa] bg-white p-4 shadow-[0_1px_3px_rgba(26,31,204,.06)]">
     {number != null && total != null && <p className="text-[11px] font-bold text-gray-500">{number} of {total}</p>}
     <h3 className="text-lg font-extrabold leading-snug text-[#0b0f3d]">{cardHeading(a, b, true)}</h3>
-    <p className="text-sm leading-snug text-[#4b5275]">{b} comes right after {a}, but nothing tells the reader how one leads to the other, so the move between them feels sudden.</p>
+    <p className="text-sm leading-snug text-[#4b5275]">Nothing links {a} to {b}.</p>
     {cost && <p className="text-[12px] font-bold leading-snug text-amber-800">Cost: {cost}</p>}
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="rounded-md bg-[#eeeefe] px-2 py-0.5 text-[11px] font-semibold text-[#2b25c8]">{a}</span>
@@ -137,8 +137,8 @@ function MissingLinkCard({ pair, sections, onShowPlacement, number, total, cost 
     </div>
     <div className="space-y-1.5 border-t border-[#eeedfb] pt-3 text-sm leading-snug text-[#303746]">
       <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-gray-500">What to do</p>
-      <p>Add one sentence at the <strong className="text-[#0b0f3d]">end of {a}</strong> that says what {b} covers next, or at the <strong className="text-[#0b0f3d]">start of {b}</strong> that says how it follows from {a}.</p>
-      <p className="text-xs text-gray-500">No suggested sentence was written for this pair this time. Scan again to get one.</p>
+      <p>Add one linking sentence at the <strong className="text-[#0b0f3d]">end of {a}</strong> or the <strong className="text-[#0b0f3d]">start of {b}</strong>.</p>
+      <p className="text-xs text-gray-500">No sentence was suggested. Scan again for one.</p>
       {/* 2026-12-01: this card had no way to find the two places in the paper */}
       {onShowPlacement && <div className="flex flex-wrap gap-2 pt-1">
         <button type="button" onClick={() => onShowPlacement(pair.section_a, 'end')} className={button}>Show me the end of {a}</button>
@@ -187,7 +187,7 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
   const title = (severity !== 'Suggestion' && headingOf(pair)) || cardHeading(nameOf(pair.section_a), nameOf(pair.section_b), severity === 'Suggestion');
   // A missing link, said plainly: which two parts, what is missing between them, and what the sentences below do about it.
   const why = severity === 'Suggestion'
-    ? `${nameOf(pair.section_b)} comes right after ${nameOf(pair.section_a)}, but nothing tells the reader how one leads to the other, so the move between them feels sudden. ${adds.length > 1 ? 'The sentences below make' : 'The sentence below makes'} that step clear.`
+    ? `Nothing links ${nameOf(pair.section_a)} to ${nameOf(pair.section_b)}. ${adds.length > 1 ? 'Add the sentences below.' : 'Add the sentence below.'}`
     : problemOf(pair);
   const tag = severity === 'Suggestion' ? { text: linkTag(pair), cls: 'text-sky-600' } : { text: `${level.label}: ${{ Critical: 'serious mismatch', Moderate: 'mismatch to review', Minor: 'small mismatch' }[severity]}`, cls: severity === 'Critical' ? 'text-rose-600' : severity === 'Moderate' ? 'text-orange-600' : 'text-sky-600' };
   const outlineButton = 'inline-flex items-center gap-1.5 rounded-xl border border-[#d9d7f7] bg-white px-4 py-2 text-xs font-bold text-[#2b25c8] hover:bg-[#f6f6ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8]';
@@ -200,10 +200,10 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
     <h3 className="text-lg font-extrabold leading-snug text-[#0b0f3d]">{title}</h3>
     <p className="text-sm leading-snug text-[#4b5275]">{why}</p>
     {cost && <p className="text-[12px] font-bold leading-snug text-amber-800">Cost: {cost}</p>}
-    {foundBy && <p className="text-[11.5px] leading-snug text-gray-500"><span className="font-semibold text-gray-600">Found by:</span> {foundBy.replace(/\s*\(fixed rule\)$/, '')}{/\(fixed rule\)$/.test(foundBy) ? ' · a fixed rule, the same on every scan' : ''}</p>}
+    {foundBy && <p className="text-[11.5px] leading-snug text-gray-500"><span className="font-semibold text-gray-600">Found by:</span> {foundBy.split(':')[0].replace(/\s*\(fixed rule\)$/, '')}{/\(fixed rule\)$/.test(foundBy) ? ' · fixed rule' : ''}</p>}
     {/* The same pair can also be a weak link, which loses points in other areas: say so here, so every point the pair lost is
         explained on its one card (audit 2026-12-02: a Minor card left its −3 Logical Support weak link unexplained). */}
-    {severity !== 'Suggestion' && weakAreas(pair).length > 0 && <p className="text-[11.5px] leading-snug text-sky-700"><span className="font-semibold">Also a weak link:</span> {weakAreas(pair).join(', ')}. The two parts need a sentence that connects them{adds.length ? '; see the suggested sentences below.' : '.'}</p>}
+    {severity !== 'Suggestion' && weakAreas(pair).length > 0 && <p className="text-[11.5px] leading-snug text-sky-700"><span className="font-semibold">Also a weak link:</span> {weakAreas(pair).join(', ')}. Add a sentence that connects them{adds.length ? ' (below).' : '.'}</p>}
   </>;
   const frame = `space-y-3 rounded-2xl border bg-white p-4 ${!!onSelect && selected ? 'border-[#2b25c8] shadow-[0_0_0_3px_rgba(43,37,200,.14)]' : 'border-[#e3e1fa] shadow-[0_1px_3px_rgba(26,31,204,.06)]'}`;
   if (collapsible && !selected) {
@@ -235,7 +235,7 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
                   {/* Something to report or answer (an objective with no result): no sentence can be swapped in, so the step is said plainly. */}
                   <p className="text-[12px] font-bold text-[#0b0f3d]">{item.section ? <>In {nameOf(item.section)}:</> : 'In your paper:'}</p>
                   {item.quote ? <p className="rounded-lg bg-[#f6f7fb] px-3 py-2 font-serif text-[13px] text-gray-700">“{clip(item.quote, 200)}”</p> : null}
-                  <p className="text-[12px] font-bold text-[#0b0f3d]">What to do:</p>
+                  <p className="text-[12px] font-bold text-[#0b0f3d]">Fix:</p>
                   <p className="rounded-lg border-l-4 border-amber-500 bg-amber-50 px-3 py-2.5 text-[13.5px] leading-relaxed text-[#4a3407]">{sentence}</p>
                   {(linkedIds.has(`${pair.order}:${item.id}`) || (onShowPlacement && item.section)) && <button type="button" onClick={() => linkedIds.has(`${pair.order}:${item.id}`) ? onShowInManuscript(item.id) : onShowPlacement?.(item.section!, 'start')} className={outlineButton}>Show me where</button>}
                 </>

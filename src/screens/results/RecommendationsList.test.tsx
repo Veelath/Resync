@@ -10,7 +10,7 @@ const props = { pair, items: [{ id: '1', pair: 1, pairLabel: '', quote: null, re
 
 test('suggestions use fixed wording while contradictions keep their explanation and fix', () => {
   const suggestion = renderToStaticMarkup(createElement(PairIssueCard, { ...props, severity: 'Suggestion' }));
-  assert.match(suggestion, /Second comes right after First, but nothing tells the reader how one leads to the other/);   // names both parts and what is missing
+  assert.match(suggestion, /Nothing links First to Second/);   // names both parts and what is missing
   assert.doesNotMatch(suggestion, /The text flows logically/);
   const contradiction = renderToStaticMarkup(createElement(PairIssueCard, { ...props, severity: 'Critical' }));
   for (const text of ['The text flows logically.', 'A revision', 'To:']) assert.ok(contradiction.includes(text), text);
@@ -106,9 +106,9 @@ test('an unanswered objective is a note card that says what to do, and every car
     foundBy: 'Objective trace: each objective is looked for in the Results, Discussion and Conclusion (fixed rule)' };
   const markup = renderToStaticMarkup(createElement(PairIssueCard, { ...props, pair: objective, items: [item], severity: 'Moderate', onShowPlacement: () => {} }));
   assert.match(markup, /<h3[^>]*>Objective 1.3 is never answered<\/h3>/);
-  assert.match(markup, /What to do:/);
+  assert.match(markup, /Fix:/);
   assert.doesNotMatch(markup, /To:/);                       // no sentence is swapped in for a note
-  assert.match(markup, /Found by:.*Objective trace.*a fixed rule, the same on every scan/);
+  assert.match(markup, /Found by:.*Objective trace.*fixed rule/);
   assert.match(markup, /Show me where/);
 });
 
