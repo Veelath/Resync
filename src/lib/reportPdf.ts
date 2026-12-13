@@ -239,7 +239,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
   const version = scoringVersionNote(result).text;
   const note = noScore ? `No score: nothing in this paper could be compared and scored. ${version}`
     : cap?.applied ? `${cap.note}. The traceability appendix shows every step. ${version}`
-      : `Overall score = the average of the applicable category scores below, rounded up. ${result.sections_analyzed.length} sections were compared. ${version}`;
+      : `${Object.values(result.score_breakdown.dimension_breakdown ?? {}).some(entry => entry.coverage?.overall === 'deductions') ? 'Overall score = 100 minus every point taken off in the categories below.' : 'Overall score = the average of the applicable category scores below, rounded up.'} ${result.sections_analyzed.length} sections were compared. ${version}`;
   const noteLines = doc.splitTextToSize(note, inner - 126) as string[];
   doc.text(noteLines, M + 108, y + 54);
   y += 112;
@@ -297,13 +297,16 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
     + 'objective against the Methodology, Results, Discussion and Conclusion, and other parts that must agree, such as the Methods '
     + 'and the Results). '
     + (Object.values(breakdown ?? {}).some(entry => entry.basis === 'severity_penalty')
-      ? 'Each of the four areas starts at 100. A small difference takes off 1 point; a mismatch or a serious contradiction takes off 5 '
-        + '(the weights of Freitag et al., 2021, for translation quality, adapted by Resync to manuscripts). '
+      ? 'Each of the four areas starts at 100. A small difference takes off 1 point; a mismatch takes off 5, a serious contradiction 15 '
+        + '(the 1 and 5 follow Freitag et al., 2021, for translation quality; 15 is Resync\'s own choice). '
       : 'Each of the four areas has 100 points, shared equally by its checks. A check loses nothing when the parts agree, half its share '
         + 'for a small difference, three quarters for a mismatch and all of it for a serious one. ')
     + 'A problem only counts when it quotes your paper word for word, whether the AI review or a fixed '
-    + 'rule found it. The overall score is the average of the areas that '
-    + 'apply, rounded up, and at most 99 when anything was found. Bands: 85 or more is Strong, '
+    + 'rule found it. '
+    + (Object.values(result.score_breakdown.dimension_breakdown ?? {}).some(entry => entry.coverage?.overall === 'deductions')
+      ? 'The overall score is 100 minus every point taken off. Bands:'
+      : 'The overall score is the average of the areas that apply, rounded up, and at most 99 when anything was found. Bands:')
+    + ' 85 or more is Strong, '
     + '70 to 84 is Solid, below 70 is Needs Revision.',
     { size: 9.5, color: GREY, gap: 6 });
 

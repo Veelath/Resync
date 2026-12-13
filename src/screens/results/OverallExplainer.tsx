@@ -26,6 +26,8 @@ export function OverallExplainer({ result, breakdown, onClose, onArea }: {
   const applicable = CATEGORY_ORDER.filter(({ name }) => typeof breakdown[name]?.score === 'number' && !isLeftOut(breakdown[name]));
   const values = applicable.map(({ name }) => breakdown[name].score as number);
   const average = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+  const byPoints = Object.values(breakdown).some(entry => entry.coverage?.overall === 'deductions');
+  const lost = Object.values(breakdown).flatMap(entry => entry.deductions ?? []).map(deduction => deduction.points);
   const uncapped = cap?.uncapped ?? (average == null ? null : Math.ceil(Number(average.toFixed(6))));
   const row = 'flex items-baseline justify-between gap-3 border-t border-[#eeedfb] py-2';
   return <div role="dialog" aria-modal="true" aria-label="How the overall score was worked out" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
@@ -47,7 +49,8 @@ export function OverallExplainer({ result, breakdown, onClose, onArea }: {
               <span className="tabular-nums font-bold">{applies ? <>{formatPercent(entry.score as number)}%{estimate && <span className="text-xs font-semibold text-amber-700"> estimate</span>}</> : <span className="text-xs font-semibold text-gray-500">{estimate ? `${formatPercent(entry.score as number)}% estimate, not counted` : entry?.coverage?.verified_only ? `${naLabel(entry)}, not counted` : `not counted: ${entry?.na_reason?.replace(/^Not applicable:\s*/, '') ?? 'does not apply'}`}</span>}</span>
             </button>;
           })}
-          {average != null && uncapped != null && <div className={row}><span>Average of {values.length} {values.length === 1 ? 'area' : 'areas'}, rounded up</span><span className="tabular-nums">({values.map(formatPercent).join(' + ')}) ÷ {values.length} → <b>{uncapped}</b></span></div>}
+          {byPoints && <div className={row}><span>100 minus every point taken off</span><span className="tabular-nums">{['100', ...lost.map(formatPercent)].join(' − ')}</span></div>}
+          {!byPoints && average != null && uncapped != null && <div className={row}><span>Average of {values.length} {values.length === 1 ? 'area' : 'areas'}, rounded up</span><span className="tabular-nums">({values.map(formatPercent).join(' + ')}) ÷ {values.length} → <b>{uncapped}</b></span></div>}
           {capsApply && <div className={row}><span>Cap</span><span className="text-right">{cap?.applied
             ? <b className="text-rose-700">at most {cap.ceiling}: {cap.grade} finding in {cap.pairs.join(', ')}</b>
             : cap?.grade ? `none needed (already at or below ${cap.ceiling})` : 'none (no Critical or Moderate finding)'}</span></div>}

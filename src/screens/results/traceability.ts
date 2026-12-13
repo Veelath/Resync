@@ -230,7 +230,10 @@ export function overallSteps(result: Pick<V7ScanResponse, 'overall_coherence_sco
   if (!applicable.length) return [];
   const values = applicable.map(({ name }) => breakdown[name].score as number);
   const average = values.reduce((sum, value) => sum + value, 0) / values.length;
-  const steps = [`Average of the ${applicable.length} applicable categories, rounded up: (${values.map(wholePercent).join(' + ')}) ÷ ${values.length} → ${Math.ceil(Number(average.toFixed(6)))}`];
+  const byPoints = Object.values(breakdown).some(entry => entry.coverage?.overall === 'deductions');
+  const lost = Object.values(breakdown).flatMap(entry => entry.deductions ?? []).map(deduction => deduction.points);
+  const steps = [byPoints ? `100 minus every point taken off: ${['100', ...lost].join(' − ')} → ${Math.max(0, 100 - lost.reduce((sum, value) => sum + value, 0))}`
+    : `Average of the ${applicable.length} applicable categories, rounded up: (${values.map(wholePercent).join(' + ')}) ÷ ${values.length} → ${Math.ceil(Number(average.toFixed(6)))}`];
   const na = CATEGORY_ORDER.filter(({ name }) => breakdown[name]?.score === 'N/A');
   if (na.length) steps.splice(1, 0, `Left out (${na.some(({ name }) => breakdown[name].coverage?.verified_only) ? 'not verified' : 'not applicable'}): ${na.map(({ name, label }) => `${label} (${breakdown[name].na_reason?.replace(/^Not applicable:\s*/, '') ?? 'no checks'})`).join(', ')}`);
   const estimates = CATEGORY_ORDER.filter(({ name }) => isLeftOut(breakdown[name]));

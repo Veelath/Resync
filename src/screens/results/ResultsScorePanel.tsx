@@ -63,7 +63,7 @@ export function ResultsScorePanel({ result, large = false, items = [], linkedIds
   const [tip, setTip] = useState<{ name: DimensionName; rect: DOMRect } | null>(null);
   const open = DIMENSIONS.find(dimension => dimension.name === openName) ?? null;
   // Weak pairs the AI review could not judge (severity is null, not just missing from an older report).
-  const unreviewed = result.manuscript_flow.filter(pair => pair.severity === null && pair.scores.overall_coherence != null).length;
+  const unreviewed = result.manuscript_flow.filter(pair => pair.severity === null && !pair.not_selected && pair.scores.overall_coherence != null).length;
   /** The one line on a card: how many problems were found in this area. Everything else is in the card's pop-up. */
   const problemLine = (entry: DimensionBreakdown[DimensionName]) => {
     const found = entry.deductions?.length || entry.failures?.filter(failure => failure.reason === 'contradiction').length || 0;
