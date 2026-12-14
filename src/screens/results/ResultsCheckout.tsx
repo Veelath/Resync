@@ -1,38 +1,28 @@
 import { useState } from 'react';
 import { CREDIT_PACKAGES } from '../dashboard/helpers';
 import { PaymentModal, type CreditModalStep } from '../dashboard/PaymentModal';
-import { announcePayment, payWithProof, type ProofPayment } from '../../lib/paymentProof';
+import { createCheckout } from '../../services/api';
+import type { Screen } from '../../lib/appTypes';
 
-export function ResultsCheckout({ userId, balance, onBalance, onClose }: { userId: string; balance: number | null; onBalance: (value: number) => void; onClose: () => void }) {
+/** The buy window opened from a report: Continue opens the test checkout page, then the purchase is completed there. */
+export function ResultsCheckout({ onClose, onNavigate }: { onClose: () => void; onNavigate: (screen: Screen, asSample?: boolean, resultId?: string) => void }) {
   const [step, setStep] = useState<CreditModalStep>('package');
-  const [packageId, setPackageId] = useState('quick');
+  const [packageId, setPackageId] = useState('standard');
   const selectedPkg = CREDIT_PACKAGES.find(pkg => pkg.id === packageId) ?? CREDIT_PACKAGES[0];
-  const [receiptRef, setReceiptRef] = useState<string | null>(null);
-  const [receiptTime, setReceiptTime] = useState<Date | null>(null);
-  const [receiptAmount, setReceiptAmount] = useState(0);
   const [error, setError] = useState('');
-  const [purchasedCredits, setPurchasedCredits] = useState(0);
 
-  async function handleProofSubmit(proof: ProofPayment) {
+  async function handleContinue() {
     setError('');
     setStep('processing');
     try {
-      const purchase = await payWithProof(userId, selectedPkg, proof);
-      onBalance(purchase.balance);
-      setReceiptRef(purchase.checkout_reference);
-      setReceiptTime(new Date());
-      setReceiptAmount(purchase.amount);
-      setPurchasedCredits(selectedPkg.credits);
-      setStep('success');
-      announcePayment(selectedPkg.credits, purchase.amount);
+      const checkout = await createCheckout(selectedPkg.credits, 'web');
+      onNavigate('pay', false, checkout.session_id);
     } catch (cause) {
-      setError(cause instanceof Error && cause.message ? cause.message : 'We could not save your purchase. No credits were added. Try again.');
-      setStep('payment');
+      setError(cause instanceof Error && cause.message ? cause.message : 'We could not open the checkout. No money was taken. Try again.');
+      setStep('package');
     }
   }
 
-  return <PaymentModal handleProofSubmit={handleProofSubmit} creditBalance={balance} creditModalStep={step} setCreditModalStep={setStep} selectedPkgId={packageId} setSelectedPkgId={setPackageId}
-    selectedPkg={selectedPkg} receiptRef={receiptRef} receiptTime={receiptTime} receiptAmount={receiptAmount}
-    paymentError={error} setPaymentError={setError} purchasedCredits={purchasedCredits}
-    closeBuyCreditsModal={onClose} returnLabel="Return to report" />;
+  return <PaymentModal onContinue={handleContinue} creditModalStep={step} selectedPkgId={packageId} setSelectedPkgId={setPackageId}
+    selectedPkg={selectedPkg} paymentError={error} setPaymentError={setError} closeBuyCreditsModal={onClose} />;
 }

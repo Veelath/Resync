@@ -23,11 +23,26 @@ test('the overview shows the all-time and today totals', () => {
   assert.match(html, /₱250\.00/);
 });
 
-test('the unreviewed count is shown as a number in words, with its own heading', () => {
+test('the old receipts still awaiting review are shown as history, with no action to take', () => {
   const html = renderToStaticMarkup(createElement(AdminOverviewCards, { overview, error: '' }));
-  assert.match(html, /aria-label="Waiting for review"/);
+  assert.match(html, /aria-label="Old receipts awaiting review"/);
   assert.match(html, />4<\/p>/);
-  assert.match(html, /Confirm or reject these purchases below\./);
+  assert.match(html, /History only; nothing is changed here\./);
+  assert.doesNotMatch(html, />Confirm<|>Reject<|confirm or reject/i);
+});
+
+test('the overview counts simulated checkouts by gateway status', () => {
+  const html = renderToStaticMarkup(createElement(AdminOverviewCards, {
+    overview: { ...overview, by_gateway_status: { pending: 2, paid: 5, cancelled: 1, expired: 3 } }, error: '',
+  }));
+  assert.match(html, /aria-label="By checkout status"/);
+  assert.match(html, /Paid<\/dt><dd[^>]*>5</);
+  assert.match(html, /Expired<\/dt><dd[^>]*>3</);
+});
+
+test('an older server without gateway counts still shows the overview, with zeros', () => {
+  const html = renderToStaticMarkup(createElement(AdminOverviewCards, { overview, error: '' }));
+  assert.match(html, /Paid<\/dt><dd[^>]*>0</);
 });
 
 test('the overview counts by status and by review state', () => {

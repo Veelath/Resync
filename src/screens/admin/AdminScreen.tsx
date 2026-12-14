@@ -8,12 +8,11 @@ import { AdminPayments } from './AdminPayments';
 
 type Access = 'checking' | 'admin' | 'error';
 
-/** The /admin page. The server decides who is an administrator; anyone else is sent back to the dashboard. */
+/** The /admin page. The server decides who is an administrator; anyone else is sent back to the dashboard. It only monitors purchases. */
 export function AdminScreen({ onNavigate, email, onLogout }: { onNavigate: (screen: Screen) => void; email?: string; onLogout: () => void }) {
   const [access, setAccess] = useState<Access>('checking');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [overviewError, setOverviewError] = useState('');
-  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -35,7 +34,7 @@ export function AdminScreen({ onNavigate, email, onLogout }: { onNavigate: (scre
 
   useEffect(() => {
     if (access === 'admin') loadOverview();
-  }, [access, reloadKey, loadOverview]);
+  }, [access, loadOverview]);
 
   return (
     <div className="min-h-full bg-[#f8f9ff]">
@@ -55,7 +54,7 @@ export function AdminScreen({ onNavigate, email, onLogout }: { onNavigate: (scre
             <div>
               <div className="uf-eb">Administrator</div>
               <h1 className="uf-h1">Transactions</h1>
-              <p className="uf-sub">Credits are added as soon as a student buys. Check each receipt, then confirm it or reject it and take back its unused credits.</p>
+              <p className="uf-sub">Monitoring only. Purchases are simulated test-mode payments, and no real money is collected. This page changes no purchase; old GCash receipts are kept here as history.</p>
             </div>
           </div>
 
@@ -64,7 +63,7 @@ export function AdminScreen({ onNavigate, email, onLogout }: { onNavigate: (scre
           {access === 'admin' && (
             <>
               <AdminOverviewCards overview={overview} error={overviewError} />
-              <AdminPayments reloadKey={reloadKey} onChanged={() => setReloadKey(key => key + 1)} />
+              <AdminPayments />
             </>
           )}
         </div>

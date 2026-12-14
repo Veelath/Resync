@@ -8,6 +8,15 @@ export const STATUS_WORDS: Record<string, string> = {
   failed: 'Not completed',
 };
 
+/** Simulated checkout purchases: the gateway status, as the student and the administrator see it. */
+export const GATEWAY_WORDS: Record<string, string> = {
+  pending: 'Pending',
+  paid: 'Paid',
+  cancelled: 'Cancelled',
+  expired: 'Expired',
+};
+
+/** Old receipt purchases only. */
 export const REVIEW_WORDS: Record<string, string> = {
   unreviewed: 'Waiting for review',
   confirmed: 'Confirmed',
@@ -25,13 +34,23 @@ export const AUDIT_WORDS: Record<string, string> = {
 
 export const METHOD_WORDS: Record<string, string> = {
   gcash: 'GCash',
-  bank_transfer: 'Bank transfer',
+  maya: 'Maya',
   card: 'Card',
+  bank_transfer: 'Bank transfer',
 };
 
+/** Simulated checkout rows carry provider "simulated"; older rows have no provider and are receipts. */
+export const isSimulated = (item: { provider?: string }) => item.provider === 'simulated';
+
 export const statusWord = (status: string) => STATUS_WORDS[status] ?? status;
+export const gatewayWord = (status: string | null | undefined) => (status ? GATEWAY_WORDS[status] ?? status : '—');
 export const reviewWord = (state: string) => REVIEW_WORDS[state] ?? state;
-export const methodWord = (method: string) => METHOD_WORDS[method] ?? method;
+export const methodWord = (method: string | null | undefined) => (method ? METHOD_WORDS[method] ?? method : '—');
+export const providerWord = (provider: string | undefined) => (provider === 'simulated' ? 'Simulated checkout' : 'GCash receipt');
+
+/** The one status word a row shows: the gateway status for simulated rows, the receipt status for old ones. */
+export const rowStatusWord = (item: { provider?: string; gateway_status?: string | null; status: string }) =>
+  isSimulated(item) ? gatewayWord(item.gateway_status) : statusWord(item.status);
 
 export function formatAmount(amount: number): string {
   return `₱${Number(amount).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -43,26 +62,20 @@ export function formatWhen(iso: string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-export interface PaymentFilters { status: string; reviewState: string; from: string; to: string }
+/** Filters for the admin list. `gatewayStatus` is for simulated checkouts; `reviewState` for old receipts. */
+export interface PaymentFilters { status: string; reviewState: string; gatewayStatus: string; from: string; to: string }
 
-export const NO_FILTERS: PaymentFilters = { status: 'all', reviewState: '', from: '', to: '' };
+export const NO_FILTERS: PaymentFilters = { status: 'all', reviewState: '', gatewayStatus: '', from: '', to: '' };
 
 /** The query string for GET /api/admin/payments. Empty filters are left out, so the server applies its defaults. */
 export function paymentsQuery(filters: PaymentFilters, offset: number, limit = 50): string {
   const params = new URLSearchParams();
   if (filters.status && filters.status !== 'all') params.set('status', filters.status);
   if (filters.reviewState) params.set('review_state', filters.reviewState);
+  if (filters.gatewayStatus) params.set('gateway_status', filters.gatewayStatus);
   if (filters.from) params.set('from', filters.from);
   if (filters.to) params.set('to', filters.to);
   params.set('limit', String(limit));
   params.set('offset', String(offset));
   return params.toString();
-}
-
-/** A plain-language problem with a rejection reason, or null when it can be sent. The server asks for 3 to 500 characters. */
-export function rejectReasonProblem(reason: string): string | null {
-  const length = reason.trim().length;
-  if (length < 3) return 'Give a reason of at least 3 characters.';
-  if (length > 500) return 'Keep the reason to 500 characters or fewer.';
-  return null;
 }

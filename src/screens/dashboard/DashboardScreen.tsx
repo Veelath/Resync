@@ -21,8 +21,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
 import { emailError } from '../../lib/validation';
 import { isPasswordValid, passwordPolicyMessage } from '../../components/PasswordRequirements';
-import { announcePayment, payWithProof, type ProofPayment } from '../../lib/paymentProof';
-import { getCreditBalance, getCreditHistory, getMyPayments, isAdministrator, type MyPayment } from '../../services/api';
+import { createCheckout, getCreditBalance, getCreditHistory, getMyPayments, isAdministrator, type MyPayment } from '../../services/api';
 
 type AcademicInfo = { university: string; program: string; yearLevel: string; researchTitle: string };
 const readAcademic = (meta?: Record<string, unknown> | null): AcademicInfo => ({
@@ -31,7 +30,7 @@ const readAcademic = (meta?: Record<string, unknown> | null): AcademicInfo => ({
 });
 const academicToMetadata = (info: AcademicInfo) => ({ university: info.university.trim(), program: info.program.trim(), year_level: info.yearLevel.trim(), research_title: info.researchTitle.trim() });
 
-export function DashboardScreen({ scanRunning = false, finishedScanId = null, onViewResult, onViewProgress, onNavigate, session, onLogout, notifications = [], onMarkNotificationsRead, onOpenReport, notificationPrefs = { alerts: true, sound: true }, onNotificationPrefsChange }: { scanRunning?: boolean; onViewProgress?: () => void; finishedScanId?: string | null; onViewResult?: () => void; notificationPrefs?: NotificationPrefs; onNotificationPrefsChange?: (prefs: NotificationPrefs) => void; onNavigate: (s: Screen, asSample?: boolean) => void; session?: Session | null; onLogout?: () => void; notifications?: AppNotification[]; onMarkNotificationsRead?: () => void; onOpenReport?: (scanId?: string) => void }) {
+export function DashboardScreen({ scanRunning = false, finishedScanId = null, onViewResult, onViewProgress, onNavigate, session, onLogout, notifications = [], onMarkNotificationsRead, onOpenReport, notificationPrefs = { alerts: true, sound: true }, onNotificationPrefsChange }: { scanRunning?: boolean; onViewProgress?: () => void; finishedScanId?: string | null; onViewResult?: () => void; notificationPrefs?: NotificationPrefs; onNotificationPrefsChange?: (prefs: NotificationPrefs) => void; onNavigate: (s: Screen, asSample?: boolean, resultId?: string) => void; session?: Session | null; onLogout?: () => void; notifications?: AppNotification[]; onMarkNotificationsRead?: () => void; onOpenReport?: (scanId?: string) => void }) {
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const [activeNav, setActiveNav] = useState<"Dashboard" | "Academic Profile" | "Settings" | "Usage / Credits">("Dashboard");
@@ -167,43 +166,31 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
     isAdministrator().then(setIsAdmin).catch(() => setIsAdmin(false));
   }, [session?.user?.id]);
 
-  // Buy credits: the receipt goes with the purchase, and the credits are added at once.
+  // Buy credits: Continue creates a test checkout for the package and opens its page (/pay/<session>). Credits come from the verified payment there.
   const [showBuyCreditsModal, setShowBuyCreditsModal] = useState(false);
   const [creditModalStep, setCreditModalStep] = useState<CreditModalStep>("package");
   const [selectedPkgId, setSelectedPkgId] = useState<string>("standard");
   const selectedPkg = CREDIT_PACKAGES.find(p => p.id === selectedPkgId) ?? CREDIT_PACKAGES[2];
-  const [receiptRef, setReceiptRef] = useState<string | null>(null);
-  const [receiptTime, setReceiptTime] = useState<Date | null>(null);
-  const [receiptAmount, setReceiptAmount] = useState<number>(0);
   const [paymentError, setPaymentError] = useState("");
-  const [purchasedCredits, setPurchasedCredits] = useState<number>(0);
 
   function closeBuyCreditsModal() {
     setShowBuyCreditsModal(false);
     setCreditModalStep("package");
     setPaymentError("");
-    setReceiptRef(null);
-    setReceiptTime(null);
-    setReceiptAmount(0);
   }
 
-  async function handleProofSubmit(proof: ProofPayment) {
+  async function handleContinue() {
     setPaymentError("");
     if (!session?.user?.id) { setPaymentError("Sign in to buy credits."); return; }
     setCreditModalStep("processing");
     try {
-      const purchase = await payWithProof(session.user.id, selectedPkg, proof);
-      setCreditBalance(purchase.balance);
-      void refreshCredits();
-      setReceiptRef(purchase.checkout_reference);
-      setReceiptTime(new Date());
-      setReceiptAmount(purchase.amount);
-      setPurchasedCredits(selectedPkg.credits);
-      setCreditModalStep("success");
-      announcePayment(selectedPkg.credits, purchase.amount);
+      const checkout = await createCheckout(selectedPkg.credits, "web");
+      setShowBuyCreditsModal(false);
+      setCreditModalStep("package");
+      onNavigate("pay", false, checkout.session_id);
     } catch (err) {
-      setPaymentError(err instanceof Error && err.message ? err.message : "We could not save your purchase. No credits were added. Try again.");
-      setCreditModalStep("payment");
+      setPaymentError(err instanceof Error && err.message ? err.message : "We could not open the checkout. No money was taken. Try again.");
+      setCreditModalStep("package");
     }
   }
 
@@ -386,7 +373,7 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
 
       {/* ── Buy credits modal ── */}
       {showBuyCreditsModal && (
-        <PaymentModal handleProofSubmit={handleProofSubmit} creditBalance={creditBalance} creditModalStep={creditModalStep} setCreditModalStep={setCreditModalStep} selectedPkgId={selectedPkgId} setSelectedPkgId={setSelectedPkgId} selectedPkg={selectedPkg} receiptRef={receiptRef} receiptTime={receiptTime} receiptAmount={receiptAmount} paymentError={paymentError} setPaymentError={setPaymentError} purchasedCredits={purchasedCredits} closeBuyCreditsModal={closeBuyCreditsModal} />
+        <PaymentModal onContinue={handleContinue} creditModalStep={creditModalStep} selectedPkgId={selectedPkgId} setSelectedPkgId={setSelectedPkgId} selectedPkg={selectedPkg} paymentError={paymentError} setPaymentError={setPaymentError} closeBuyCreditsModal={closeBuyCreditsModal} />
       )}
     </div>
   );

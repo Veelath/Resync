@@ -6,11 +6,11 @@ import { fileURLToPath } from 'node:url';
 // DashboardScreen imports Vite-only modules, so the purchase wiring is checked from its source.
 const dashboard = readFileSync(fileURLToPath(new URL('./DashboardScreen.tsx', import.meta.url)), 'utf8');
 
-test('a purchase sets the balance from its response at once, then refreshes the account', () => {
-  assert.match(dashboard, /const purchase = await payWithProof\(session\.user\.id, selectedPkg, proof\);\s*setCreditBalance\(purchase\.balance\);/);
-  assert.match(dashboard, /setCreditModalStep\("success"\);/);
+test('Continue creates a web checkout for the chosen package and opens its page', () => {
+  assert.match(dashboard, /const checkout = await createCheckout\(selectedPkg\.credits, "web"\);/);
+  assert.match(dashboard, /onNavigate\("pay", false, checkout\.session_id\);/);
 });
 
-test('the dashboard no longer has the card form or the simulated checkout', () => {
-  assert.doesNotMatch(dashboard, /handlePaymentSubmit|cardNumber|cardCvc|cardExpiry|setTimeout\(r, 2000\)/);
+test('the dashboard no longer has the receipt upload, the card form or the simulated timer', () => {
+  assert.doesNotMatch(dashboard, /payWithProof|handleProofSubmit|receiptRef|purchaseCredits|cardNumber|cardCvc|cardExpiry|setTimeout\(r, 2000\)/);
 });

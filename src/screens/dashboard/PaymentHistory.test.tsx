@@ -36,6 +36,20 @@ test('View receipt is offered only for payments that have a receipt', () => {
   assert.equal(html.split('View receipt').length - 1, 2);
 });
 
+test('a simulated checkout shows its gateway status, with no receipt and no review', () => {
+  const simulated: MyPayment[] = ['paid', 'pending', 'cancelled', 'expired'].map((gateway_status, index) => ({
+    ...base, pymt_txn_id: `s${index}`, provider: 'simulated', gateway_status: gateway_status as MyPayment['gateway_status'],
+    method: gateway_status === 'paid' ? 'maya' : null, reference_number: '', has_proof: false, review_state: 'not_required', status: 'pending',
+  }));
+  const html = renderToStaticMarkup(createElement(PaymentHistory, { payments: simulated, loading: false }));
+  assert.match(html, /<b>Paid<\/b>/);
+  assert.match(html, /<b>Pending<\/b>/);
+  assert.match(html, /<b>Cancelled<\/b>/);
+  assert.match(html, /<b>Expired<\/b>/);
+  assert.match(html, /Maya/);
+  assert.doesNotMatch(html, /Waiting for review|No review needed/);
+});
+
 test('with no payments the page says so', () => {
   const html = renderToStaticMarkup(createElement(PaymentHistory, { payments: [], loading: false }));
   assert.match(html, /No payments yet/);

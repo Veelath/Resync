@@ -1,55 +1,23 @@
 import { CREDIT_PACKAGES } from './helpers';
 import { B, BH } from '../../lib/brand';
-import { useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
-import { PROOF_METHOD_LABEL, PROOF_MAX_BYTES, validateProof, type ProofMethod, type ProofPayment } from '../../lib/paymentProof';
+import type { Dispatch, SetStateAction } from 'react';
 
-export type CreditModalStep = 'package' | 'payment' | 'processing' | 'success';
-
-const field = 'w-full h-10 px-3.5 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder:text-gray-300 focus:outline-none focus:border-blue-600';
-const label = 'text-[11px] font-bold text-gray-500 uppercase tracking-wider';
-const money = (amount: number) => `₱${amount.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
-
-// Where the payment goes. These are the demonstration details shown today, not a real account.
-const PAY_TO: Record<ProofMethod, { to: string; detail: string }> = {
-  gcash: { to: 'Resync Demo · 0900 000 0000', detail: 'Send the exact amount, then screenshot the GCash receipt.' },
-  bank_transfer: { to: 'Resync Demo · Bank 0000-0000-00', detail: 'Transfer the exact amount, then photograph or screenshot the deposit slip.' },
-};
+// The buy window: choose a package, then Continue opens Resync's test checkout page (/pay/<session>). Nothing is charged here.
+export type CreditModalStep = 'package' | 'processing';
 
 export interface PaymentModalProps {
-  handleProofSubmit: (proof: ProofPayment) => Promise<void>;
-  creditBalance: number | null;
+  /** Creates the checkout for the selected package and opens its page. */
+  onContinue: () => void;
   creditModalStep: CreditModalStep;
-  setCreditModalStep: Dispatch<SetStateAction<CreditModalStep>>;
   selectedPkgId: string;
   setSelectedPkgId: Dispatch<SetStateAction<string>>;
   selectedPkg: (typeof CREDIT_PACKAGES)[number];
-  receiptRef: string | null;
-  receiptTime: Date | null;
-  receiptAmount: number;
   paymentError: string;
   setPaymentError: Dispatch<SetStateAction<string>>;
-  purchasedCredits: number;
   closeBuyCreditsModal: () => void;
-  returnLabel?: string;
 }
 
-export function PaymentModal({ handleProofSubmit, creditBalance, creditModalStep, setCreditModalStep, setSelectedPkgId, selectedPkgId, selectedPkg, receiptRef, receiptTime, receiptAmount, paymentError, setPaymentError, purchasedCredits, closeBuyCreditsModal, returnLabel = 'Return to Dashboard' }: PaymentModalProps) {
-  // The form lives here, not in the step, so a refused purchase keeps what was typed.
-  const [method, setMethod] = useState<ProofMethod>('gcash');
-  const [referenceNumber, setReferenceNumber] = useState('');
-  const [payerName, setPayerName] = useState('');
-  const [file, setFile] = useState<File | null>(null);
-  const pay = PAY_TO[method];
-
-  function submitPayment(event: FormEvent) {
-    event.preventDefault();
-    const proof: ProofPayment = { method, referenceNumber: referenceNumber.trim(), payerName, file };
-    const problem = validateProof(proof);
-    if (problem) { setPaymentError(problem); return; }
-    setPaymentError('');
-    void handleProofSubmit(proof);
-  }
-
+export function PaymentModal({ onContinue, creditModalStep, setSelectedPkgId, selectedPkgId, selectedPkg, paymentError, closeBuyCreditsModal }: PaymentModalProps) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm"
@@ -131,13 +99,15 @@ export function PaymentModal({ handleProofSubmit, creditBalance, creditModalStep
               <span className="text-gray-400 text-[11px]">Added at once</span>
             </div>
 
+            {paymentError && <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">{paymentError}</div>}
+
             <div className="flex items-center justify-end gap-2">
               <button type="button" onClick={closeBuyCreditsModal} className="px-4 py-2 rounded-lg text-xs font-semibold text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer">
                 Cancel
               </button>
               <button
                 type="button"
-                onClick={() => { setPaymentError(''); setCreditModalStep('payment'); }}
+                onClick={onContinue}
                 className="px-5 py-2 rounded-lg text-xs font-bold text-white shadow-sm transition-all hover:opacity-90 cursor-pointer"
                 style={{ background: `linear-gradient(135deg, ${B}, ${BH})` }}
               >
@@ -147,153 +117,12 @@ export function PaymentModal({ handleProofSubmit, creditBalance, creditModalStep
           </div>
         )}
 
-        {/* Step 2: payment instructions and receipt */}
-        {creditModalStep === 'payment' && (
-          <form onSubmit={submitPayment} className="px-5 pb-4 pt-3 space-y-3" noValidate>
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-              <button type="button" onClick={() => { setPaymentError(''); setCreditModalStep('package'); }} className="text-xs font-semibold text-gray-500 hover:text-gray-900 cursor-pointer">
-                ← Back to packages
-              </button>
-              <span className="text-xs font-bold text-gray-900">{selectedPkg.credits} Credits — ₱{selectedPkg.price.toLocaleString('en-PH')}</span>
-            </div>
-
-            <div role="radiogroup" aria-label="How you paid" className="grid grid-cols-2 gap-2">
-              {(Object.keys(PROOF_METHOD_LABEL) as ProofMethod[]).map(option => (
-                <button
-                  key={option}
-                  type="button"
-                  role="radio"
-                  aria-checked={method === option}
-                  onClick={() => { setMethod(option); setPaymentError(''); }}
-                  className={`rounded-xl border px-2 py-2 text-xs font-bold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${method === option ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}
-                >
-                  {PROOF_METHOD_LABEL[option]}
-                </button>
-              ))}
-            </div>
-
-            {paymentError && <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">{paymentError}</div>}
-
-            <ol className="space-y-2 text-xs text-gray-600">
-              <li><b className="text-gray-900">1. Pay {money(selectedPkg.price)}</b> by {PROOF_METHOD_LABEL[method]} to <b className="text-gray-900">{pay.to}</b>. {pay.detail}</li>
-              <li><b className="text-gray-900">2. Add your receipt details</b> below. The credits are added as soon as you submit.</li>
-            </ol>
-
-            <div className="space-y-1">
-              <label htmlFor="proof-reference" className={label}>Reference number (required)</label>
-              <input id="proof-reference" value={referenceNumber} onChange={event => setReferenceNumber(event.target.value)} placeholder="e.g. 1234 567 890" maxLength={40} required aria-describedby="proof-reference-help" autoComplete="off" className={`${field} font-mono`} />
-              <p id="proof-reference-help" className="text-[11px] text-gray-400">4 to 40 letters, numbers, spaces or dashes.</p>
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="proof-payer" className={label}>Name on the account you paid from (optional)</label>
-              <input id="proof-payer" value={payerName} onChange={event => setPayerName(event.target.value)} placeholder="Juan Dela Cruz" maxLength={120} autoComplete="name" className={field} />
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="proof-file" className={label}>Receipt (required)</label>
-              <input
-                id="proof-file"
-                type="file"
-                accept="image/png,image/jpeg,image/webp,application/pdf"
-                required
-                aria-describedby="proof-file-help"
-                onChange={event => { setFile(event.target.files?.[0] ?? null); setPaymentError(''); }}
-                className="block w-full text-xs text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-bold file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
-              />
-              <p id="proof-file-help" className="text-[11px] text-gray-400">
-                {file ? `${file.name} · ${(file.size / 1024).toFixed(0)} KB` : `PNG, JPEG, WebP or PDF · up to ${PROOF_MAX_BYTES / 1024 / 1024} MB`}
-              </p>
-            </div>
-
-            <button
-              type="submit"
-              className="w-full py-3 rounded-xl font-bold text-xs uppercase tracking-wider text-white shadow-sm hover:opacity-90 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-              style={{ background: `linear-gradient(135deg, ${B}, ${BH})` }}
-            >
-              Add {selectedPkg.credits} {selectedPkg.credits === 1 ? 'credit' : 'credits'}
-            </button>
-          </form>
-        )}
-
-        {/* Step 3: processing */}
+        {/* Step 2: opening the checkout */}
         {creditModalStep === 'processing' && (
           <div className="p-10 flex flex-col items-center justify-center text-center space-y-4" role="status">
             <div className="w-12 h-12 rounded-full border-4 border-blue-600 border-t-transparent animate-spin mb-2" aria-hidden="true" />
-            <h4 className="text-base font-bold text-gray-900">Adding your credits...</h4>
-            <p className="text-xs text-gray-400 max-w-xs">Recording your purchase and receipt.</p>
-          </div>
-        )}
-
-        {/* Step 4: success */}
-        {creditModalStep === 'success' && (
-          <div className="p-5 sm:p-6 flex flex-col items-center text-center space-y-4">
-            <style>{`
-              @media print {
-                body * { visibility: hidden !important; }
-                .receipt-printable, .receipt-printable * { visibility: visible !important; }
-                .receipt-printable { position: fixed !important; left: 0 !important; top: 0 !important; width: 100% !important; max-width: 100% !important; box-shadow: none !important; border: 1px solid #e5e7eb !important; background: #ffffff !important; padding: 24px !important; }
-              }
-            `}</style>
-
-            <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center text-green-600 shadow-sm" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="w-6 h-6">
-                <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </div>
-            <div>
-              <h4 className="text-xl font-bold text-gray-900" role="status">{purchasedCredits} {purchasedCredits === 1 ? 'credit' : 'credits'} added</h4>
-              <p className="text-xs text-gray-600 mt-1">Your receipt is saved. An administrator will check it afterwards.</p>
-            </div>
-
-            <div className="receipt-printable w-full rounded-2xl bg-white border border-gray-200 p-4 sm:p-5 space-y-3 text-xs text-left font-mono shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-gray-500 font-sans text-[11px]">Transaction ID</span>
-                <span className="font-bold text-gray-900">{receiptRef || '—'}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-gray-500 font-sans text-[11px]">Date &amp; Time</span>
-                <span className="text-gray-800">
-                  {receiptTime ? `${receiptTime.toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })} PST` : 'Just now'}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-gray-500 font-sans text-[11px]">Package</span>
-                <span className="text-gray-900 font-semibold">{selectedPkg.name} — {selectedPkg.credits} Scan Credits</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-gray-500 font-sans text-[11px]">Amount</span>
-                <span className="font-bold text-gray-900 text-sm">{money(receiptAmount)}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-gray-500 font-sans text-[11px]">Payment Method</span>
-                <span className="text-gray-800">{PROOF_METHOD_LABEL[method]}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-gray-500 font-sans text-[11px]">Status</span>
-                <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full text-[10px] font-sans">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-                  Credits added · waiting for review
-                </span>
-              </div>
-              <div className="h-px bg-gray-200 my-2" />
-              <div className="flex items-center justify-between font-sans">
-                <span className="text-gray-600 text-xs">New balance:</span>
-                <span className="font-bold mono text-blue-700 text-sm">{creditBalance ?? '—'} Scan Credits</span>
-              </div>
-            </div>
-
-            <div className="w-full flex items-center gap-3 pt-1">
-              <button type="button" onClick={() => window.print()} className="flex-1 py-3 px-4 rounded-xl font-bold text-xs text-gray-700 bg-gray-100 hover:bg-gray-200 border border-gray-200 transition-all flex items-center justify-center gap-2 cursor-pointer">
-                Print Receipt
-              </button>
-              <button
-                type="button"
-                onClick={closeBuyCreditsModal}
-                className="flex-1 py-3 px-4 rounded-xl font-bold text-xs text-white shadow-sm transition-all hover:opacity-90 flex items-center justify-center cursor-pointer"
-                style={{ background: `linear-gradient(135deg, ${B}, ${BH})` }}
-              >
-                {returnLabel}
-              </button>
-            </div>
+            <h4 className="text-base font-bold text-gray-900">Opening checkout...</h4>
+            <p className="text-xs text-gray-400 max-w-xs">Test mode: no real money is charged.</p>
           </div>
         )}
       </div>

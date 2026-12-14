@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import type { Screen, DisplayScan } from './lib/appTypes';
+import { SIGNED_IN_SCREENS, PAYMENT_SCREENS } from './lib/appTypes';
 import { supabase } from './lib/supabase';
 import { clearAllSourceFiles } from './lib/sourceFile';
 import { dropManuscriptFile } from './lib/manuscriptFile';
@@ -19,6 +20,7 @@ import { ProcessingScreen } from './screens/ProcessingScreen';
 import { UploadScreen } from './screens/UploadScreen';
 import { DashboardScreen } from './screens/dashboard/DashboardScreen';
 import { AdminScreen } from './screens/admin/AdminScreen';
+import { PayScreen, PaymentReturnScreen, PaymentCancelledScreen } from './screens/payment/CheckoutPages';
 import { ResultsScreen } from './screens/results/ResultsScreen';
 import type { V7ScanResponse } from './services/v7Result';
 import { PAYMENT_EVENT } from './lib/paymentProof';
@@ -100,8 +102,9 @@ export default function App() {
     let path = route.unknown ? routePath(target) : pathname;
     if (target === 'processing' && scanSettledRef.current && !readActiveScan()) { target = 'dashboard'; path = '/dashboard'; }
     if (target === 'upload' && !scanSettledRef.current && !scanSendingRef.current) { target = 'dashboard'; path = '/dashboard'; }
-    if (!currentSession && !route.sample && ['dashboard', 'upload', 'results', 'admin'].includes(target)) {
-      if (route.scanId) sessionStorage.setItem('resync_return_to', routePath('results', route.scanId));
+    if (!currentSession && !route.sample && SIGNED_IN_SCREENS.includes(target)) {
+      // After sign-in, a checkout page is opened again at its full address (with ?session= and ?return_to).
+      if (route.scanId) sessionStorage.setItem('resync_return_to', PAYMENT_SCREENS.includes(target) ? window.location.pathname + window.location.search : routePath('results', route.scanId));
       target = 'login'; path = '/login';
     }
     if (currentSession && ['login', 'signup'].includes(target)) { target = 'dashboard'; path = '/dashboard'; }
@@ -167,7 +170,7 @@ export default function App() {
         if (!isRecovery) noticeGoogleReturn(session);
         if (['login', 'signup', 'home'].includes(screenRef.current)) afterSignIn();
       } else if (!session) {
-        if (['dashboard', 'upload', 'processing', 'results', 'admin'].includes(screenRef.current) && window.location.pathname !== '/sample') {
+        if (SIGNED_IN_SCREENS.includes(screenRef.current) && window.location.pathname !== '/sample') {
           window.history.replaceState({ resync: { index: historyIndex.current } }, '', '/');
           showRoute('/', historyIndex.current, null);
         }
@@ -182,7 +185,16 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  // Opens a page by its address (a checkout page or a return page) as a new history entry. Signed-out visitors go to sign-in first.
+  function openPath(path: string) {
+    const index = historyIndex.current + 1;
+    window.history.pushState({ resync: { index } }, '', path);
+    showRoute(path, index);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function navigate(s: Screen, asSample = false, resultId?: string) {
+    if (PAYMENT_SCREENS.includes(s)) { openPath(routePath(s, resultId)); return; }
     // One scan at a time: while one is running, the upload page is not opened (a scan that is only being sent is the upload page itself).
     if (s === 'upload' && !scanSettledRef.current && !scanSendingRef.current && sessionRef.current) {
       setDashboardNotice('A scan is already running. Wait for it to finish, or open View progress, before starting another.');
@@ -484,6 +496,9 @@ export default function App() {
       {screen === "reset-password" && <ResetPasswordScreen onNavigate={navigate} onBack={goBack} />}
       {screen === "dashboard" && dashboardNotice && <div role="status" className="p-4 text-center bg-blue-50 text-blue-900">{dashboardNotice} <button type="button" onClick={() => setDashboardNotice(null)} aria-label="Dismiss notice" className="rounded-sm underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900">Dismiss</button></div>}
       {screen === "admin" && <AdminScreen onNavigate={navigate} email={session?.user?.email} onLogout={() => void handleLogout()} />}
+      {screen === "pay" && <PayScreen sessionId={readRoute(window.location.pathname + window.location.search).scanId ?? ''} onNavigate={navigate} onOpenPath={openPath} />}
+      {screen === "payment-return" && <PaymentReturnScreen sessionId={readRoute(window.location.pathname + window.location.search).scanId ?? ''} onNavigate={navigate} />}
+      {screen === "payment-cancelled" && <PaymentCancelledScreen sessionId={readRoute(window.location.pathname + window.location.search).scanId ?? ''} onNavigate={navigate} />}
       {screen === "dashboard" && <DashboardScreen scanRunning={scanRunning} finishedScanId={finishedScanId} onViewResult={() => finishedScanId && navigate("results", false, finishedScanId)} onViewProgress={() => navigate("processing")} onNavigate={navigate} session={session} onLogout={handleLogout} notifications={notifications} onMarkNotificationsRead={markNotificationsRead} notificationPrefs={notificationPrefs} onNotificationPrefsChange={prefs => { setNotificationPrefs(prefs); saveNotificationPrefs(prefs); void supabase.auth.updateUser({ data: prefsToMetadata(prefs) }).then(({ error }) => { if (error) notify({ kind: "error", title: "Couldn't save your settings", message: "Saved on this browser only. Please try again." }); }); }} onOpenReport={scanId => { const id = scanId ?? scanResult?.analysis_run_id; if (id) navigate("results", false, id); }} />}
     </div>
   );

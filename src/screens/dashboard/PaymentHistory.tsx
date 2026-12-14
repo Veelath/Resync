@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { viewReceipt, type MyPayment } from '../../services/api';
-import { formatAmount, formatWhen, methodWord, reviewWord, statusWord } from '../../lib/paymentReview';
+import { formatAmount, formatWhen, isSimulated, methodWord, reviewWord, rowStatusWord, statusWord } from '../../lib/paymentReview';
 
 /** The student's own purchases, with what happened to each one. */
 export function PaymentHistory({ payments, loading }: { payments: MyPayment[]; loading: boolean }) {
@@ -49,16 +49,17 @@ export function PaymentHistory({ payments, loading }: { payments: MyPayment[]; l
                   <td style={{ padding: "12px 10px" }}>{methodWord(payment.method)}</td>
                   <td style={{ padding: "12px 10px", fontFamily: "monospace" }}>{payment.reference_number || '—'}</td>
                   <td style={{ padding: "12px 10px" }}>
-                    <b>{statusWord(payment.status)}</b>
-                    {payment.status === 'rejected' && (
+                    <b>{rowStatusWord(payment)}</b>
+                    {!isSimulated(payment) && payment.status === 'rejected' && (
                       <span style={{ display: "block", fontSize: 12, color: "#7d7b9e" }}>
                         Reason: {payment.reject_reason || 'No reason given'}
                         {payment.credits_taken_back > 0 && <><br />{payment.credits_taken_back} {payment.credits_taken_back === 1 ? 'credit' : 'credits'} taken back</>}
                       </span>
                     )}
-                    {payment.status === 'failed' && <span style={{ display: "block", fontSize: 12, color: "#7d7b9e" }}>No credits were added.</span>}
+                    {!isSimulated(payment) && payment.status === 'failed' && <span style={{ display: "block", fontSize: 12, color: "#7d7b9e" }}>No credits were added.</span>}
+                    {isSimulated(payment) && payment.gateway_status !== 'paid' && <span style={{ display: "block", fontSize: 12, color: "#7d7b9e" }}>No credits were added.</span>}
                   </td>
-                  <td style={{ padding: "12px 10px" }}>{reviewWord(payment.review_state)}</td>
+                  <td style={{ padding: "12px 10px" }}>{isSimulated(payment) ? '—' : reviewWord(payment.review_state)}</td>
                   <td style={{ padding: "12px 0 12px 10px", whiteSpace: "nowrap" }}>
                     {payment.has_proof && (
                       <button type="button" onClick={() => void openReceipt(payment.pymt_txn_id)} className="uf-btn is-ghost is-sm">

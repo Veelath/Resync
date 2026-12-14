@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import '../upload-flow.css';
 import type { MyPayment } from '../../services/api';
 import { PaymentHistory } from './PaymentHistory';
+import type { CreditModalStep } from './PaymentModal';
 
 export function CreditsPanel({ creditsLoading, creditBalance, creditsUsed, payments, setPaymentError, setCreditModalStep, setShowBuyCreditsModal, onNavigate }: {
   creditsLoading: boolean;
@@ -10,7 +11,7 @@ export function CreditsPanel({ creditsLoading, creditBalance, creditsUsed, payme
   creditsUsed: number | null;
   payments: MyPayment[];
   setPaymentError: Dispatch<SetStateAction<string>>;
-  setCreditModalStep: Dispatch<SetStateAction<"package" | "payment" | "processing" | "success">>;
+  setCreditModalStep: Dispatch<SetStateAction<CreditModalStep>>;
   setShowBuyCreditsModal: Dispatch<SetStateAction<boolean>>;
   onNavigate: (screen: Screen, asSample?: boolean) => void;
 }) {

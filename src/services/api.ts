@@ -1,4 +1,8 @@
 import { limitErrorMessage } from '../lib/limitErrorMessage';
+import {
+  checkoutRequestBody, parseCheckoutSession, parseCheckoutState, payRequestBody,
+  type CheckoutMethod, type CheckoutSession, type CheckoutState, type CheckoutStatus, type ReturnTo,
+} from '../lib/checkout';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -524,38 +528,55 @@ export async function isEmailRegistered(email: string): Promise<boolean> {
   return (await resp.json()).registered === true;
 }
 
-export type PaymentMethod = 'gcash' | 'bank_transfer';
+// Simulated checkout (test mode). The student pays on Resync's own checkout page; the server adds the credits once the payment is verified.
 
-/** The receipt a purchase must carry. The server refuses a purchase without it. */
-export interface PaymentProof {
-  reference_number: string;
-  payer_name?: string;
-  file_name?: string;
-  content_type: string;
-  proof_data: string;
-}
-
-export interface PurchaseResult {
-  pymt_txn_id: string; checkout_reference: string; amount: number; credit_amount: number; balance: number;
-  method: PaymentMethod; status: string; review_state: string;
-}
-
-/** Buy a credit package with a receipt. The server records it and adds the credits at once; an administrator reviews it afterwards. */
-export async function purchaseCredits(userId: string, creditAmount: number, method: PaymentMethod, proof: PaymentProof): Promise<PurchaseResult> {
-  const resp = await apiFetch(`${API_BASE_URL}/api/credits/purchase`, {
+/** Start a purchase for a credit package. The server answers with the checkout address (/pay/<session_id>). */
+export async function createCheckout(creditAmount: number, returnTo: ReturnTo = 'web'): Promise<CheckoutSession> {
+  const resp = await apiFetch(`${API_BASE_URL}/api/payments/checkout`, {
     method: 'POST',
-    headers: creditHeaders(userId, await authHeaders()),
-    body: JSON.stringify({ credit_amount: creditAmount, method, proof }),
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: checkoutRequestBody(creditAmount, returnTo),
   });
   if (!resp.ok) throw new Error(await extractErrorDetail(resp));
-  return resp.json();
+  return parseCheckoutSession(await resp.json());
 }
 
-/** One of a student's own payments, as the server lists it. */
+async function checkoutCall(sessionId: string, action: '' | 'pay' | 'cancel', method: 'GET' | 'POST', body?: string): Promise<CheckoutState> {
+  const suffix = action ? `/${action}` : '';
+  const resp = await apiFetch(`${API_BASE_URL}/api/payments/${encodeURIComponent(sessionId)}${suffix}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    ...(body !== undefined ? { body } : {}),
+  });
+  if (!resp.ok) throw new Error(await extractErrorDetail(resp));
+  return parseCheckoutState(await resp.json());
+}
+
+/** The checkout as the owner sees it now. */
+export function getCheckout(sessionId: string): Promise<CheckoutState> {
+  return checkoutCall(sessionId, '', 'GET');
+}
+
+/** Pay in test mode with the chosen method. Paying a session that is already paid changes nothing. */
+export function payCheckout(sessionId: string, method: CheckoutMethod): Promise<CheckoutState> {
+  return checkoutCall(sessionId, 'pay', 'POST', payRequestBody(method));
+}
+
+/** Cancel a checkout that is still pending. Nothing is charged. */
+export function cancelCheckout(sessionId: string): Promise<CheckoutState> {
+  return checkoutCall(sessionId, 'cancel', 'POST');
+}
+
+/** One of a student's own purchases, as the server lists it. Simulated purchases have provider "simulated" and a gateway status. */
 export interface MyPayment {
-  pymt_txn_id: string; reference: string; status: string; credit_amount: number; amount: number; method: string;
+  pymt_txn_id: string; reference: string; status: string; credit_amount: number; amount: number; method: string | null;
   reference_number: string; payer_name: string | null; has_proof: boolean; submitted_at: string; reviewed_at: string | null;
   reject_reason: string | null; review_state: string; credits_taken_back: number;
+  /** "receipt" for purchases made with a GCash receipt before the simulated checkout; "simulated" for checkout purchases. */
+  provider?: 'receipt' | 'simulated';
+  gateway_status?: CheckoutStatus | null;
+  session_id?: string | null;
+  paid_at?: string | null;
 }
 
 export async function getMyPayments(userId: string): Promise<MyPayment[]> {
@@ -615,6 +636,8 @@ export interface AdminOverview {
   today: AdminTotals;
   by_status: Record<string, number>;
   by_review_state: Record<string, number>;
+  /** Counts of simulated checkouts by gateway status. Missing on an older server. */
+  by_gateway_status?: Record<string, number>;
   unreviewed_count: number;
 }
 
@@ -635,16 +658,9 @@ export function getAdminPayments(query: string): Promise<AdminPaymentsPage> {
   return adminJson<AdminPaymentsPage>(`/api/admin/payments?${query}`);
 }
 
+/** Old receipts only: simulated purchases have no receipt. */
 export function viewAdminReceipt(pymtTxnId: string): Promise<void> {
   return viewReceipt(`/api/admin/payments/${encodeURIComponent(pymtTxnId)}/proof`);
-}
-
-export function confirmAdminPayment(pymtTxnId: string): Promise<{ status: string; changed: boolean; credited: boolean; balance: number }> {
-  return adminJson(`/api/admin/payments/${encodeURIComponent(pymtTxnId)}/confirm`, { method: 'POST' });
-}
-
-export function rejectAdminPayment(pymtTxnId: string, reason: string): Promise<{ status: string; changed: boolean; credited: boolean; credits_taken_back: number; balance: number }> {
-  return adminJson(`/api/admin/payments/${encodeURIComponent(pymtTxnId)}/reject`, { method: 'POST', body: { reason } });
 }
 
 export interface ManuscriptResponse {
