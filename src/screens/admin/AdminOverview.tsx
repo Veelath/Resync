@@ -39,8 +39,8 @@ export function AdminOverviewCards({ overview, error }: { overview: AdminOvervie
   const unreviewed = overview.unreviewed_count;
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, margin: '20px 0 28px' }}>
-      <section aria-label="Old receipts awaiting review" style={card}>
-        <h3 style={{ fontSize: 13, fontWeight: 700, color: '#6b6890', margin: 0 }}>Old receipts awaiting review</h3>
+      <section aria-label="Old receipts not reviewed" style={card}>
+        <h3 style={{ fontSize: 13, fontWeight: 700, color: '#6b6890', margin: 0 }}>Old receipts not reviewed</h3>
         <p style={{ fontSize: 40, fontWeight: 800, margin: 0, lineHeight: 1, color: '#1f1d4d' }}>{unreviewed.toLocaleString('en-PH')}</p>
         <p style={{ fontSize: 13, color: '#6b6890', margin: 0 }}>GCash receipts from before the simulated checkout. History only; nothing is changed here.</p>
       </section>

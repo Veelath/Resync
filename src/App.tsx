@@ -266,7 +266,7 @@ export default function App() {
   useEffect(() => {
     const onPayment = (event: Event) => {
       const { credits, amount } = (event as CustomEvent<{ credits: number; amount: number }>).detail;
-      pushNotification("success", "Credits added", `₱${amount.toLocaleString("en-PH")} for ${credits} credit${credits === 1 ? "" : "s"}. They are in your balance now; an admin will check your receipt.`);
+      pushNotification("success", "Credits added", `₱${amount.toLocaleString("en-PH")} for ${credits} credit${credits === 1 ? "" : "s"}. They are in your balance now.`);
     };
     window.addEventListener(PAYMENT_EVENT, onPayment);
     return () => window.removeEventListener(PAYMENT_EVENT, onPayment);

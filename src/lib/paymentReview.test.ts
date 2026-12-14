@@ -18,7 +18,7 @@ test('the checkout status filter is sent as gateway_status', () => {
 test('receipt statuses, review states and methods are said in plain words', () => {
   assert.equal(statusWord('approved'), 'Credits added');
   assert.equal(statusWord('failed'), 'Not completed');
-  assert.equal(reviewWord('unreviewed'), 'Waiting for review');
+  assert.equal(reviewWord('unreviewed'), 'Not reviewed');
   assert.equal(reviewWord('rejected'), 'Rejected by admin');
   assert.equal(methodWord('bank_transfer'), 'Bank transfer');
   assert.equal(methodWord('gcash'), 'GCash');

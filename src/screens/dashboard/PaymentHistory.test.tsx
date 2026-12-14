@@ -18,7 +18,7 @@ const payments: MyPayment[] = [
 test('each payment shows its status and review state in words', () => {
   const html = renderToStaticMarkup(createElement(PaymentHistory, { payments, loading: false }));
   assert.match(html, /Credits added/);
-  assert.match(html, /Waiting for review/);
+  assert.match(html, /Not reviewed/);
   assert.match(html, /Not completed/);
   assert.match(html, /No credits were added\./);
   assert.match(html, /Bank transfer/);
@@ -47,7 +47,7 @@ test('a simulated checkout shows its gateway status, with no receipt and no revi
   assert.match(html, /<b>Cancelled<\/b>/);
   assert.match(html, /<b>Expired<\/b>/);
   assert.match(html, /Maya/);
-  assert.doesNotMatch(html, /Waiting for review|No review needed/);
+  assert.doesNotMatch(html, /Not reviewed|No review needed/);
 });
 
 test('with no payments the page says so', () => {

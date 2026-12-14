@@ -23,9 +23,9 @@ test('the overview shows the all-time and today totals', () => {
   assert.match(html, /₱250\.00/);
 });
 
-test('the old receipts still awaiting review are shown as history, with no action to take', () => {
+test('the old receipts never reviewed are shown as history, with no action to take', () => {
   const html = renderToStaticMarkup(createElement(AdminOverviewCards, { overview, error: '' }));
-  assert.match(html, /aria-label="Old receipts awaiting review"/);
+  assert.match(html, /aria-label="Old receipts not reviewed"/);
   assert.match(html, />4<\/p>/);
   assert.match(html, /History only; nothing is changed here\./);
   assert.doesNotMatch(html, />Confirm<|>Reject<|confirm or reject/i);
@@ -48,7 +48,7 @@ test('an older server without gateway counts still shows the overview, with zero
 test('the overview counts by status and by review state', () => {
   const html = renderToStaticMarkup(createElement(AdminOverviewCards, { overview, error: '' }));
   assert.match(html, /Credits added<\/dt><dd[^>]*>9</);
-  assert.match(html, /Waiting for review<\/dt><dd[^>]*>4</);
+  assert.match(html, /Not reviewed<\/dt><dd[^>]*>4</);
 });
 
 test('the overview says when the totals cannot be loaded', () => {

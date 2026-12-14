@@ -18,7 +18,7 @@ export const GATEWAY_WORDS: Record<string, string> = {
 
 /** Old receipt purchases only. */
 export const REVIEW_WORDS: Record<string, string> = {
-  unreviewed: 'Waiting for review',
+  unreviewed: 'Not reviewed',
   confirmed: 'Confirmed',
   rejected: 'Rejected by admin',
   not_required: 'No review needed',
