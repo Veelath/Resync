@@ -1,5 +1,6 @@
 import type { V7ScanResponse } from '../../services/v7Result';
 import { ResultsScorePanel } from './ResultsScorePanel';
+import { breakdownFor, ledgerOf } from './ledger';
 import { RecommendationsList, isRateLimited, type RecommendationItem } from './RecommendationsList';
 
 export interface PrintCitation { id: string; ref: string; url: string; status: string; noLink?: boolean }
@@ -43,7 +44,7 @@ export function ReportPrint({ result, title, items, citations, locked, lockedOrd
 
     <h2 className="rpt-h">Recommendations</h2>
     <div className="space-y-3">
-      <RecommendationsList sections={result.manuscript_sections} items={items} pairs={result.manuscript_flow} scoreBreakdown={result.dimension_breakdown ?? result.score_breakdown.dimension_breakdown} linkedIds={new Set()} onShowInManuscript={noop} revealId={null}
+      <RecommendationsList sections={result.manuscript_sections} items={items} pairs={result.manuscript_flow} scoreBreakdown={breakdownFor(result)} ledger={ledgerOf(result) ?? undefined} linkedIds={new Set()} onShowInManuscript={noop} revealId={null}
         onlyOrders={lockedOrders} rateLimited={isRateLimited(result.ai_synthesis?.review_status)} showAll />
     </div>
     {locked && <p style={{ color: '#4b5275', fontStyle: 'italic', marginTop: 8 }}>This is the preview. Unlock the full report to include every recommendation.</p>}

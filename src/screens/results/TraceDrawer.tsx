@@ -1,8 +1,9 @@
 // The detailed traceability view: the rules, the raw outputs and the source locations behind the score or behind one pair.
 // Every block starts collapsed, so the reader opens only what they want to check.
 import { useEffect, type ReactNode } from 'react';
-import type { DimensionBreakdown, ManuscriptFlowPair, V7ScanResponse } from '../../services/v7Result';
-import { CATEGORY_ORDER, areaFormula, checkRows, PAIR_TYPE_LABELS, pairVerdict, passageWhere, points, roleGroups, STATUS_LABELS, overallSteps, wholePercent, lostText, ratingPercent, checkLostText, shownLosses, coverageLabel, isEstimate } from './traceability';
+import type { DimensionBreakdown, LedgerRow, ManuscriptFlowPair, V7ScanResponse } from '../../services/v7Result';
+import { PAIR_TYPE_LABELS, pairVerdict, passageWhere, overallSteps, ratingPercent } from './traceability';
+import { ledgerOf, rowResultText } from './ledger';
 import { Chip } from './PairAnalysisTab';
 
 function Block({ title, children, open = false }: { title: string; children: ReactNode; open?: boolean }) {
@@ -20,40 +21,28 @@ function KeyValue({ rows }: { rows: [string, ReactNode][] }) {
   </dl>;
 }
 
-function ReportTrace({ result, breakdown, onPair }: { result: V7ScanResponse; breakdown?: DimensionBreakdown; onPair: (order: number) => void }) {
+function ReportTrace({ result, onPair }: { result: V7ScanResponse; onPair: (order: number) => void }) {
   const scoring = result.scoring;
   const pairing = result.pairing;
-  const steps = overallSteps(result, breakdown);
+  const steps = overallSteps(result);
+  const ledger = ledgerOf(result);
   return <>
     <Block title="How the overall score was made" open>
       {steps.length ? <ol className="list-decimal space-y-1 pl-5">{steps.map(step => <li key={step}>{step}</li>)}</ol> : <p>This report was saved before the score was traced. Scan again to see every step.</p>}
       {scoring?.formula && <p className="text-[11.5px] text-gray-500">{scoring.formula}</p>}
     </Block>
-    {breakdown && <Block title="Each category">
-      {CATEGORY_ORDER.map(({ name, label }) => {
-        const entry = breakdown[name];
-        if (!entry) return null;
-        if (entry.score === 'N/A') return <p key={name}><b>{label}:</b> {entry.na_reason ?? 'Not applicable'}.</p>;
-        if (isEstimate(entry)) return <p key={name}><b>{label}: {wholePercent(entry.score as number)}%</b> ({coverageLabel(entry)}; {entry.coverage!.counted ? 'counted in' : 'not in'} the overall score). {entry.coverage!.note}</p>;
-        const groups = roleGroups(result.manuscript_flow, name);
-        const losses = shownLosses(result.manuscript_flow, name, entry);
-        return <div key={name} className="space-y-1">
-          <p><b>{label}: {wholePercent(entry.score as number)}%</b>{areaFormula(entry) ? ` · ${areaFormula(entry)}` : ''}</p>
-          {groups.length > 0 && (groups.some(group => group.pairs.length > 1)
-            ? <p className="text-[11.5px] text-gray-600">Grouped far-apart pairs: {groups.filter(group => group.pairs.length > 1).map(group => `${group.group} (${group.pairs.join(', ')}; counted once through ${group.counted || '—'}, keeping ${ratingPercent(group.credit)} of its share)`).join('; ')}.</p>
-            : <p className="text-[11.5px] text-gray-600">Each far-apart pair is its own role group ({groups.length} {groups.length === 1 ? 'group' : 'groups'}).</p>)}
-          {!!entry.failures?.length && <p className="text-[11.5px] text-rose-800">Lost points: {entry.failures.map(failure => `P${failure.order} (${checkLostText(losses.get(failure.order), (1 - (failure.credit ?? 0)) * 100 / Math.max(1, entry.items ?? 1))})`).join(', ')}.</p>}
-        </div>;
-      })}
+    {ledger && <Block title="Every pairing and what became of it">
+      <ul className="space-y-1.5">{ledger.map(row => <li key={`${row.order}`} className="min-w-0">
+        <p><b>{row.section_a} ↔ {row.section_b}</b>: {rowResultText(row)}</p>
+        <p className="text-[11.5px] text-gray-600">{row.why}{row.categories.length ? ` Labelled ${row.categories.join(', ')}.` : ''} {row.basis.kind === 'literature' ? `Basis: ${row.basis.sources.join('; ') || 'published source'}.` : 'Basis: Resync\'s own rule, awaiting expert validation.'}</p>
+      </li>)}</ul>
     </Block>}
-    {scoring && <Block title="Status of every check">
-      <KeyValue rows={Object.entries(scoring.status_counts).map(([status, count]) => [STATUS_LABELS[status as keyof typeof STATUS_LABELS] ?? status, count])} />
-      {scoring.grouped_checks > 0 && <p className="text-[11.5px] text-gray-600">{scoring.grouped_checks} far-apart checks were counted through the lowest pair of their role group.</p>}
-      {scoring.limitations.length > 0 && <div><p className="font-bold text-[#0b0f3d]">What this score could not cover</p><ul className="list-disc pl-5">{scoring.limitations.map(item => <li key={item}>{item}</li>)}</ul></div>}
+    {scoring && <Block title="What this score could not cover">
+      {scoring.limitations.length === 0 && <p>Nothing was left out of the evaluation.</p>}
+      {scoring.limitations.length > 0 && <ul className="list-disc pl-5">{scoring.limitations.map(item => <li key={item}>{item}</li>)}</ul>}
     </Block>}
-    {scoring && <Block title="Severity rulebook and score caps">
+    {scoring && <Block title="Severity rulebook">
       {Object.entries(scoring.severity_rulebook).map(([grade, rule]) => <p key={grade}><b>{grade}:</b> {rule}</p>)}
-      {scoring.caps?.map(cap => <p key={cap.grade}><b>Cap:</b> any verified {cap.grade} finding keeps the overall score at or below {cap.ceiling} ({cap.band}).</p>)}
     </Block>}
     {pairing && <Block title={`Sections left out (${pairing.excluded_sections.length}) and pairs not compared (${pairing.pairs_not_compared.length})`}>
       {pairing.excluded_sections.map(item => <p key={item.name}><b>{item.name}:</b> {item.reason}</p>)}
@@ -77,27 +66,24 @@ function ReportTrace({ result, breakdown, onPair }: { result: V7ScanResponse; br
   </>;
 }
 
-function PairTrace({ pair, flow, breakdown }: { pair: ManuscriptFlowPair; flow: ManuscriptFlowPair[]; breakdown?: DimensionBreakdown }) {
+function PairTrace({ pair, row }: { pair: ManuscriptFlowPair; row?: LedgerRow }) {
   const verdict = pairVerdict(pair);
   const explanation = pair.explanation;
   const scores = pair.scores;
   return <>
     <Block title="Why this pair was compared" open>
       <KeyValue rows={[['Type', PAIR_TYPE_LABELS[pair.pair_type ?? 'cross_section'] ?? '—'], ['Roles', pair.roles ? `${pair.roles.section_a} ↔ ${pair.roles.section_b}` : '—'],
-        ['Result', <span key="v"><Chip tone={verdict.tone}>{verdict.label}</Chip></span>], ['Cost to the overall score', (pair.score_trace?.points_lost ?? 0) > 0.005 ? lostText(pair.score_trace?.points_lost ?? 0) : 'none']]} />
+        ['Result', <span key="v"><Chip tone={verdict.tone}>{verdict.label}</Chip></span>], ['Cost to the overall score', row && row.points > 0 ? `\u2212${row.points} ${row.points === 1 ? 'point' : 'points'}` : 'none']]} />
       {pair.pair_reason && <p>{pair.pair_reason}</p>}
       {pair.relationship_checked && <p><b>What is checked:</b> {pair.relationship_checked}</p>}
       {pair.user_modified && <p className="text-[#2b25c8]">You added this pair before the scan.</p>}
     </Block>
-    <Block title="Points in each category" open>
-      <table className="w-full text-[12px]"><thead><tr className="text-left text-[10.5px] uppercase tracking-wide text-gray-500"><th className="py-1">Category</th><th className="py-1">Status and rule</th><th className="py-1 text-right">Share kept</th><th className="py-1 text-right">Cost</th></tr></thead>
-        <tbody>{checkRows(pair).map(row => <tr key={row.name} className="border-t border-gray-100 align-top">
-          <td className="py-1.5 pr-2 font-semibold">{row.label}</td>
-          <td className="py-1.5 pr-2">{row.check ? `${STATUS_LABELS[row.check.status]} · ${row.rule}` : row.rule}{row.note && <span className="block text-[11px] text-gray-500">{row.note}</span>}</td>
-          <td className="py-1.5 text-right tabular-nums">{row.check?.credit != null ? ratingPercent(row.check.credit) : '—'}</td>
-          <td className="py-1.5 text-right tabular-nums">{row.check?.counted && (row.check.category_points_lost ?? 0) > 0.005 ? `${checkLostText(shownLosses(flow, row.name, breakdown?.[row.name]).get(pair.order), row.check.category_points_lost ?? 0)} in category` : '—'}</td>
-        </tr>)}</tbody></table>
-    </Block>
+    {row && <Block title="Place in the score" open>
+      <KeyValue rows={[['What became of it', rowResultText(row)], ['Labelled', row.categories.join(', ') || 'none'], ['Counted in the score', row.counts ? 'yes' : 'no'],
+        ['Basis', row.basis.kind === 'literature' ? (row.basis.sources.join('; ') || 'published source') : 'Resync\'s own rule, awaiting expert validation']]} />
+      {row.basis.note && <p className="text-[11.5px] text-gray-600">{row.basis.note}</p>}
+      <p className="text-[11.5px] text-gray-500">A label says why two parts are compared. It has no score of its own.</p>
+    </Block>}
     <Block title="Model ratings (0 to 100%)">
       <KeyValue rows={[['Overall', ratingPercent(scores.overall_coherence)], ['Aims', ratingPercent(scores.objectives_alignment)], ['Methods', ratingPercent(scores.methodology_fit)],
         ['Numbers', ratingPercent(scores.numeric_consistency)], ['Claims', ratingPercent(scores.claim_support)], ['Figures in both sections', pair.figures_in_sections ? 'yes' : 'no'],
@@ -150,7 +136,7 @@ export function TraceDrawer({ result, breakdown, pairOrder, onPair, onClose }: {
         <button type="button" autoFocus onClick={onClose} aria-label="Close" className="shrink-0 rounded-md px-2 py-1 text-sm font-semibold text-gray-600 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2">Close</button>
       </div>
       <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
-        {pair ? <PairTrace pair={pair} flow={result.manuscript_flow} breakdown={breakdown} /> : <ReportTrace result={result} breakdown={breakdown} onPair={order => onPair(order)} />}
+        {pair ? <PairTrace pair={pair} row={ledgerOf(result)?.find(item => item.order === pair.order)} /> : <ReportTrace result={result} onPair={order => onPair(order)} />}
       </div>
     </div>
   </div>;

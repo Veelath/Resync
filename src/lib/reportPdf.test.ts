@@ -8,7 +8,7 @@ const text = (locked = false) => buildReportPdf(result, 'A Sample Thesis', [{ re
 
 test('the score report comes first and the manuscript text follows it', () => {
   const pdf = text();
-  const order = ['Score by category', 'Scores by section', 'Findings', 'Recommendations', 'Citations', 'Manuscript text'].map(label => pdf.indexOf(label));
+  const order = ['How the score is made', 'Scores by section', 'Findings', 'Recommendations', 'Citations', 'Manuscript text'].map(label => pdf.indexOf(label));
   assert.ok(order.every(position => position >= 0), `every part is present: ${order}`);
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'the parts appear in this order');
 });

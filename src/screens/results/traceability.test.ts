@@ -10,20 +10,7 @@ const pair = (order: number, extra: Partial<ManuscriptFlowPair> = {}): Manuscrip
 });
 const entry = (score: number | 'N/A', extra = {}) => ({ score, penalty: 0, ...extra });
 
-test('the overall score is told step by step, ending with the cap', () => {
-  const breakdown = { context_alignment: entry(100), operational_alignment: entry(92.86), evidence_consistency: entry(100), logical_support: entry(100) } as DimensionBreakdown;
-  const cap = { score: 69, uncapped: 99, applied: true, grade: 'Critical' as const, ceiling: 69, band: 'Needs Revision', pairs: ['P2'], note: 'Overall Score: 69% (Capped from 99% due to Critical finding in P2)' };
-  const steps = overallSteps({ overall_coherence_score: 69, scoring: { score_cap: cap } as never }, breakdown);
-  assert.deepEqual(steps, ['Average of the 4 applicable categories, rounded up: (100 + 93 + 100 + 100) ÷ 4 → 99',
-    'Overall Score: 69% (Capped from 99% due to Critical finding in P2)']);
-});
 
-test('a category that does not apply is named with its reason and left out of the average', () => {
-  const breakdown = { context_alignment: entry(100), operational_alignment: entry(90), evidence_consistency: entry('N/A', { na_reason: 'Not applicable: no numerical data' }), logical_support: entry(80) } as DimensionBreakdown;
-  const steps = overallSteps({ overall_coherence_score: 90 }, breakdown);
-  assert.equal(steps[0], 'Average of the 3 applicable categories, rounded up: (100 + 90 + 80) ÷ 3 → 90');
-  assert.equal(steps[1], 'Left out (not applicable): Numbers & data (no numerical data)');
-});
 
 test('each category row says what the check earned, and a grouped pair says which pair counted for it', () => {
   const p = pair(3, { score_trace: { points_lost: 0, checks: {
@@ -50,19 +37,20 @@ test('verdicts, passage locations and role groups are put into words', () => {
   assert.deepEqual(roleGroups(flow, 'operational_alignment'), [{ group: 'Methodology vs Results', pairs: ['P2', 'P5'], counted: 'P2', credit: 0.25 }]);
 });
 
-test('an estimated area is labelled and left out of the overall steps', () => {
-  const area = (score: number, state: string, confidence: string) => ({ score, penalty: 0, coverage: { state, confidence, agreements: 0, conflicts: 0, note: 'n' } });
-  const breakdown = { context_alignment: area(83, 'inconsistency', 'limited'), operational_alignment: area(41, 'incomplete', 'estimate'),
-    evidence_consistency: area(75, 'inconsistency', 'limited'), logical_support: area(100, 'checked', 'checked') } as unknown as Parameters<typeof overallSteps>[1];
-  assert.equal(isEstimate(breakdown!.operational_alignment), true);
-  assert.equal(coverageLabel(breakdown!.operational_alignment), 'Estimate: scan unfinished');
-  const steps = overallSteps({ overall_coherence_score: 87, scoring: undefined }, breakdown);
-  assert.match(steps[0], /3 applicable categories.*\(83 \+ 75 \+ 100\)/);
-  assert.match(steps[1], /estimate, not verified/);
-  breakdown!.operational_alignment.coverage!.counted = true;
-  const counted = overallSteps({ overall_coherence_score: 75, scoring: undefined }, breakdown);
-  assert.match(counted[0], /4 applicable categories/);
-  assert.match(counted[1], /Counted although not verified/);
-});
 import { isEstimate } from './traceability.ts';
 import { coverageLabel } from './traceability.ts';
+
+const ledgerRow = (extra: Record<string, unknown>) => ({ order: 1, section_a: 'Objectives', section_b: 'Results', categories: ['Context'], charged: null, why: '', relationship: '',
+  basis: { kind: 'design-decision', strength: null, sources: [], note: '' }, result: 'aligned', severity: null, points: 0, counts: false, evidence: [], ...extra });
+
+test('the overall score is told from the ledger: 100 minus each point, then what was evaluated', () => {
+  const scoring = { ledger: [ledgerRow({ result: 'problem', severity: 'Critical', points: 15, charged: 'Context', counts: true }), ledgerRow({ order: 2 })],
+    coverage: { state: 'complete', eligible: 2, evaluated: 2, aligned: 1, problems: 1, duplicates: 0, held: 0, not_evaluated: 0, not_selected: 0, outside_lists: 0, points_lost: 15, notes: [] } };
+  const steps = overallSteps({ overall_coherence_score: 85, scoring: scoring as never });
+  assert.match(steps[0], /100 minus every point taken off: 100 − 15 \(Critical, Objectives ↔ Results\) → 85/);
+  assert.equal(steps[1], '2 of 2 listed pairings were evaluated; 1 aligned, 1 with a problem.');
+});
+
+test('a report without a ledger has no steps, so no category score is told', () => {
+  assert.deepEqual(overallSteps({ overall_coherence_score: 90, scoring: undefined }), []);
+});

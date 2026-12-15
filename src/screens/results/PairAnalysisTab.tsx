@@ -7,6 +7,8 @@ import type { Placement } from '../../lib/sectionNavigation';
 import { sectionDisplayName } from './recommendationPresentation';
 import { titleCase } from '../../lib/manuscriptBlocks';
 import { pairVerdict, passageWhere, type Tone } from './traceability';
+import { ledgerOf, rowResultText } from './ledger';
+import type { LedgerRow } from '../../services/v7Result';
 
 export const TONE_CLASSES: Record<Tone, string> = {
   red: 'bg-rose-50 text-rose-800 ring-rose-200', orange: 'bg-orange-50 text-orange-800 ring-orange-200', blue: 'bg-sky-50 text-sky-800 ring-sky-200',
@@ -147,15 +149,12 @@ export function PairAnalysisTab({ result, onShowPassage, onOpenTrace }: {
   const card = (pair: ManuscriptFlowPair) => <Fragment key={pair.order}><PairCard pair={pair} result={result} open={openOrder === pair.order}
     onToggle={() => setOpenOrder(current => current === pair.order ? null : pair.order)} onShowPassage={onShowPassage} onOpenTrace={onOpenTrace} /></Fragment>;
   const objective = result.pairing?.general_objective;
+  const ledger = ledgerOf(result);
   return <div className="space-y-3">
-    {objective?.sentence && <div className="rounded-2xl border border-[#e3e1fa] bg-white px-4 py-3">
-      <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-gray-500">Your paper's general objective</p>
-      <p className="mt-1 font-serif text-[13.5px] leading-relaxed text-[#0b0f3d]">“{objective.sentence}”</p>
-      <p className="mt-1 text-[11.5px] text-gray-500">Found in {titleCase(sectionDisplayName(objective.section, result.manuscript_sections ?? []))}.{result.selected_sections ? ' It is checked only against the other sections you chose.' : ' The Methodology, Results, Discussion and Conclusion are each checked against it (see "Cross-Section Pairs").'}</p>
-    </div>}
-    <ObjectiveTraceBox trace={result.pairing?.objective_trace} sections={result.manuscript_sections ?? []} chosenOnly={!!result.selected_sections} />
-    {!cross.length && <p className="px-1 text-[12.5px] text-gray-500">Your paper has no Cross-Section Pairs.</p>}
-    {cross.length > 0 && <CheckedList kind="far" title="Cross-Section Pairs" counts={counts.far} open={openList === 'far'} onToggle={() => toggleList('far')}>
+    {objective?.sentence && <ObjectiveCard sentence={objective.sentence} where={titleCase(sectionDisplayName(objective.section, result.manuscript_sections ?? []))} chosenOnly={!!result.selected_sections} />}
+    {ledger && <LedgerPairs result={result} ledger={ledger} openOrder={openOrder} setOpenOrder={setOpenOrder} onShowPassage={onShowPassage} />}
+    {!ledger && !cross.length && <p className="px-1 text-[12.5px] text-gray-500">Your paper has no Cross-Section Pairs.</p>}
+    {!ledger && cross.length > 0 && <CheckedList kind="far" title="Cross-Section Pairs" counts={counts.far} open={openList === 'far'} onToggle={() => toggleList('far')}>
       {[...groups.entries()].map(([name, pairs]) => {
         if (pairs.length === 1) return card(pairs[0]);
         const open = openGroup === name;
@@ -202,4 +201,69 @@ export function ObjectiveTraceBox({ trace, sections, chosenOnly = false }: { tra
       </table>
     </div>}
   </div>;
+}
+
+/** The general objective in a few words: the opening "This study aims to" and the trailing detail are dropped, at most ~140 characters. */
+export function conciseObjective(sentence: string): string {
+  let text = sentence.replace(/\s+/g, ' ').trim().replace(/^(this|the) (study|research|paper|thesis)( \w+)? (aims?|seeks?|intends?|is designed|attempts?|endeavou?rs?) to\s+/i, '');
+  text = text.replace(/[.;]$/, '');
+  const cut = text.search(/,? (designed|intended|which|that|so as|in order) (to|will|is|are)?/i);
+  if (cut > 30) text = text.slice(0, cut);
+  if (text.length > 140) text = `${text.slice(0, 140).replace(/\s+\S*$/, '')}…`;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function ObjectiveCard({ sentence, where, chosenOnly }: { sentence: string; where: string; chosenOnly: boolean }) {
+  return <div className="rounded-2xl border border-[#e3e1fa] bg-white px-4 py-3">
+    <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-gray-500">Main goal</p>
+    <p className="mt-1 font-serif text-[13.5px] leading-relaxed text-[#0b0f3d]">“{sentence.replace(/\s+/g, ' ').trim()}”</p>
+    <p className="mt-1 text-[11.5px] text-gray-500">In {where}.{chosenOnly ? ' Checked against the sections you chose.' : ''}</p>
+  </div>;
+}
+
+/** Published studies first, then related studies, then Resync's own rules, then pairs with no rule (read, not scored). */
+const rank = (row: LedgerRow) => row.basis.kind !== 'literature' ? 2 : row.basis.strength === 'direct' ? 0 : 1;
+/** Every pairing that counts toward the score is listed, the ones backed by a published source first. */
+const listed = (row: LedgerRow) => row.result !== 'outside_lists' && row.result !== 'held';
+
+/** The breakdown of the Overall Score: every pairing, the literature-backed ones first, each one opening to why it was compared,
+ *  the source, the text read and what it cost. */
+function LedgerPairs({ result, ledger, openOrder, setOpenOrder, onShowPassage }: {
+  result: V7ScanResponse; ledger: LedgerRow[]; openOrder: number | null; setOpenOrder: (order: number | null) => void;
+  onShowPassage?: (section: string, text: string, part: Placement) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const sections = result.manuscript_sections ?? [];
+  const nameOf = (name: string) => titleCase(sectionDisplayName(name, sections));
+  const pairOf = (order: number) => result.manuscript_flow.find(pair => pair.order === order);
+  const rows = ledger.filter(listed).sort((a, b) => rank(a) - rank(b) || Number(b.result === 'problem') - Number(a.result === 'problem') || a.order - b.order);
+  const lost = ledger.reduce((sum, row) => sum + (row.result === 'problem' ? row.points : 0), 0);
+  return <section className="rounded-2xl border border-[#e3e1fa] bg-white">
+    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-2.5 rounded-2xl px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8]">
+      <span className="min-w-0 flex-1"><span className="block text-[13px] font-bold text-[#0b0f3d]">How the score was made</span>
+        <span className="block text-[11.5px] text-gray-500">{rows.length} pairings{lost > 0 ? ` · −${lost} points` : ' · no points lost'}</span></span>
+      <svg className={`shrink-0 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+    </button>
+    {open && <div className="border-t border-[#eeedfb] px-2 py-2">
+      {sections.length > 0 && !sections.some(section => /abstract/i.test(section.name)) && <p className="px-2 pb-2 text-[11.5px] text-gray-500">No Abstract found in your file.</p>}
+      <ul className="divide-y divide-[#f0effb]">{rows.map(row => {
+        const isOpen = openOrder === row.order;
+        const passages = pairOf(row.order)?.compared_passages;
+        return <li key={row.order} data-pair-trace={row.order}>
+          <button type="button" aria-expanded={isOpen} onClick={() => setOpenOrder(isOpen ? null : row.order)} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-[#f8f8ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8]">
+            <span className="min-w-0 flex-1"><span className="block text-[12.5px] font-semibold leading-snug text-[#0b0f3d]">{nameOf(row.section_a)} ↔ {nameOf(row.section_b)}</span></span>
+            <span className={`shrink-0 text-[11.5px] font-bold ${row.result === 'problem' ? 'text-rose-700' : 'text-gray-500'}`}>{row.result === 'problem' ? `−${row.points}` : row.result === 'aligned' ? 'Okay' : 'Not checked'}</span>
+          </button>
+          {isOpen && <div className="space-y-2 px-2 pb-3 pt-1 text-[12.5px] leading-snug text-[#303746]">
+            {row.why && <p><b className="text-[#0b0f3d]">Why:</b> {row.why}</p>}
+            <p><b className="text-[#0b0f3d]">Source:</b> {row.basis.sources.length ? row.basis.sources.join('; ') : 'Resync design rule, awaiting expert validation'}</p>
+            {row.evidence.length > 0 && <div className="rounded-lg bg-rose-50 p-2.5">{row.evidence.map((quote, index) => <p key={index} className="font-serif text-[12px]">“{quote.quote}” <span className="font-sans text-[11px] text-gray-500">({nameOf(quote.section)})</span></p>)}
+              <p className="mt-1 text-[11.5px] font-bold text-rose-700">{row.severity}: −{row.points} {row.points === 1 ? 'point' : 'points'}</p></div>}
+            {passages && (['section_a', 'section_b'] as const).map(side => <Fragment key={side}><Passage passage={passages[side]} label={side === 'section_a' ? 'First' : 'Second'}
+              onShow={onShowPassage && passages[side].text ? () => onShowPassage(passages[side].section, passages[side].text!, passages[side].part) : undefined} /></Fragment>)}
+          </div>}
+        </li>;
+      })}</ul>
+    </div>}
+  </section>;
 }

@@ -69,3 +69,8 @@
 
 /* Keep long manuscript titles within the viewport. */
 .results-screen > header h1 { overflow-wrap: anywhere; }
+
+/* Score hero: one calm blue gradient, a white ring, no extra colours or motion */
+.rp-hero{--arc-a:#fff;--arc-b:#dcdaff}
+.rp-hero-high,.rp-hero-mid,.rp-hero-low,.rp-hero-weak,.rp-hero-none{background:linear-gradient(135deg,#1b1585,#2b25c8 70%,#3a33e6)}
+.rp-hero-title{font-size:20px;font-weight:800}

@@ -3,7 +3,7 @@
 import type { ComparedPassage, DimensionBreakdown, DimensionName, ManuscriptFlowPair, TraceCheck, V7ScanResponse } from '../../services/v7Result';
 
 /** The scoring rules this app explains (backend services/v7_scan.SCORING_VERSION). Bump both together. */
-export const CURRENT_SCORING_VERSION = 'scoring-2026-12-09';   // only cross-section pairs are scored; matches SCORING_VERSION in the backend
+export const CURRENT_SCORING_VERSION = 'scoring-2026-12-15';   // one Overall Score from the evaluated pairings; matches SCORING_VERSION in the backend
 
 /** Which scoring rules a report was made with, in words, and whether they are older than the current ones. */
 export function scoringVersionNote(result: Pick<V7ScanResponse, 'scoring'>): { text: string; outdated: boolean } {
@@ -12,11 +12,12 @@ export function scoringVersionNote(result: Pick<V7ScanResponse, 'scoring'>): { t
   const when = date ? new Date(Number(date[1]), Number(date[2]) - 1, Number(date[3])).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : null;
   if (!version) return { text: 'Scored with older Resync rules (before 28 Nov 2026). Scan again to use the current rules.', outdated: true };
   const outdated = version < CURRENT_SCORING_VERSION;
-  return { text: `Scored with the Resync rules of ${when ?? version} (${version}).${outdated ? ' Newer rules exist: scan again to use them.' : ''}`, outdated };
+  if (outdated) return { text: `Scored with the earlier method of ${when ?? version}, which also scored four areas separately. Its overall score was not worked out from the pairings the way it now is. Scan again for the current method.`, outdated };
+  return { text: `Scored with the Resync rules of ${when ?? version} (${version}).`, outdated };
 }
 
 /** True when nothing in the paper could be scored: show "No score" instead of 0. */
-export function hasNoScore(result: Pick<V7ScanResponse, 'scoring'>, breakdown: DimensionBreakdown | undefined): boolean {
+export function hasNoScore(result: Pick<V7ScanResponse, 'scoring'>, breakdown?: DimensionBreakdown): boolean {
   if (result.scoring?.no_score) return true;
   return !!breakdown && Object.values(breakdown).length > 0 && Object.values(breakdown).every(entry => entry.score === 'N/A');
 }
@@ -223,25 +224,16 @@ export function checkRows(pair: ManuscriptFlowPair): CheckRow[] {
   });
 }
 
-/** The overall score, step by step: each category, their average, the rounding and the cap. */
-export function overallSteps(result: Pick<V7ScanResponse, 'overall_coherence_score' | 'scoring'>, breakdown: DimensionBreakdown | undefined): string[] {
-  if (!breakdown) return [];
-  const applicable = CATEGORY_ORDER.filter(({ name }) => typeof breakdown[name]?.score === 'number' && !isLeftOut(breakdown[name]));
-  if (!applicable.length) return [];
-  const values = applicable.map(({ name }) => breakdown[name].score as number);
-  const average = values.reduce((sum, value) => sum + value, 0) / values.length;
-  const byPoints = Object.values(breakdown).some(entry => entry.coverage?.overall === 'deductions');
-  const lost = Object.values(breakdown).flatMap(entry => entry.deductions ?? []).map(deduction => deduction.points);
-  const steps = [byPoints ? `100 minus every point taken off: ${['100', ...lost].join(' − ')} → ${Math.max(0, 100 - lost.reduce((sum, value) => sum + value, 0))}`
-    : `Average of the ${applicable.length} applicable categories, rounded up: (${values.map(wholePercent).join(' + ')}) ÷ ${values.length} → ${Math.ceil(Number(average.toFixed(6)))}`];
-  const na = CATEGORY_ORDER.filter(({ name }) => breakdown[name]?.score === 'N/A');
-  if (na.length) steps.splice(1, 0, `Left out (${na.some(({ name }) => breakdown[name].coverage?.verified_only) ? 'not verified' : 'not applicable'}): ${na.map(({ name, label }) => `${label} (${breakdown[name].na_reason?.replace(/^Not applicable:\s*/, '') ?? 'no checks'})`).join(', ')}`);
-  const estimates = CATEGORY_ORDER.filter(({ name }) => isLeftOut(breakdown[name]));
-  if (estimates.length) steps.splice(1, 0, `Left out (estimate, not verified): ${estimates.map(({ label }) => label).join(', ')}`);
-  const included = applicable.filter(({ name }) => isEstimate(breakdown[name]));
-  if (included.length) steps.splice(1, 0, `Counted although not verified (the model's estimate): ${included.map(({ label }) => label).join(', ')}`);
-  const cap = result.scoring?.score_cap;
-  if (cap) steps.push(cap.note);
+/** The overall score, step by step, from the pairing ledger: 100, every point taken off, the result. Empty for reports without a ledger. */
+export function overallSteps(result: Pick<V7ScanResponse, 'overall_coherence_score' | 'scoring'>): string[] {
+  const ledger = result.scoring?.ledger;
+  if (!ledger) return [];
+  const lost = ledger.filter(row => row.result === 'problem' && row.points > 0);
+  const coverage = result.scoring?.coverage;
+  const steps = [lost.length ? `100 minus every point taken off: ${['100', ...lost.map(row => `${row.points} (${row.severity}, ${row.section_a} ↔ ${row.section_b})`)].join(' − ')} → ${Math.round(result.overall_coherence_score)}`
+    : `No problem was found in the evaluated pairings: 100 → ${Math.round(result.overall_coherence_score)}`];
+  if (coverage) steps.push(`${coverage.evaluated} of ${coverage.eligible} listed pairings were evaluated; ${coverage.aligned} aligned, ${coverage.problems} with a problem.`);
+  for (const note of coverage?.notes ?? []) steps.push(note);
   return steps;
 }
 

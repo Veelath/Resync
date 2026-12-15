@@ -10,13 +10,6 @@ import { pairPoints, sectionScores } from './reportPdf';
 const scan = JSON.parse(readFileSync(new URL('./fixtures/paper11_scored.json', import.meta.url), 'utf8')) as V7ScanResponse;
 const breakdown = scan.dimension_breakdown!;
 
-test('the score steps shown on screen and in the PDF reproduce the backend uncapped score and cap', () => {
-  const steps = overallSteps(scan, breakdown);
-  // whole numbers only (2026-12-01): the average and its rounding up are one step
-  assert.equal(steps[0], `Average of the 4 applicable categories, rounded up: (100 + 70 + 100 + 97) ÷ 4 → ${scan.scoring!.score_cap!.uncapped}`);
-  assert.equal(steps[1], 'Overall Score: 69% (Capped from 92% due to Critical finding in P2)');
-  assert.equal(scan.overall_coherence_score, 69);
-});
 
 test('every pair the backend traced adds up to its area scores', () => {
   for (const [name, entry] of Object.entries(breakdown)) {
@@ -47,7 +40,7 @@ test('P1 in the PDF earns what the score counts: 4 of 4 (a missing link is a wri
 test('a report says which scoring rules made it, and flags older ones', () => {
   assert.equal(scoringVersionNote(scan).outdated, true);   // this recorded report was scored before the neighbour checks were removed (2026-12-09)
   const current = { scoring: { ...scan.scoring!, scoring_version: CURRENT_SCORING_VERSION } };
-  assert.deepEqual(scoringVersionNote(current), { text: 'Scored with the Resync rules of 9 Dec 2026 (scoring-2026-12-09).', outdated: false });
+  assert.deepEqual(scoringVersionNote(current), { text: 'Scored with the Resync rules of 15 Dec 2026 (scoring-2026-12-15).', outdated: false });
   assert.equal(scoringVersionNote({ scoring: { ...scan.scoring!, scoring_version: 'scoring-2026-12-02.2' } }).outdated, true);   // before more heading words were read
   assert.equal(scoringVersionNote({ scoring: { ...scan.scoring!, scoring_version: 'scoring-2026-11-28' } }).outdated, true);
   assert.equal(scoringVersionNote({ scoring: undefined }).outdated, true);
@@ -117,4 +110,9 @@ test('the cards of a report show costs that add up to the points it lost (5 pair
   assert.match(summary.text, /^5 pairs lost 9 points in all \(−5 Operational Alignment, −4 Evidence Consistency\)/);
   assert.equal(lostSummary([], breakdown), null);
   assert.equal(costText(pairCosts({ order: 1 } as never, flow, breakdown)), '');
+});
+
+test('the old four-category report keeps its saved overall and tells no steps', () => {
+  assert.deepEqual(overallSteps(scan), []);
+  assert.equal(scan.overall_coherence_score, 69);
 });

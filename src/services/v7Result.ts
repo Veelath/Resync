@@ -59,10 +59,26 @@ export interface ScoringInfo {
   grouped_checks: number;
   not_applicable_categories: Record<string, string>;
   limitations: string[];
+  /** One pairing per row, with why it was compared and what it cost. Only reports made with one Overall Score have it. */
+  ledger?: LedgerRow[];
+  coverage?: ScoreCoverage;
   score_cap?: ScoreCap;
   caps?: { grade: string; ceiling: number; band: string }[];
   formula: string;
 }
+/** One pairing in the ledger of a report made with one Overall Score (scoring-2026-12-15 and later). The categories only label the pairing. */
+export type LedgerResult = 'aligned' | 'problem' | 'duplicate' | 'held' | 'not_evaluated' | 'not_selected' | 'outside_lists';
+export interface LedgerRow {
+  order: number | null; section_a: string; section_b: string;
+  /** The categories this pairing is listed under, and the one a problem was charged to. Labels, never scores. */
+  categories: string[]; charged: string | null;
+  why: string; relationship: string;
+  /** Why the comparison is valid: a published source, or Resync's own rule awaiting expert validation. */
+  basis: { kind: 'literature' | 'design-decision'; strength: 'direct' | 'indirect' | null; sources: string[]; note: string };
+  result: LedgerResult; severity: 'Critical' | 'Moderate' | 'Minor' | null; points: number; counts: boolean;
+  evidence: { section: string; quote: string }[]; within?: string;
+}
+export interface ScoreCoverage { state: 'complete' | 'limited' | 'incomplete' | 'none'; eligible: number; evaluated: number; aligned: number; problems: number; duplicates: number; held: number; not_evaluated: number; not_selected: number; outside_lists: number; points_lost: number; notes: string[] }
 export interface ObjectiveAim { kind: 'general' | 'abstract' | 'specific'; number: string | null; text: string; section: string; terms: string[];
   found: { methods: boolean | null; results: boolean | null; conclusion: boolean | null }; answered: boolean | null }
 export interface ObjectiveTrace { aims: ObjectiveAim[]; sections: { methods: string[]; results: string[]; conclusion: string[] } }

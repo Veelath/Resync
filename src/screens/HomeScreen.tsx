@@ -17,18 +17,18 @@ const checks = [
   ['Citation Accessibility', 'Check cited URLs and DOIs for public reachability.'],
   ['AI-Text Indicator', 'Review a signal for possible AI-generated text.'],
 ];
-const reportParts = [
-  { label: 'Context Alignment', score: 83, deduction: 7, severity: 'Moderate', color: categoryColors.objectives.color },
-  { label: 'Operational Alignment', score: 80, deduction: 10, severity: 'Critical', color: categoryColors.methodology.color },
-  { label: 'Logical Support', score: 70, deduction: 12, severity: 'Critical', color: categoryColors.claims.color },
-  { label: 'Evidence Consistency', score: 73, deduction: 5, severity: 'Minor', color: categoryColors.numeric.color },
+// One Overall Score: 100 minus the points of each problem found. The category only says why the two parts are compared; it has no score.
+const reportFindings = [
+  { label: 'Objectives and Methodology', category: 'Operational', severity: 'Moderate', points: 5, color: categoryColors.methodology.color },
+  { label: 'Results and Conclusion', category: 'Logical', severity: 'Moderate', points: 5, color: categoryColors.claims.color },
+  { label: 'Methodology and Results', category: 'Evidence', severity: 'Minor', points: 1, color: categoryColors.numeric.color },
 ];
 
 function ReportPreview() {
   return <div className="lp-preview" aria-label="Example coherence report preview">
     <div className="lp-window"><span className="lp-dots" aria-hidden="true"><i /><i /><i /></span><span>resync_report.pdf</span></div>
     <div className="lp-preview-body">
-      <div className="lp-summary"><ScoreRing score={reportParts.reduce((sum, part) => sum + part.score, 0) / reportParts.length} size={84} band="Solid" /><div className="lp-parts">{reportParts.map(({ label, score, deduction, severity, color }) => <div className="lp-part" key={label}><div className="lp-part-head"><span><i style={{ background: color }} />{label}</span><strong>{score}/100</strong></div><small>-{deduction} {severity}</small><div className="lp-part-bar"><i style={{ width: `${score}%`, background: color }} /></div></div>)}</div></div>
+      <div className="lp-summary"><ScoreRing score={100 - reportFindings.reduce((sum, finding) => sum + finding.points, 0)} size={84} band="Strong" /><div className="lp-parts">{reportFindings.map(({ label, category, severity, points, color }) => <div className="lp-part" key={label}><div className="lp-part-head"><span><i style={{ background: color }} />{label}</span><strong>-{points}</strong></div><small>{severity} · compared under {category}</small></div>)}</div></div>
       <div className="lp-excerpt"><span className="lp-mono-label">Chapter 1 · Statement of the Problem</span><p>The study aims to <mark>measure student engagement using biometric data</mark> collected over one semester.</p></div>
       <div className="lp-finding"><strong>Your Objectives and your Methodology are not aligned.</strong><small>Here’s why</small><span>Biometric data collection is promised in the Objectives but never described in the Methodology.</span></div>
       <div className="lp-preview-foot"><span>✓&nbsp; 4 public</span><span>×&nbsp; 2 private</span><small>Results in a few minutes</small></div>

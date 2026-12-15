@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
-import type { DimensionBreakdown } from '../../services/v7Result';
+import type { DimensionBreakdown, LedgerRow } from '../../services/v7Result';
+import { ledgerCost } from './ledger';
 import { clearPairs } from './clearPairs';
 import type { ManuscriptFlowPair } from '../../services/v7Result';
 import type { RecommendationCategory } from './categoryColors';
@@ -254,11 +255,13 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
   </section>;
 }
 
-export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscript, onShowPlacement, onShowPassage, revealId, onlyOrders, mode = 'issues', rateLimited = false, showAll = false, selectedOrder = null, onSelect, sections = [], breakdown, scoreBreakdown }: {
+export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscript, onShowPlacement, onShowPassage, revealId, onlyOrders, mode = 'issues', rateLimited = false, showAll = false, selectedOrder = null, onSelect, sections = [], breakdown, scoreBreakdown, ledger }: {
   items: RecommendationItem[];
   breakdown?: DimensionBreakdown;
   /** The report's area scores, used to show what each card cost. */
   scoreBreakdown?: DimensionBreakdown;
+  /** The report's pairing ledger (one Overall Score): what each pairing cost. */
+  ledger?: LedgerRow[];
   pairs: ManuscriptFlowPair[];
   sections?: Sections;
   linkedIds: Set<string>;
@@ -310,7 +313,7 @@ export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscrip
     ...linksWithoutAdvice.map(pair => ({ kind: 'link' as const, pair, at: manuscriptPosition(pair, [], sections) })),
   ].sort((a, b) => mode === 'issues' ? a.at - b.at : 0);
   const total = ordered.length;
-  const costOf = (pair: ManuscriptFlowPair) => costText(pairCosts(pair, pairs, scoreBreakdown));
+  const costOf = (pair: ManuscriptFlowPair) => ledger ? ledgerCost(ledger, pair.order) : costText(pairCosts(pair, pairs, scoreBreakdown));
   return <div className="space-y-3">
     {ordered.map((entry, index) => entry.kind === 'link'
       ? <Fragment key={`link-${entry.pair.order}`}><MissingLinkCard pair={entry.pair} sections={sections} onShowPlacement={onShowPlacement} cost={costOf(entry.pair)}

@@ -18,6 +18,7 @@ import { BackToTop } from '../../components/AppPrimitives';
 import { ResultsScorePanel } from './ResultsScorePanel';
 import { PairAnalysisTab } from './PairAnalysisTab';
 import { TraceDrawer } from './TraceDrawer';
+import { breakdownFor, ledgerOf } from './ledger';
 import { LeaveNotice } from './LeaveNotice';
 import { reportFileName, reportPdfBlob } from '../../lib/reportPdf';
 import { PdfPreview } from './PdfPreview';
@@ -222,7 +223,7 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
   const visiblePairs = result.manuscript_flow.filter(pair => usablePair(pair, result.manuscript_sections));
   const issueCount = visiblePairs.filter(pair => pair.scores.overall_coherence != null && hasAdvice(pair.order) && levelOf(pair, true) !== null).length
     + visiblePairs.filter(pair => missingLinkWithoutAdvice(pair, hasAdvice(pair.order))).length;   // missing links with no sentence count too
-  const breakdown = result.dimension_breakdown ?? result.score_breakdown.dimension_breakdown;
+  const breakdown = breakdownFor(result);   // reports with one Overall Score carry no category scores; this only says which pairings lost points
   const lockedOrders = locked ? new Set<number>(recommendations.map(rec => rec.pair)) : undefined;
   const linkedIds = docxFile
     ? new Set<string>(recommendations.filter(rec => rec.kind !== 'add' ? (locked ? docxLinked?.has(`${rec.pair}-${rec.id}`) : !!rec.quote) : false).map(rec => `${rec.pair}:${rec.id}`))
@@ -489,7 +490,7 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
             </div>
             <div id="results-tab-panel" role="tabpanel" aria-labelledby={`results-tab-${activeTab}`} tabIndex={0} className="px-4 py-5">
               {activeTab === 'recommendations' && <div className="space-y-4">
-                <RecommendationsList sections={result.manuscript_sections} items={recommendations} pairs={result.manuscript_flow} scoreBreakdown={breakdown} linkedIds={linkedIds} onShowInManuscript={(id, pair) => focusLinked('highlight', id, pair)} onShowPlacement={showPlacement} onShowPassage={(section, text) => showPassage(section, text, 'start', 'This is the sentence it disagrees with.')} revealId={revealId} onlyOrders={lockedOrders} rateLimited={rateLimited} selectedOrder={selectedOrder} onSelect={selectFinding} />
+                <RecommendationsList sections={result.manuscript_sections} items={recommendations} pairs={result.manuscript_flow} scoreBreakdown={breakdown} ledger={ledgerOf(result) ?? undefined} linkedIds={linkedIds} onShowInManuscript={(id, pair) => focusLinked('highlight', id, pair)} onShowPlacement={showPlacement} onShowPassage={(section, text) => showPassage(section, text, 'start', 'This is the sentence it disagrees with.')} revealId={revealId} onlyOrders={lockedOrders} rateLimited={rateLimited} selectedOrder={selectedOrder} onSelect={selectFinding} />
               </div>}
               {activeTab === 'pairs' && <PairAnalysisTab result={result} onShowPassage={(section, text, part) => showPassage(section, text, part)} onOpenTrace={order => setTraceFor(order)} />}
               {activeTab === 'citations' && (locked ? <div className="rounded-xl border border-[#dfe5f5] bg-[#e9edf8] p-4 text-sm text-[#0b0f3d]"><p className="font-semibold">{result.access!.locked_counts.citations} {result.access!.locked_counts.citations === 1 ? 'citation' : 'citations'} checked in the full report</p></div> : <CitationsTab citationFilter={citationFilter} setCitationFilter={setCitationFilter} displayedCitations={displayedCitations}
