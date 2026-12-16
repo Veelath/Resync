@@ -69,6 +69,8 @@ export interface ScoringInfo {
 /** One pairing in the ledger of a report made with one Overall Score (scoring-2026-12-15 and later). The categories only label the pairing. */
 export type LedgerResult = 'aligned' | 'problem' | 'duplicate' | 'held' | 'not_evaluated' | 'not_selected' | 'outside_lists';
 export interface LedgerRow {
+  /** The AI answered for this pairing (older reports do not say). */
+  reviewed?: boolean;
   order: number | null; section_a: string; section_b: string;
   /** The categories this pairing is listed under, and the one a problem was charged to. Labels, never scores. */
   categories: string[]; charged: string | null;
@@ -78,7 +80,7 @@ export interface LedgerRow {
   result: LedgerResult; severity: 'Critical' | 'Moderate' | 'Minor' | null; points: number; counts: boolean;
   evidence: { section: string; quote: string }[]; within?: string;
 }
-export interface ScoreCoverage { state: 'complete' | 'limited' | 'incomplete' | 'none'; eligible: number; evaluated: number; aligned: number; problems: number; duplicates: number; held: number; not_evaluated: number; not_selected: number; outside_lists: number; points_lost: number; notes: string[] }
+export interface ScoreCoverage { critical_issues?: number; state: 'complete' | 'limited' | 'incomplete' | 'none'; eligible: number; evaluated: number; aligned: number; problems: number; duplicates: number; held: number; not_evaluated: number; not_selected: number; outside_lists: number; points_lost: number; notes: string[] }
 export interface ObjectiveAim { kind: 'general' | 'abstract' | 'specific'; number: string | null; text: string; section: string; terms: string[];
   found: { methods: boolean | null; results: boolean | null; conclusion: boolean | null }; answered: boolean | null }
 export interface ObjectiveTrace { aims: ObjectiveAim[]; sections: { methods: string[]; results: string[]; conclusion: string[] } }

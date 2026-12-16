@@ -222,9 +222,12 @@ function ObjectiveCard({ sentence, where, chosenOnly }: { sentence: string; wher
 }
 
 /** Published studies first, then related studies, then Resync's own rules, then pairs with no rule (read, not scored). */
-const rank = (row: LedgerRow) => row.basis.kind !== 'literature' ? 2 : row.basis.strength === 'direct' ? 0 : 1;
+const rank = (row: LedgerRow) => row.result === 'outside_lists' || row.result === 'held' ? 3 : row.basis.kind !== 'literature' ? 2 : row.basis.strength === 'direct' ? 0 : 1;
+/** What the row says on the right. Every listed pairing is named by what really happened to it. */
+export const resultText = (row: LedgerRow) => row.result === 'problem' ? `−${row.points}` : row.result === 'aligned' ? 'Okay' : row.result === 'duplicate' ? 'Same issue' : row.result === 'not_evaluated' ? 'Could not check' : row.result === 'held' ? 'No points' : row.result === 'outside_lists' ? (row.reviewed === false ? 'Not reviewed' : 'Okay') : 'Not reviewed';
+
 /** Every pairing that counts toward the score is listed, the ones backed by a published source first. */
-const listed = (row: LedgerRow) => row.result !== 'outside_lists' && row.result !== 'held';
+const listed = (row: LedgerRow) => row.order !== null;   // every section is read against every other: all of them are listed, the ones a published source backs first
 
 /** The breakdown of the Overall Score: every pairing, the literature-backed ones first, each one opening to why it was compared,
  *  the source, the text read and what it cost. */
@@ -252,13 +255,13 @@ function LedgerPairs({ result, ledger, openOrder, setOpenOrder, onShowPassage }:
         return <li key={row.order} data-pair-trace={row.order}>
           <button type="button" aria-expanded={isOpen} onClick={() => setOpenOrder(isOpen ? null : row.order)} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-[#f8f8ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8]">
             <span className="min-w-0 flex-1"><span className="block text-[12.5px] font-semibold leading-snug text-[#0b0f3d]">{nameOf(row.section_a)} ↔ {nameOf(row.section_b)}</span></span>
-            <span className={`shrink-0 text-[11.5px] font-bold ${row.result === 'problem' ? 'text-rose-700' : 'text-gray-500'}`}>{row.result === 'problem' ? `−${row.points}` : row.result === 'aligned' ? 'Okay' : 'Not checked'}</span>
+            <span className={`shrink-0 text-[11.5px] font-bold ${row.result === 'problem' ? 'text-rose-700' : 'text-gray-500'}`}>{resultText(row)}</span>
           </button>
           {isOpen && <div className="space-y-2 px-2 pb-3 pt-1 text-[12.5px] leading-snug text-[#303746]">
             {row.why && <p><b className="text-[#0b0f3d]">Why:</b> {row.why}</p>}
-            <p><b className="text-[#0b0f3d]">Source:</b> {row.basis.sources.length ? row.basis.sources.join('; ') : 'Resync design rule, awaiting expert validation'}</p>
+            <p><b className="text-[#0b0f3d]">Source:</b> {row.basis.sources.length ? row.basis.sources.join('; ') : row.result === 'outside_lists' || row.result === 'held' ? 'Read because every section is compared with every other. No listed source asks for it, so it takes no points.' : 'Resync design rule, awaiting expert validation'}</p>
             {row.evidence.length > 0 && <div className="rounded-lg bg-rose-50 p-2.5">{row.evidence.map((quote, index) => <p key={index} className="font-serif text-[12px]">“{quote.quote}” <span className="font-sans text-[11px] text-gray-500">({nameOf(quote.section)})</span></p>)}
-              <p className="mt-1 text-[11.5px] font-bold text-rose-700">{row.severity}: −{row.points} {row.points === 1 ? 'point' : 'points'}</p></div>}
+              <p className="mt-1 text-[11.5px] font-bold text-rose-700">{row.result === 'duplicate' ? 'The same sentence is already counted in another pairing, so no extra points.' : `${row.severity}: −${row.points} ${row.points === 1 ? 'point' : 'points'}`}</p></div>}
             {passages && (['section_a', 'section_b'] as const).map(side => <Fragment key={side}><Passage passage={passages[side]} label={side === 'section_a' ? 'First' : 'Second'}
               onShow={onShowPassage && passages[side].text ? () => onShowPassage(passages[side].section, passages[side].text!, passages[side].part) : undefined} /></Fragment>)}
           </div>}

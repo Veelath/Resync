@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import sample from '../../data/sampleResult.json';
-import { PairAnalysisTab, conciseObjective } from './PairAnalysisTab';
+import { PairAnalysisTab, conciseObjective, resultText } from './PairAnalysisTab';
 import type { V7ScanResponse } from '../../services/v7Result';
 
 const row = (order: number, extra: Record<string, unknown>) => ({ order, section_a: 'objectives', section_b: 'results', categories: ['Context'], charged: null, why: 'Because.', relationship: 'Agree.',
@@ -23,4 +23,16 @@ test('conciseObjective drops the lead-in and stays under about 140 characters', 
   const out = conciseObjective('This study aims to examine how long thesis revision cycles delay graduation among undergraduate students in private universities across the whole region of the country in recent years.');
   assert.match(out, /^Examine how long thesis revision cycles/);
   assert.ok(out.length <= 145);
+});
+
+test('every pairing result is named by what happened to it, never as "Not checked"', () => {
+  const text = (result: string, points = 0) => resultText({ result, points } as never);
+  assert.equal(text('problem', 15), '−15');
+  assert.equal(text('aligned'), 'Okay');
+  assert.equal(text('duplicate'), 'Same issue');
+  assert.equal(text('not_evaluated'), 'Could not check');
+  assert.equal(text('not_selected'), 'Not reviewed');
+  assert.equal(text('held'), 'No points');
+  assert.equal(resultText({ result: 'outside_lists', reviewed: true, points: 0 } as never), 'Okay');
+  assert.equal(resultText({ result: 'outside_lists', reviewed: false, points: 0 } as never), 'Not reviewed');
 });

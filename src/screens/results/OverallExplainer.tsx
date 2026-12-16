@@ -27,7 +27,7 @@ export function OverallExplainer({ result, onClose }: {
         <button type="button" autoFocus onClick={onClose} aria-label="Close" className="shrink-0 rounded-md px-2 py-1 text-sm font-semibold text-gray-600 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2">Close</button>
       </div>
       {!ledger ? <p className="mt-2">This report was scored with an earlier method that also scored four areas separately. Its overall score was not worked out from the pairings. Scan again for the current method.</p> : <>
-        <p className="mt-2 text-xs text-gray-600">The score starts at 100 and loses the points of each confirmed problem. A pairing is charged once, at its worst grade. Pairings that agree, or that could not be checked, cost nothing.</p>
+        <p className="mt-2 text-xs text-gray-600">The score starts at 100 and loses the points of each confirmed problem. A pairing is charged once, at its worst grade. Pairings that agree, or that could not be checked, cost nothing. The points (Critical 15, Moderate 5, Minor 1) are Resync's own design choice: no published study gives point weights, and they are not yet validated by experts.</p>
         <div className="mt-3">
           {deductionsOf(ledger).map(item => <div key={`${item.order}-${item.section_a}-${item.section_b}`} className={row}>
             <span className="min-w-0">{item.section_a} ↔ {item.section_b}<span className="block text-xs text-gray-500">{item.severity}{item.charged ? `, found under ${item.charged}` : ''}</span></span>
