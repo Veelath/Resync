@@ -49,21 +49,21 @@ export function ProcessingScreen({ onNavigate, outcome, startedAt, words, sendin
       {outcome?.kind === 'failed' ? <section className="processing-screen__card" role="alert"><h1>{failureTitle(outcome.failureKind)}</h1><p>{outcome.message}</p><button type="button" className="processing-screen__leave" style={{background: '#1a1fcc', color: 'white'}} onClick={() => onNavigate('upload')}>Start again</button></section> : <>
         <h1>{sending ? 'Sending your manuscript' : 'Analyzing your manuscript'}</h1>
         {info && <section className="processing-screen__card" role="status"><p>{info}</p>{outcome && <button type="button" className="processing-screen__leave" style={{background: '#1a1fcc', color: 'white'}} onClick={() => onNavigate('upload')}>Start again</button>}</section>}
-        {!outcome && <section className="processing-screen__card" aria-label="Scan progress">
-          <div className="processing-screen__progress-heading"><span className="processing-screen__progress-label"><i aria-hidden="true" />{active.label}…</span><span className="processing-screen__percent" aria-hidden="true">{progress}%</span></div>
-          <div className="processing-screen__progress-track" role="progressbar" aria-busy={!status?.completed && !paused} aria-label="Manuscript analysis progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><div className="processing-screen__progress-fill" style={{ width: `${progress}%` }} /></div>
-          {sending && <p className="processing-screen__keep-open" role="status">{active.detail}</p>}
-        </section>}
+        {!outcome && <div className="processing-screen__progress-row">
+          <div className="processing-screen__resy">
+            <ResyMascot width={120} score={paused ? 0 : undefined} />
+            <p key={line} className="processing-screen__bubble" role={paused ? 'status' : undefined}>{line}</p>
+          </div>
+          <section className="processing-screen__card" aria-label="Scan progress">
+            <div className="processing-screen__progress-heading"><span className="processing-screen__progress-label"><i aria-hidden="true" />{active.label}…</span><span className="processing-screen__percent" aria-hidden="true">{progress}%</span></div>
+            <div className="processing-screen__progress-track" role="progressbar" aria-busy={!status?.completed && !paused} aria-label="Manuscript analysis progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><div className="processing-screen__progress-fill" style={{ width: `${progress}%` }} /></div>
+            {sending && <p className="processing-screen__keep-open" role="status">{active.detail}</p>}
+          </section>
+        </div>}
         {!sending && <><p className="processing-screen__keep-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>Feel free to close this page. Your report will be on your dashboard when it is done.</p>
         <button type="button" className="processing-screen__leave" onClick={() => onNavigate('dashboard')}>Continue in background</button>
         {alerts === 'default' && <button type="button" className="processing-screen__link" onClick={() => { void askForDesktopAlerts().then(setAlerts); }}>Turn on computer notifications, so you hear about it even in another app</button>}</>}
       </>}
     </div>
-    {/* Resy walks around the page while it talks. */}
-    {!outcome && <div className={`processing-screen__walker ${paused || sending ? 'is-still' : ''}`}>
-      <span className="processing-screen__trail" aria-hidden="true"><i /><i /><i /></span>
-      <ResyMascot width={120} score={paused ? 0 : undefined} />
-      <p key={line} className="processing-screen__bubble" role={paused ? 'status' : undefined}>{line}</p>
-    </div>}
   </main>;
 }

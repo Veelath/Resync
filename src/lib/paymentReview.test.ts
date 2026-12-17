@@ -44,3 +44,7 @@ test('amounts are shown in pesos with centavos', () => {
   assert.equal(formatAmount(1250), '₱1,250.00');
   assert.equal(formatAmount(25), '₱25.00');
 });
+
+test('the search, method and source filters are sent only when set', () => {
+  assert.equal(paymentsQuery({ ...NO_FILTERS, method: 'maya', source: 'receipt', q: ' ana ' }, 0), 'method=maya&source=receipt&q=ana&limit=50&offset=0');
+});

@@ -1,54 +1,53 @@
-import type { AdminOverview, AdminTotals } from '../../services/api';
-import { GATEWAY_WORDS, REVIEW_WORDS, STATUS_WORDS, formatAmount } from '../../lib/paymentReview';
+import type { AdminOverview } from '../../services/api';
+import { GATEWAY_WORDS, STATUS_WORDS, formatAmount } from '../../lib/paymentReview';
 
-const card = { background: '#fff', border: '1px solid #e7e6f7', borderRadius: 16, padding: 20, display: 'flex', flexDirection: 'column' as const, gap: 10 };
+const number = (value: number) => value.toLocaleString('en-PH');
+const plural = (count: number, word: string) => `${number(count)} ${count === 1 ? word : `${word}s`}`;
 
-function TotalsCard({ title, totals }: { title: string; totals: AdminTotals }) {
+function Stat({ tone, icon, label, value, note }: { tone: string; icon: string; label: string; value: string; note: string }) {
   return (
-    <section style={card} aria-label={title}>
-      <h3 style={{ fontSize: 13, fontWeight: 700, color: '#6b6890', margin: 0 }}>{title}</h3>
-      <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 12px', margin: 0, fontSize: 14 }}>
-        <dt style={{ color: '#7d7b9e' }}>Transactions</dt><dd style={{ margin: 0, fontWeight: 700 }}>{totals.count.toLocaleString('en-PH')}</dd>
-        <dt style={{ color: '#7d7b9e' }}>Credits bought</dt><dd style={{ margin: 0, fontWeight: 700 }}>{totals.credits.toLocaleString('en-PH')}</dd>
-        <dt style={{ color: '#7d7b9e' }}>Amount</dt><dd style={{ margin: 0, fontWeight: 700 }}>{formatAmount(totals.amount)}</dd>
-      </dl>
+    <section className="tx-stat" aria-label={label}>
+      <h3><span className={`tx-icon is-${tone}`} aria-hidden="true">{icon}</span>{label}</h3>
+      <p className="tx-value">{value}</p>
+      <p className="tx-note">{note}</p>
     </section>
   );
 }
 
-function CountsCard({ title, counts, words }: { title: string; counts: Record<string, number>; words: Record<string, string> }) {
+function Counts({ title, tag, note, counts, words, keys }: { title: string; tag: string; note?: string; counts: Record<string, number>; words: Record<string, string>; keys: string[] }) {
   return (
-    <section style={card} aria-label={title}>
-      <h3 style={{ fontSize: 13, fontWeight: 700, color: '#6b6890', margin: 0 }}>{title}</h3>
-      <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 12px', margin: 0, fontSize: 14 }}>
-        {Object.keys(words).map(key => (
-          <div key={key} style={{ display: 'contents' }}>
-            <dt style={{ color: '#7d7b9e' }}>{words[key]}</dt>
-            <dd style={{ margin: 0, fontWeight: 700 }}>{(counts[key] ?? 0).toLocaleString('en-PH')}</dd>
-          </div>
+    <section className="tx-strip" aria-label={title}>
+      <header><h3>{title}</h3><span>{tag}</span></header>
+      <dl>
+        {keys.map(key => (
+          <div key={key} className={`is-${key}`}><dt>{words[key]}</dt><dd>{number(counts[key] ?? 0)}</dd></div>
         ))}
       </dl>
+      {note && <p className="tx-note">{note}</p>}
     </section>
   );
 }
 
 /** The totals for the whole table, for today (Philippine date), and by status. Monitoring only: nothing here asks for an action. */
 export function AdminOverviewCards({ overview, error }: { overview: AdminOverview | null; error: string }) {
-  if (error) return <p role="alert" style={{ color: '#b42318', fontSize: 14 }}>{error}</p>;
-  if (!overview) return <p role="status" style={{ color: '#7d7b9e', fontSize: 14 }}>Loading totals…</p>;
-  const unreviewed = overview.unreviewed_count;
+  if (error) return <p role="alert" className="tx-error">{error}</p>;
+  if (!overview) return <p role="status" className="tx-muted">Loading totals…</p>;
+  const gateway = overview.by_gateway_status ?? {};
+  const checkouts = Object.keys(GATEWAY_WORDS).reduce((sum, key) => sum + (gateway[key] ?? 0), 0);
+  const paid = gateway.paid ?? 0;
+  const { all_time: all, today } = overview;
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, margin: '20px 0 28px' }}>
-      <section aria-label="Old receipts not reviewed" style={card}>
-        <h3 style={{ fontSize: 13, fontWeight: 700, color: '#6b6890', margin: 0 }}>Old receipts not reviewed</h3>
-        <p style={{ fontSize: 40, fontWeight: 800, margin: 0, lineHeight: 1, color: '#1f1d4d' }}>{unreviewed.toLocaleString('en-PH')}</p>
-        <p style={{ fontSize: 13, color: '#6b6890', margin: 0 }}>GCash receipts from before the simulated checkout. History only; nothing is changed here.</p>
-      </section>
-      <TotalsCard title="All time" totals={overview.all_time} />
-      <TotalsCard title={`Today, ${overview.philippine_date} (Philippine time)`} totals={overview.today} />
-      <CountsCard title="By checkout status" counts={overview.by_gateway_status ?? {}} words={GATEWAY_WORDS} />
-      <CountsCard title="By receipt status" counts={overview.by_status} words={STATUS_WORDS} />
-      <CountsCard title="By review" counts={overview.by_review_state} words={REVIEW_WORDS} />
-    </div>
+    <>
+      <div className="tx-stats">
+        <Stat tone="indigo" icon="₱" label="Total revenue · all time" value={formatAmount(all.amount)} note={plural(all.count, 'transaction')} />
+        <Stat tone="green" icon="◎" label="Credits sold" value={number(all.credits)} note="Across all packages" />
+        <Stat tone="orange" icon="☀" label={`Today, ${overview.philippine_date}`} value={formatAmount(today.amount)} note={`${plural(today.count, 'transaction')} · ${plural(today.credits, 'credit')}`} />
+        <Stat tone="blue" icon="✓" label="Checkout success" value={checkouts ? `${Math.round((paid / checkouts) * 100)}%` : '—'} note={checkouts ? `${number(paid)} of ${plural(checkouts, 'checkout')} paid` : 'No checkouts yet'} />
+      </div>
+      <div className="tx-strips">
+        <Counts title="Checkout" tag={plural(checkouts, 'checkout')} counts={gateway} words={GATEWAY_WORDS} keys={['paid', 'cancelled', 'pending', 'expired']} />
+        <Counts title="Old GCash receipts" tag="History only" note="From before checkout. Kept for records." counts={overview.by_status} words={STATUS_WORDS} keys={['approved', 'failed', 'rejected', 'pending']} />
+      </div>
+    </>
   );
 }

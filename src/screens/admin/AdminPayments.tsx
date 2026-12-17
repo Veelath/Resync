@@ -1,136 +1,146 @@
-import { Fragment, useEffect, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { getAdminPayments, viewAdminReceipt, type AdminPayment, type AdminPaymentsPage } from '../../services/api';
 import {
-  AUDIT_WORDS, GATEWAY_WORDS, NO_FILTERS, REVIEW_WORDS, STATUS_WORDS, formatAmount, formatWhen, isSimulated, methodWord,
+  AUDIT_WORDS, GATEWAY_WORDS, NO_FILTERS, formatAmount, formatWhen, isSimulated, methodWord,
   paymentsQuery, providerWord, reviewWord, rowStatusWord, type PaymentFilters,
 } from '../../lib/paymentReview';
 
 const PAGE_SIZE = 50;
-const cell = { padding: '10px 10px', verticalAlign: 'top' as const };
-const smallButton = 'uf-btn is-ghost is-sm';
-const selectStyle = { height: 36, borderRadius: 10, border: '1px solid #dad8f2', padding: '0 8px' };
-
-type Notice = { kind: 'error'; text: string } | null;
+const EXPORT_PAGE = 200;
+const PACKAGE_NAMES: Record<number, string> = { 1: 'Quick Scan', 5: 'Starter', 20: 'Standard', 50: 'Research Team' };
+const TABS: { id: string; label: string; filters: Partial<PaymentFilters> }[] = [
+  { id: 'all', label: 'All', filters: {} },
+  { id: 'paid', label: 'Paid', filters: { gatewayStatus: 'paid' } },
+  { id: 'cancelled', label: 'Cancelled', filters: { gatewayStatus: 'cancelled' } },
+  { id: 'receipts', label: 'Old receipts', filters: { source: 'receipt' } },
+];
 
 const errorText = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
 const credits = (count: number) => `${count} ${count === 1 ? 'credit' : 'credits'}`;
+const referenceOf = (payment: AdminPayment) => payment.reference || payment.reference_number || payment.pymt_txn_id;
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]).join('').toUpperCase() || '?';
 
-/** The transactions table, monitoring only: filters, paging, details with the history, and old receipts to view. Nothing here changes a purchase. */
+/** One CSV cell. A leading =, +, - or @ is quoted off, so a spreadsheet never runs a name as a formula. */
+export const csvCell = (value: unknown) => {
+  const text = String(value ?? '');
+  return `"${(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
+};
+
+/** The transactions table, monitoring only: filters, paging, details with the history, export, and old receipts to view. Nothing here changes a purchase. */
 export function AdminPayments() {
-  const [draft, setDraft] = useState<PaymentFilters>(NO_FILTERS);
-  const [applied, setApplied] = useState<PaymentFilters>(NO_FILTERS);
+  const [tab, setTab] = useState('all');
+  const [filters, setFilters] = useState<PaymentFilters>(NO_FILTERS);
+  const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
   const [page, setPage] = useState<AdminPaymentsPage | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [notice, setNotice] = useState<Notice>(null);
+  const [notice, setNotice] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     let live = true;
-    getAdminPayments(paymentsQuery(applied, offset, PAGE_SIZE))
+    getAdminPayments(paymentsQuery(filters, offset, PAGE_SIZE))
       .then(data => { if (live) { setPage(data); setLoadError(''); } })
       .catch(error => { if (live) setLoadError(errorText(error, 'The transactions could not be loaded. Try again.')); });
     return () => { live = false; };
-  }, [applied, offset]);
+  }, [filters, offset]);
 
-  function applyFilters(event: FormEvent) {
-    event.preventDefault();
-    setNotice(null);
+  // The search runs shortly after typing stops.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setFilters(current => ((current.q ?? '') === search ? current : { ...current, q: search }));
+      setOffset(0);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  function change(next: Partial<PaymentFilters>) {
+    setNotice('');
     setOffset(0);
-    setApplied(draft);
+    setFilters(current => ({ ...current, ...next }));
   }
 
-  function clearFilters() {
-    setNotice(null);
-    setDraft(NO_FILTERS);
-    setOffset(0);
-    setApplied(NO_FILTERS);
+  function chooseTab(id: string) {
+    setTab(id);
+    change({ gatewayStatus: '', source: '', ...TABS.find(item => item.id === id)?.filters });
   }
 
   async function openReceipt(payment: AdminPayment) {
-    setNotice(null);
+    setNotice('');
     try {
       await viewAdminReceipt(payment.pymt_txn_id);
     } catch (error) {
-      setNotice({ kind: 'error', text: errorText(error, 'The receipt could not be opened.') });
+      setNotice(errorText(error, 'The receipt could not be opened.'));
+    }
+  }
+
+  /** Every row matching the current filters, as a file saved on this computer. */
+  async function exportCsv() {
+    setNotice('');
+    setExporting(true);
+    try {
+      const rows: AdminPayment[] = [];
+      for (let from = 0; ; from += EXPORT_PAGE) {
+        const data = await getAdminPayments(paymentsQuery(filters, from, EXPORT_PAGE));
+        rows.push(...data.items);
+        if (!data.items.length || rows.length >= data.total) break;
+      }
+      const lines = [['Student', 'Email', 'Date', 'Credits', 'Amount (PHP)', 'Method', 'Source', 'Status', 'Reference'],
+        ...rows.map(p => [p.user_name, p.user_email, formatWhen(p.submitted_at), p.credit_amount, p.amount.toFixed(2), methodWord(p.method), providerWord(p.provider), rowStatusWord(p), referenceOf(p)])];
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob(['﻿' + lines.map(line => line.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv' }));
+      link.download = 'resync-transactions.csv';
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } catch (error) {
+      setNotice(errorText(error, 'The export did not finish. Try again.'));
+    } finally {
+      setExporting(false);
     }
   }
 
   const total = page?.total ?? 0;
   const first = page && total > 0 ? offset + 1 : 0;
   const last = Math.min(offset + PAGE_SIZE, total);
-  const columns = 10;
 
   return (
-    <section aria-labelledby="admin-transactions-title" style={{ background: '#fff', border: '1px solid #e7e6f7', borderRadius: 16, padding: '22px 24px' }}>
-      <h2 id="admin-transactions-title" style={{ fontSize: 17, fontWeight: 800, margin: 0 }}>All transactions</h2>
+    <section className="tx-table-card" aria-label="All transactions">
+      <div className="tx-toolbar">
+        <div className="tx-tabs" role="group" aria-label="Which transactions">
+          {TABS.map(item => <button key={item.id} type="button" aria-pressed={tab === item.id} onClick={() => chooseTab(item.id)}>{item.label}</button>)}
+        </div>
+        <input type="search" className="tx-search" aria-label="Search name, email or reference" placeholder="Search name, email or reference" value={search} onChange={e => setSearch(e.target.value)} />
+        <select aria-label="Payment method" value={filters.method ?? ''} onChange={e => change({ method: e.target.value })}>
+          <option value="">Any method</option>
+          <option value="gcash">GCash</option>
+          <option value="maya">Maya</option>
+          <option value="card">Card</option>
+        </select>
+        <label className="tx-date">From<input type="date" value={filters.from} onChange={e => change({ from: e.target.value })} /></label>
+        <label className="tx-date">To<input type="date" value={filters.to} onChange={e => change({ to: e.target.value })} /></label>
+        <span className="tx-count">{total.toLocaleString('en-PH')} {total === 1 ? 'result' : 'results'}</span>
+        <button type="button" className="tx-button" disabled={exporting || !total} onClick={() => void exportCsv()}>{exporting ? 'Exporting…' : 'Export CSV'}</button>
+      </div>
 
-      <form onSubmit={applyFilters} aria-label="Filter transactions" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end', margin: '16px 0' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <label htmlFor="admin-filter-gateway" style={{ fontSize: 12, fontWeight: 700, color: '#6b6890' }}>Checkout status</label>
-          <select id="admin-filter-gateway" value={draft.gatewayStatus} onChange={e => setDraft({ ...draft, gatewayStatus: e.target.value })} style={selectStyle}>
-            <option value="">Any checkout status</option>
-            {Object.keys(GATEWAY_WORDS).map(key => <option key={key} value={key}>{GATEWAY_WORDS[key]}</option>)}
-          </select>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <label htmlFor="admin-filter-status" style={{ fontSize: 12, fontWeight: 700, color: '#6b6890' }}>Receipt status</label>
-          <select id="admin-filter-status" value={draft.status} onChange={e => setDraft({ ...draft, status: e.target.value })} style={selectStyle}>
-            <option value="all">All receipt statuses</option>
-            {Object.keys(STATUS_WORDS).map(key => <option key={key} value={key}>{STATUS_WORDS[key]}</option>)}
-          </select>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <label htmlFor="admin-filter-review" style={{ fontSize: 12, fontWeight: 700, color: '#6b6890' }}>Receipt review</label>
-          <select id="admin-filter-review" value={draft.reviewState} onChange={e => setDraft({ ...draft, reviewState: e.target.value })} style={selectStyle}>
-            <option value="">Any review state</option>
-            {Object.keys(REVIEW_WORDS).map(key => <option key={key} value={key}>{REVIEW_WORDS[key]}</option>)}
-          </select>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <label htmlFor="admin-filter-from" style={{ fontSize: 12, fontWeight: 700, color: '#6b6890' }}>From (Philippine date)</label>
-          <input id="admin-filter-from" type="date" value={draft.from} onChange={e => setDraft({ ...draft, from: e.target.value })} style={selectStyle} />
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <label htmlFor="admin-filter-to" style={{ fontSize: 12, fontWeight: 700, color: '#6b6890' }}>To (Philippine date)</label>
-          <input id="admin-filter-to" type="date" value={draft.to} onChange={e => setDraft({ ...draft, to: e.target.value })} style={selectStyle} />
-        </div>
-        <button type="submit" className="uf-btn is-sm">Apply filters</button>
-        <button type="button" onClick={clearFilters} className="uf-btn is-ghost is-sm">Clear</button>
-      </form>
-
-      {notice && <p role="alert" style={{ fontSize: 14, fontWeight: 600, color: '#b42318', margin: '0 0 12px' }}>{notice.text}</p>}
-      {loadError && <p role="alert" style={{ color: '#b42318', fontSize: 14 }}>{loadError}</p>}
-      {!page && !loadError && <p role="status" style={{ color: '#7d7b9e', fontSize: 14 }}>Loading transactions…</p>}
-
-      {page && page.items.length === 0 && <p style={{ color: '#7d7b9e', fontSize: 14, padding: '16px 0' }}>No transactions match these filters.</p>}
+      {notice && <p role="alert" className="tx-error">{notice}</p>}
+      {loadError && <p role="alert" className="tx-error">{loadError}</p>}
+      {!page && !loadError && <p role="status" className="tx-muted">Loading transactions…</p>}
+      {page && page.items.length === 0 && <p className="tx-muted">No transactions match these filters.</p>}
 
       {page && page.items.length > 0 && (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+        <div className="tx-scroll">
+          <table>
             <caption className="sr-only">Credit purchases, newest first</caption>
             <thead>
-              <tr style={{ textAlign: 'left', color: '#6b6890', fontSize: 12, borderBottom: '1px solid #e7e6f7' }}>
-                <th scope="col" style={cell}>Student</th>
-                <th scope="col" style={cell}>Date</th>
-                <th scope="col" style={cell}>Credits</th>
-                <th scope="col" style={cell}>Amount</th>
-                <th scope="col" style={cell}>Method</th>
-                <th scope="col" style={cell}>Provider</th>
-                <th scope="col" style={cell}>Reference</th>
-                <th scope="col" style={cell}>Status</th>
-                <th scope="col" style={cell}>Review</th>
-                <th scope="col" style={cell}><span className="sr-only">Actions</span></th>
-              </tr>
+              <tr>{['Student', 'Date', 'Package', 'Amount', 'Method', 'Source', 'Status', 'Reference'].map(name => <th key={name} scope="col">{name}</th>)}<th scope="col"><span className="sr-only">Actions</span></th></tr>
             </thead>
             <tbody>
               {page.items.map(payment => {
                 const id = payment.pymt_txn_id;
                 return (
                   <Fragment key={id}>
-                    <PaymentRow payment={payment} columns={columns} open={openId === id}
-                      onToggleDetails={() => setOpenId(openId === id ? null : id)}
-                      onViewReceipt={() => void openReceipt(payment)} />
+                    <PaymentRow payment={payment} open={openId === id} onToggle={() => setOpenId(openId === id ? null : id)} onViewReceipt={() => void openReceipt(payment)} />
                   </Fragment>
                 );
               })}
@@ -140,11 +150,11 @@ export function AdminPayments() {
       )}
 
       {page && (
-        <nav aria-label="Pages of transactions" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginTop: 16, fontSize: 13, color: '#6b6890' }}>
-          <p style={{ margin: 0 }}>Showing {first}–{last} of {total.toLocaleString('en-PH')}</p>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" className={smallButton} disabled={offset === 0} onClick={() => { setNotice(null); setOffset(Math.max(0, offset - PAGE_SIZE)); }}>Previous</button>
-            <button type="button" className={smallButton} disabled={offset + PAGE_SIZE >= total} onClick={() => { setNotice(null); setOffset(offset + PAGE_SIZE); }}>Next</button>
+        <nav className="tx-pages" aria-label="Pages of transactions">
+          <p>Showing {first}–{last} of {total.toLocaleString('en-PH')}</p>
+          <div>
+            <button type="button" className="tx-button" disabled={offset === 0} onClick={() => { setNotice(''); setOffset(Math.max(0, offset - PAGE_SIZE)); }}>Previous</button>
+            <button type="button" className="tx-button" disabled={offset + PAGE_SIZE >= total} onClick={() => { setNotice(''); setOffset(offset + PAGE_SIZE); }}>Next</button>
           </div>
         </nav>
       )}
@@ -152,45 +162,37 @@ export function AdminPayments() {
   );
 }
 
-function PaymentRow({ payment, columns, open, onToggleDetails, onViewReceipt }: {
-  payment: AdminPayment; columns: number; open: boolean; onToggleDetails: () => void; onViewReceipt: () => void;
-}) {
-  const reference = payment.reference_number || payment.session_id || payment.pymt_txn_id;
+function PaymentRow({ payment, open, onToggle, onViewReceipt }: { payment: AdminPayment; open: boolean; onToggle: () => void; onViewReceipt: () => void }) {
+  const status = rowStatusWord(payment);
   const simulated = isSimulated(payment);
   return (
     <>
-      <tr style={{ borderTop: '1px solid #eeedfb' }}>
-        <td style={cell}>
-          <b>{payment.user_name || '—'}</b>
-          <span style={{ display: 'block', color: '#7d7b9e', fontSize: 12 }}>{payment.user_email}</span>
+      <tr className={open ? 'is-open' : undefined}>
+        <td>
+          <span className="tx-avatar" aria-hidden="true">{initials(payment.user_name)}</span>
+          <span><b>{payment.user_name || '—'}</b><small>{payment.user_email}</small></span>
         </td>
-        <td style={{ ...cell, whiteSpace: 'nowrap' }}>{formatWhen(payment.submitted_at)}</td>
-        <td style={cell}>{payment.credit_amount}</td>
-        <td style={{ ...cell, whiteSpace: 'nowrap' }}>{formatAmount(payment.amount)}</td>
-        <td style={cell}>{methodWord(payment.method)}</td>
-        <td style={cell}>{providerWord(payment.provider)}</td>
-        <td style={{ ...cell, fontFamily: 'monospace' }}>{payment.reference_number || (simulated ? payment.session_id || '—' : '—')}</td>
-        <td style={cell}><b>{rowStatusWord(payment)}</b></td>
-        <td style={cell}>{simulated ? '—' : reviewWord(payment.review_state)}</td>
-        <td style={{ ...cell, whiteSpace: 'nowrap' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {payment.has_proof && <button type="button" className={smallButton} onClick={onViewReceipt}>View receipt<span className="sr-only"> for {reference}</span></button>}
-            <button type="button" className={smallButton} aria-expanded={open} onClick={onToggleDetails}>Details<span className="sr-only"> for {reference}</span></button>
-          </div>
+        <td>{formatWhen(payment.submitted_at)}</td>
+        <td><b>{credits(payment.credit_amount)}</b><small>{PACKAGE_NAMES[payment.credit_amount] ?? ''}</small></td>
+        <td><b>{formatAmount(payment.amount)}</b></td>
+        <td>{methodWord(payment.method)}</td>
+        <td>{simulated ? 'Checkout' : <>GCash receipt<small>History</small></>}</td>
+        <td><span className={`tx-pill is-${status.toLowerCase().replace(/[^a-z]+/g, '-')}`}>{status}</span></td>
+        <td className="tx-ref">{referenceOf(payment)}</td>
+        <td>
+          <button type="button" className="tx-more" aria-expanded={open} onClick={onToggle}>{open ? '⌄' : '›'}<span className="sr-only">Details for {referenceOf(payment)}</span></button>
         </td>
       </tr>
       {open && (
-        <tr>
-          <td colSpan={columns} style={{ padding: '0 10px 14px' }}>
-            <PaymentDetails payment={payment} />
-          </td>
+        <tr className="tx-detail">
+          <td colSpan={9}><PaymentDetails payment={payment} onViewReceipt={onViewReceipt} /></td>
         </tr>
       )}
     </>
   );
 }
 
-function PaymentDetails({ payment }: { payment: AdminPayment }) {
+function PaymentDetails({ payment, onViewReceipt }: { payment: AdminPayment; onViewReceipt: () => void }) {
   const simulated = isSimulated(payment);
   const rows: [string, string | null | undefined][] = [
     ['Purchase ID', payment.pymt_txn_id],
@@ -198,27 +200,23 @@ function PaymentDetails({ payment }: { payment: AdminPayment }) {
     ['Checkout session', payment.session_id],
     ['Checkout status', simulated ? (payment.gateway_status ? GATEWAY_WORDS[payment.gateway_status] ?? payment.gateway_status : null) : null],
     ['Paid', payment.paid_at ? formatWhen(payment.paid_at) : null],
-    ['Checkout reference', payment.reference],
     ['Reference number', payment.reference_number],
     ['Name on the account', payment.payer_name],
-    ['Submitted', formatWhen(payment.submitted_at)],
+    ['Receipt review', simulated ? null : reviewWord(payment.review_state)],
     ['Reviewed', payment.reviewed_at ? formatWhen(payment.reviewed_at) : null],
     ['Reviewed by', payment.reviewed_by],
     ['Reject reason', payment.reject_reason],
     ['Credits taken back', payment.status === 'rejected' ? String(payment.credits_taken_back) : null],
   ];
   return (
-    <div style={{ background: '#f8f9ff', borderRadius: 12, padding: 14, fontSize: 13 }}>
-      <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px 16px', margin: 0 }}>
-        {rows.filter(([, value]) => value).map(([label, value]) => (
-          <div key={label}><dt style={{ color: '#7d7b9e', fontSize: 12 }}>{label}</dt><dd style={{ margin: 0, wordBreak: 'break-all' }}>{value}</dd></div>
-        ))}
-      </dl>
-      <h3 style={{ fontSize: 13, fontWeight: 800, margin: '14px 0 6px' }}>History</h3>
-      {payment.audit.length === 0 ? <p style={{ margin: 0, color: '#7d7b9e' }}>No history yet.</p> : (
-        <ol style={{ margin: 0, paddingLeft: 18 }}>
+    <div className="tx-details">
+      <dl>{rows.filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      {payment.has_proof && <button type="button" className="tx-button" onClick={onViewReceipt}>View receipt</button>}
+      <h3>History</h3>
+      {payment.audit.length === 0 ? <p className="tx-muted">No history yet.</p> : (
+        <ol>
           {payment.audit.map((entry, index) => (
-            <li key={`${entry.at}-${index}`} style={{ marginBottom: 4 }}>
+            <li key={`${entry.at}-${index}`}>
               <b>{AUDIT_WORDS[entry.action] ?? entry.action}</b> · {formatWhen(entry.at)} · {entry.by || 'system'}
               {entry.reason && <> · reason: {entry.reason}</>}
               {entry.credits_taken_back != null && entry.credits_taken_back > 0 && <> · {credits(entry.credits_taken_back)} taken back</>}

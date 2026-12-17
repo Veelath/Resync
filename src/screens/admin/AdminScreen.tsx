@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Logo, LOGO_HEADER_CLASS } from '../../components/AppPrimitives';
 import type { Screen } from '../../lib/appTypes';
 import { getAdminOverview, isAdministrator, type AdminOverview } from '../../services/api';
-import '../upload-flow.css';
+import './transactions.css';
 import { AdminOverviewCards } from './AdminOverview';
 import { AdminPayments } from './AdminPayments';
 
@@ -37,36 +37,31 @@ export function AdminScreen({ onNavigate, email, onLogout }: { onNavigate: (scre
   }, [access, loadOverview]);
 
   return (
-    <div className="min-h-full bg-[#f8f9ff]">
-      <header className="sticky top-0 z-30 bg-white border-b">
-        <div className="px-4 sm:px-6 md:px-10 lg:px-16 xl:px-20 flex items-center gap-3" style={{ height: 64 }}>
-          <Logo header className={LOGO_HEADER_CLASS} />
-          <span className="text-sm font-bold text-gray-800">Admin</span>
-          <div className="flex-1" />
-          {email && <span className="hidden sm:inline text-sm text-gray-500">{email}</span>}
-          <button type="button" onClick={onLogout} className="uf-btn is-ghost is-sm">Log out</button>
-        </div>
+    <div className="tx">
+      <header className="tx-bar">
+        <Logo header className={LOGO_HEADER_CLASS} />
+        <span className="tx-badge">Admin</span>
+        <span className="tx-tab">Transactions</span>
+        <span className="tx-email">{email}</span>
+        <button type="button" onClick={onLogout} className="tx-button">Log out</button>
       </header>
 
-      <main className="uf" style={{ minHeight: 'auto', background: 'transparent' }}>
-        <div className="uf-wrap" style={{ paddingTop: 28, paddingBottom: 40 }}>
-          <div className="uf-head">
-            <div>
-              <div className="uf-eb">Administrator</div>
-              <h1 className="uf-h1">Transactions</h1>
-              <p className="uf-sub">Monitoring only. Purchases are simulated test-mode payments, and no real money is collected. This page changes no purchase; old GCash receipts are kept here as history.</p>
-            </div>
-          </div>
-
-          {access === 'checking' && <p role="status" style={{ color: '#7d7b9e', fontSize: 14 }}>Checking your access…</p>}
-          {access === 'error' && <p role="alert" style={{ color: '#b42318', fontSize: 14 }}>We could not check your access. Refresh the page to try again.</p>}
-          {access === 'admin' && (
-            <>
-              <AdminOverviewCards overview={overview} error={overviewError} />
-              <AdminPayments />
-            </>
-          )}
+      <main className="tx-main">
+        <div className="tx-title">
+          <h1>Transactions</h1>
+          <span className="tx-chip">Monitoring only</span>
+          <span className="tx-chip is-test">Test mode · no real money</span>
         </div>
+        <p className="tx-sub">Every purchase in one place. Credits are added automatically, so there's nothing to approve here.</p>
+
+        {access === 'checking' && <p role="status" className="tx-muted">Checking your access…</p>}
+        {access === 'error' && <p role="alert" className="tx-error">We could not check your access. Refresh the page to try again.</p>}
+        {access === 'admin' && (
+          <>
+            <AdminOverviewCards overview={overview} error={overviewError} />
+            <AdminPayments />
+          </>
+        )}
       </main>
     </div>
   );

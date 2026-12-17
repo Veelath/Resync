@@ -63,7 +63,7 @@ export function formatWhen(iso: string | null | undefined): string {
 }
 
 /** Filters for the admin list. `gatewayStatus` is for simulated checkouts; `reviewState` for old receipts. */
-export interface PaymentFilters { status: string; reviewState: string; gatewayStatus: string; from: string; to: string }
+export interface PaymentFilters { status: string; reviewState: string; gatewayStatus: string; from: string; to: string; method?: string; source?: string; q?: string }
 
 export const NO_FILTERS: PaymentFilters = { status: 'all', reviewState: '', gatewayStatus: '', from: '', to: '' };
 
@@ -75,6 +75,9 @@ export function paymentsQuery(filters: PaymentFilters, offset: number, limit = 5
   if (filters.gatewayStatus) params.set('gateway_status', filters.gatewayStatus);
   if (filters.from) params.set('from', filters.from);
   if (filters.to) params.set('to', filters.to);
+  if (filters.method) params.set('method', filters.method);
+  if (filters.source) params.set('source', filters.source);
+  if (filters.q?.trim()) params.set('q', filters.q.trim());
   params.set('limit', String(limit));
   params.set('offset', String(offset));
   return params.toString();

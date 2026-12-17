@@ -13,45 +13,37 @@ const overview: AdminOverview = {
   by_review_state: { unreviewed: 4, confirmed: 5, rejected: 1, not_required: 2 },
   unreviewed_count: 4,
 };
+const render = (value: AdminOverview | null, error = '') => renderToStaticMarkup(createElement(AdminOverviewCards, { overview: value, error }));
 
 test('the overview shows the all-time and today totals', () => {
-  const html = renderToStaticMarkup(createElement(AdminOverviewCards, { overview, error: '' }));
-  assert.match(html, />12</);
-  assert.match(html, />340</);
+  const html = render(overview);
   assert.match(html, /₱8,500\.00/);
+  assert.match(html, />340</);
+  assert.match(html, /12 transactions/);
   assert.match(html, /Today, 2026-12-12/);
   assert.match(html, /₱250\.00/);
 });
 
-test('the old receipts never reviewed are shown as history, with no action to take', () => {
-  const html = renderToStaticMarkup(createElement(AdminOverviewCards, { overview, error: '' }));
-  assert.match(html, /aria-label="Old receipts not reviewed"/);
-  assert.match(html, />4<\/p>/);
-  assert.match(html, /History only; nothing is changed here\./);
+test('checkout success is paid checkouts out of all checkouts', () => {
+  const html = render({ ...overview, by_gateway_status: { pending: 2, paid: 5, cancelled: 1, expired: 2 } });
+  assert.match(html, />50%</);
+  assert.match(html, /5 of 10 checkouts paid/);
+  assert.match(html, /Expired<\/dt><dd[^>]*>2</);
+});
+
+test('an older server without gateway counts shows zeros and no made-up rate', () => {
+  const html = render(overview);
+  assert.match(html, /Paid<\/dt><dd[^>]*>0</);
+  assert.match(html, /No checkouts yet/);
+});
+
+test('old receipts are history, with no action to take', () => {
+  const html = render(overview);
+  assert.match(html, /History only/);
+  assert.match(html, /Credits added<\/dt><dd[^>]*>9</);
   assert.doesNotMatch(html, />Confirm<|>Reject<|confirm or reject/i);
 });
 
-test('the overview counts simulated checkouts by gateway status', () => {
-  const html = renderToStaticMarkup(createElement(AdminOverviewCards, {
-    overview: { ...overview, by_gateway_status: { pending: 2, paid: 5, cancelled: 1, expired: 3 } }, error: '',
-  }));
-  assert.match(html, /aria-label="By checkout status"/);
-  assert.match(html, /Paid<\/dt><dd[^>]*>5</);
-  assert.match(html, /Expired<\/dt><dd[^>]*>3</);
-});
-
-test('an older server without gateway counts still shows the overview, with zeros', () => {
-  const html = renderToStaticMarkup(createElement(AdminOverviewCards, { overview, error: '' }));
-  assert.match(html, /Paid<\/dt><dd[^>]*>0</);
-});
-
-test('the overview counts by status and by review state', () => {
-  const html = renderToStaticMarkup(createElement(AdminOverviewCards, { overview, error: '' }));
-  assert.match(html, /Credits added<\/dt><dd[^>]*>9</);
-  assert.match(html, /Not reviewed<\/dt><dd[^>]*>4</);
-});
-
 test('the overview says when the totals cannot be loaded', () => {
-  const html = renderToStaticMarkup(createElement(AdminOverviewCards, { overview: null, error: 'The totals could not be loaded. Try again.' }));
-  assert.match(html, /role="alert"[^>]*>The totals could not be loaded/);
+  assert.match(render(null, 'The totals could not be loaded. Try again.'), /role="alert"[^>]*>The totals could not be loaded/);
 });

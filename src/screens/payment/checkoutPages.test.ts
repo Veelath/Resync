@@ -9,7 +9,7 @@ const app = readFileSync(fileURLToPath(new URL('../../App.tsx', import.meta.url)
 
 test('the checkout page says it is test mode and offers Pay and Cancel while the session is pending', () => {
   assert.match(pages, /Test mode: no real money is charged\./);
-  assert.match(pages, /Pay PHP \{amountText\(checkout\.amount\)\}/);
+  assert.match(pages, /Pay with \{METHOD_LABEL\[method\]\}/);
   assert.match(pages, />Cancel<\/button>/);
   assert.match(pages, /\{pending \? \(/);
 });
