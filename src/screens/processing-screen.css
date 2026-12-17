@@ -82,3 +82,20 @@
   .processing-screen__orbit { animation: none; }
   .processing-screen__notice { animation: none; }
 }
+
+/* Resy talks while the scan runs: on the left of the page, the bubble above. A narrow window puts them under the title. */
+.processing-screen__resy{display:flex;align-items:center;justify-content:center;gap:14px;max-width:425px;width:100%;margin:14px auto 0;text-align:left}
+.processing-screen__resy svg{flex:none;width:76px;height:95px;animation:resy-bob 2.6s ease-in-out infinite}
+.processing-screen__resy .wv{transform-origin:24px 80px;animation:resy-wave 1.8s ease-in-out infinite}
+.processing-screen__bubble{position:relative;margin:0;padding:12px 16px;border-radius:18px;background:#fff;border:1px solid #dfe3f8;color:#28356f;font-size:14px;font-weight:700;line-height:1.4;box-shadow:0 10px 24px -16px rgba(40,53,111,.5);animation:resy-pop .35s ease both}
+.processing-screen__bubble::before{content:"";position:absolute;left:-7px;top:50%;width:12px;height:12px;background:#fff;border-left:1px solid #dfe3f8;border-bottom:1px solid #dfe3f8;transform:translateY(-50%) rotate(45deg)}
+@media (min-width:1000px){
+  .processing-screen__resy{position:absolute;right:calc(100% + 70px);top:50%;transform:translateY(-50%);width:230px;margin:0;flex-direction:column-reverse;text-align:center}
+  .processing-screen__resy svg{width:150px;height:188px}
+  .processing-screen__bubble{font-size:16px}
+  .processing-screen__bubble::before{left:50%;top:auto;bottom:-7px;transform:translateX(-50%) rotate(-45deg)}
+}
+@keyframes resy-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes resy-wave{0%,100%{transform:rotate(0)}50%{transform:rotate(14deg)}}
+@keyframes resy-pop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.processing-screen__resy svg,.processing-screen__resy .wv,.processing-screen__bubble{animation:none}}

@@ -2,11 +2,11 @@ import { useState, type ReactNode } from 'react';
 import type { V7ScanResponse } from '../../services/v7Result';
 import { OverallExplainer } from './OverallExplainer';
 import { hasNoScore, scoringVersionNote } from './traceability';
+import { LevelCard } from './LevelCard';
+import { levelName } from './level';
 import { coverageLine, isSingleScore } from './ledger';
 import type { Placement } from '../../lib/sectionNavigation';
 import { isRateLimited, provisionalMessage, type RecommendationItem } from './RecommendationsList';
-
-const RING_COLOR = '#2b25c8';
 
 /** The one Overall Score. The four categories are not scored: they only label the pairings behind it (see ledger.ts). */
 export function ResultsScorePanel({ result, large = false, hideBreakdown = false, onOpenTrace, summary, onShowPairs }: {
@@ -28,7 +28,6 @@ export function ResultsScorePanel({ result, large = false, hideBreakdown = false
   onShowPairs?: () => void;
 }) {
   const overall = Math.round(result.overall_coherence_score);
-  const band = result.score_breakdown.band.toLowerCase().replace(/^./, letter => letter.toUpperCase());
   const [overallOpen, setOverallOpen] = useState(false);
   const noScore = hasNoScore(result);
   const version = scoringVersionNote(result);
@@ -37,28 +36,13 @@ export function ResultsScorePanel({ result, large = false, hideBreakdown = false
   const coverage = result.scoring?.coverage;
   // Weak pairs the AI review could not judge (severity is null, not just missing from an older report).
   const unreviewed = result.manuscript_flow.filter(pair => pair.severity === null && !pair.not_selected && pair.scores.overall_coherence != null).length;
-  const tone = overall >= 85 ? 'high' : overall >= 70 ? 'mid' : overall >= 50 ? 'low' : 'weak';
-  const fill = noScore ? 0 : Math.max(0, Math.min(100, overall));
 
   return (
     <div className={`rp-score relative flex flex-col gap-3.5 ${large ? 'rp-score-large' : ''}`}>
-      <div className={`rp-hero rp-hero-${noScore ? 'none' : tone} cursor-pointer outline-none focus-visible:ring-4 focus-visible:ring-[#b9b6f2]`} role="button" tabIndex={0} aria-haspopup="dialog"
+      <div className="cursor-pointer rounded-3xl outline-none focus-visible:ring-4 focus-visible:ring-[#b9b6f2]" role="button" tabIndex={0} aria-haspopup="dialog"
         onClick={() => setOverallOpen(true)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setOverallOpen(true); } }}
-        aria-label={noScore ? 'No score: not every listed pairing could be evaluated. Press Enter for details.' : `Overall score: ${overall} out of 100, ${band}${unreviewed > 0 ? ', provisional' : ''}. Press Enter to see how it was worked out.`}>
-        <div className="rp-ring" aria-hidden="true">
-          <svg width="128" height="128" viewBox="0 0 100 100">
-            <circle cx="50" cy="50" r="42" fill="none" stroke="#fff" strokeOpacity="0.22" strokeWidth="9" />
-            <defs><linearGradient id="rp-arc-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="var(--arc-a)" /><stop offset="1" stopColor="var(--arc-b)" /></linearGradient></defs>{fill > 0 && <circle className="rp-arc" style={{ ['--l' as string]: fill }} cx="50" cy="50" r="42" fill="none" stroke="url(#rp-arc-grad)" strokeWidth="9" strokeLinecap="round" pathLength="100" strokeDasharray={`${fill} 100`} transform="rotate(-90 50 50)" />}
-          </svg>
-          {noScore ? <div className="rp-ring-center"><span className="text-3xl font-extrabold">–</span><small>no score</small></div>
-            : <div className="rp-ring-center" style={{ ['--n' as string]: overall }}><b /><small>/100</small></div>}
-        </div>
-        <div className="rp-hero-text">
-          {unreviewed > 0 && <span className="rp-badge">Provisional</span>}
-          <span className="rp-hero-title">{noScore ? 'No score' : 'Overall score'}</span>
-          {!noScore && <span className="rp-hero-sub">{band}</span>}
-          
-        </div>
+        aria-label={noScore ? 'No score: not every listed pairing could be evaluated. Press Enter for details.' : `Overall score: ${overall} out of 100, ${levelName(overall)}${unreviewed > 0 ? ', provisional' : ''}. Press Enter to see how it was worked out.`}>
+        <LevelCard score={overall} noScore={noScore} provisional={unreviewed > 0} />
       </div>
       {!hideBreakdown && summary}
       {unreviewed > 0 && <p className="rp-note"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8v.01" /></svg><span>{isRateLimited(result.ai_synthesis?.review_status)

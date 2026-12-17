@@ -1,5 +1,7 @@
 // The detailed traceability view: the rules, the raw outputs and the source locations behind the score or behind one pair.
 // Every block starts collapsed, so the reader opens only what they want to check.
+import { SectionAuditList } from './CoverageSummary';
+import { COVERAGE_NOTE, coverageReport } from './coverage';
 import { useEffect, type ReactNode } from 'react';
 import type { DimensionBreakdown, LedgerRow, ManuscriptFlowPair, V7ScanResponse } from '../../services/v7Result';
 import { PAIR_TYPE_LABELS, pairVerdict, passageWhere, overallSteps, ratingPercent } from './traceability';
@@ -31,9 +33,13 @@ function ReportTrace({ result, onPair }: { result: V7ScanResponse; onPair: (orde
       {steps.length ? <ol className="list-decimal space-y-1 pl-5">{steps.map(step => <li key={step}>{step}</li>)}</ol> : <p>This report was saved before the score was traced. Scan again to see every step.</p>}
       {scoring?.formula && <p className="text-[11.5px] text-gray-500">{scoring.formula}</p>}
     </Block>
-    {ledger && <Block title="Every pairing and what became of it">
+    {ledger && <Block title="Every section extracted and its audit status" open>
+      <SectionAuditList detail result={result} report={coverageReport(result)} />
+      <p className="text-[11.5px] text-gray-500">{COVERAGE_NOTE}</p>
+    </Block>}
+    {ledger && <Block title="Every pairing and cross-check, and what became of it">
       <ul className="space-y-1.5">{ledger.map(row => <li key={`${row.order}`} className="min-w-0">
-        <p><b>{row.section_a} ↔ {row.section_b}</b>: {rowResultText(row)}</p>
+        <p><b>{row.section_a} ↔ {row.section_b}</b>: {rowResultText(row)}{row.cross_check ? ' · Whole-Manuscript Cross-Check' : ''}</p>
         <p className="text-[11.5px] text-gray-600">{row.why}{row.categories.length ? ` Labelled ${row.categories.join(', ')}.` : ''} {row.basis.kind === 'literature' ? `Basis: ${row.basis.sources.join('; ') || 'published source'}.` : 'Basis: Resync\'s own rule, awaiting expert validation.'}</p>
       </li>)}</ul>
     </Block>}

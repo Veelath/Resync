@@ -10,8 +10,8 @@ export const ledgerOf = (result: Pick<V7ScanResponse, 'scoring'>): LedgerRow[] |
 export const isSingleScore = (result: Pick<V7ScanResponse, 'scoring'>) => !!result.scoring?.ledger;
 
 export const RESULT_LABEL: Record<LedgerResult, string> = {
-  aligned: 'Aligned', problem: 'Problem found', duplicate: 'Already counted', held: 'To check, no points', not_evaluated: 'Not evaluated',
-  not_selected: 'Not reviewed (limit)', outside_lists: 'Read, not scored',
+  aligned: 'Aligned', problem: 'Problem found', duplicate: 'Already counted', held: 'Unverified, no points', not_evaluated: 'Not evaluated',
+  not_selected: 'Not reviewed (limit)', outside_lists: 'No verified conflict',
 };
 
 /** "Critical (15)" for a problem row, else the result's label. */
@@ -38,7 +38,7 @@ export function breakdownFor(result: V7ScanResponse): DimensionBreakdown | undef
 export function coverageLine(result: Pick<V7ScanResponse, 'scoring'>): string | null {
   const c = result.scoring?.coverage;
   if (!c) return null;
-  const parts = [`${c.evaluated} of ${c.eligible} listed ${c.eligible === 1 ? 'pairing' : 'pairings'} evaluated`, `${c.problems} ${c.problems === 1 ? 'problem' : 'problems'}`, `${c.aligned} aligned`];
+  const parts = [`${c.evaluated} of ${c.eligible} ${c.eligible === 1 ? 'pairing' : 'pairings'} checked`, `${c.problems} ${c.problems === 1 ? 'problem' : 'problems'}`];
   return parts.join(' · ');
 }
 
@@ -47,3 +47,9 @@ export function ledgerCost(ledger: LedgerRow[], order: number): string {
   const points = ledger.find(row => row.order === order)?.points ?? 0;
   return points > 0 ? `−${points} ${points === 1 ? 'point' : 'points'}` : '';
 }
+
+/** Whether a pairing's finding took points. A report with no ledger has no way to tell, so everything counts. */
+export const inScore = (ledger: LedgerRow[] | undefined, order: number): boolean => !ledger || ledger.some(row => row.order === order && row.result === 'problem');
+
+/** The notes a reader needs beside the score: things that could change it. Pairings no list asks about never cost points, so their count is left out. */
+export const scoreNotes = (result: Pick<V7ScanResponse, 'scoring'>): string[] => (result.scoring?.coverage?.notes ?? []).filter(note => !/not on any list|found no verified conflict/i.test(note));

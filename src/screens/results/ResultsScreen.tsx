@@ -18,17 +18,19 @@ import { BackToTop } from '../../components/AppPrimitives';
 import { ResultsScorePanel } from './ResultsScorePanel';
 import { PairAnalysisTab } from './PairAnalysisTab';
 import { TraceDrawer } from './TraceDrawer';
-import { breakdownFor, ledgerOf } from './ledger';
+import { breakdownFor, inScore, ledgerOf } from './ledger';
 import { LeaveNotice } from './LeaveNotice';
 import { reportFileName, reportPdfBlob } from '../../lib/reportPdf';
 import { PdfPreview } from './PdfPreview';
 import { readDocxStructure } from '../../lib/docxStructure';
 import { CitationsTab } from './CitationsTab';
+import { FixSummary } from './FixSummary';
+import { hasNoScore } from './traceability';
 import { ManuscriptSections, ManuscriptViewer } from './ManuscriptViewer';
 import { citationAccess, citationHasNoLink, citationLinkRange, citationContains, citationText, usableTitle } from './helpers';
 import { edgeSentence, findSectionIndex, isWithheldSection, type Placement } from '../../lib/sectionNavigation';
 import { matchedRecommendations, quotedIssues, recommendationRanges } from './highlights';
-import { placementParagraph } from '../../lib/placement';
+import { placementParagraph, placementSpan } from '../../lib/placement';
 import { contentsRange, contentsSections } from '../../lib/contentsPage';
 import { clearPlace, markInsert, markPlace } from '../../lib/docxHighlight';
 import { ResultsCheckout } from './ResultsCheckout';
@@ -221,8 +223,9 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
   // Pairs with a real issue (a severity above None); reports saved before severity existed count the pairs with advice.
   const hasAdvice = (order: number) => recommendations.some(rec => rec.pair === order);
   const visiblePairs = result.manuscript_flow.filter(pair => usablePair(pair, result.manuscript_sections));
-  const issueCount = visiblePairs.filter(pair => pair.scores.overall_coherence != null && hasAdvice(pair.order) && levelOf(pair, true) !== null).length
-    + visiblePairs.filter(pair => missingLinkWithoutAdvice(pair, hasAdvice(pair.order))).length;   // missing links with no sentence count too
+  const counted = visiblePairs.filter(pair => inScore(ledgerOf(result) ?? undefined, pair.order));   // "To fix" counts what the score counts
+  const issueCount = counted.filter(pair => pair.scores.overall_coherence != null && hasAdvice(pair.order) && levelOf(pair, true) !== null).length
+    + counted.filter(pair => missingLinkWithoutAdvice(pair, hasAdvice(pair.order))).length;   // missing links with no sentence count too
   const breakdown = breakdownFor(result);   // reports with one Overall Score carry no category scores; this only says which pairings lost points
   const lockedOrders = locked ? new Set<number>(recommendations.map(rec => rec.pair)) : undefined;
   const linkedIds = docxFile
@@ -302,7 +305,11 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
       const paragraphs = [...(manuscriptScroll.current?.querySelectorAll<HTMLElement>(docxFile ? '.docx-host p, .docx-host h1, .docx-host h2, .docx-host h3, .docx-host h4, .docx-host li' : '[data-section-index] p, [data-section-index] li, [data-section-index] h2, [data-section-index] td, [data-section-index] th') ?? [])]
         .filter(element => !element.closest('.docx-hidden-visual'));
       const at = placementParagraph(paragraphs.map(element => element.textContent ?? ''), section, sectionText, placement, anchor);
-      if (at >= 0) return paragraphs[at];
+      if (at >= 0) {
+        // A quoted sentence may run over the next lines too: they are marked with it.
+        const span = anchor ? placementSpan(paragraphs.slice(at, at + 8).map(element => element.textContent ?? ''), anchor) : null;
+        return paragraphs.slice(at, at + (span?.[0] === 0 ? span[1] + 1 : 1));
+      }
       if (!(docxFile && !locked && await docxView.current?.loadNext())) return null;
     }
   }
@@ -328,13 +335,15 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
     if (manuscriptScroll.current) clearPlace(manuscriptScroll.current);
     // The exact prose sentence the report names for this spot (never a table row, caption or heading).
     const anchor = passage?.anchor ?? recommendations.find(rec => rec.kind === 'add' && rec.section === section && rec.placement === placement && rec.anchor)?.anchor;
-    const beside = await placementElement(section, placement, anchor);
+    const lines = await placementElement(section, placement, anchor);
+    const beside = lines?.[0];
     if (beside) {
       const sectionText = result?.manuscript_sections?.[index]?.text;
       const spot = anchor || edgeSentence(sectionText, placement, Number.MAX_SAFE_INTEGER);
       // A sentence to add is shown in the paper itself, in green, exactly where it goes; nothing of the student's text is marked.
       const where = passage?.where ?? (sentence ? 'The suggested sentence is shown in green, where it goes in your paper.' : placement === 'start' ? 'Add the new sentence just before the highlighted one.' : 'Add the new sentence just after the highlighted one.');
       const mark = sentence && !passage ? markInsert(beside, spot, sentence, placement, where) ?? markPlace(beside, spot, where) : markPlace(beside, spot, where);
+      if (passage && anchor) lines.slice(1).forEach(line => markPlace(line, anchor, where));
       setPlacementMessage(where);
       scrollToTarget(mark ?? beside, 2400);
       window.setTimeout(() => setPlacementMessage(''), 6000);
@@ -409,10 +418,10 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
     }
   }
   // "No issues" was merged into "What we checked", now "Pairings" (2026-11-29): that tab already lists every pair with its result, fine ones included.
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'recommendations', label: `To fix (${issueCount})` },
-    { id: 'pairs', label: 'Pairings' },
-    { id: 'citations', label: `Citations (${citations.length + (locked ? result.access!.locked_counts.citations : 0)})` },
+  const tabs: { id: Tab; label: string; on: string }[] = [
+    { id: 'recommendations', label: 'To fix', on: 'bg-[#34468f]' },
+    { id: 'pairs', label: 'Pairings', on: 'bg-[#34468f]' },
+    { id: 'citations', label: 'Citations', on: 'bg-[#34468f]' },
   ];
 
   function renderCitation(citation: Citation) {
@@ -477,7 +486,7 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
             {result.structure_note && <p role="note" className="mx-4 mb-1 mt-3 rounded-xl border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs leading-relaxed text-indigo-900 print:hidden">{result.structure_note}</p>}
             {selectedOrder != null && activeTab === 'recommendations' && <button type="button" onClick={() => setSelectedOrder(null)} className="mx-4 mt-3 flex items-center gap-2 text-[13.5px] font-extrabold text-[#2b25c8] focus-visible:outline-2 focus-visible:outline-offset-2 print:hidden">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" width="16" height="16" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>Back to all findings</button>}
-            <div className="flex flex-nowrap items-stretch justify-between overflow-x-auto border-b border-gray-200 px-1 [scrollbar-width:none] print:hidden" role="tablist" aria-label="Results tabs">
+            <div className="mx-4 mt-3 flex gap-1.5 rounded-2xl border border-[#e9e8f1] bg-white p-[5px] lg:sticky lg:top-2 lg:z-20 lg:shadow-[0_6px_16px_#0b0f3d14] print:hidden" role="tablist" aria-label="Results tabs">
               {tabs.map((tab, index) => <button key={tab.id} type="button" role="tab" id={`results-tab-${tab.id}`} aria-selected={activeTab === tab.id} aria-controls="results-tab-panel" tabIndex={activeTab === tab.id ? 0 : -1}
                 onClick={() => { setActiveTab(tab.id); setSelectedOrder(null); }} onKeyDown={event => {
                   const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index - 1 + tabs.length) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1;
@@ -486,11 +495,12 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
                   setActiveTab(tabs[next].id);
                   setSelectedOrder(null);
                   document.getElementById(`results-tab-${tabs[next].id}`)?.focus();
-                }} className={`flex-auto px-1 py-2.5 text-center text-[11.5px] font-bold leading-tight border-b-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#1a1fcc] ${activeTab === tab.id ? 'border-[#1a1fcc] text-[#1a1fcc]' : 'border-transparent text-[#4b5563]'}`}>{tab.label}</button>)}
+                }} className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-[12.5px] font-extrabold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8] ${activeTab === tab.id ? `${tab.on} text-white` : 'text-[#5c5a74]'}`}>{tab.label}</button>)}
             </div>
             <div id="results-tab-panel" role="tabpanel" aria-labelledby={`results-tab-${activeTab}`} tabIndex={0} className="px-4 py-5">
               {activeTab === 'recommendations' && <div className="space-y-4">
-                <RecommendationsList sections={result.manuscript_sections} items={recommendations} pairs={result.manuscript_flow} scoreBreakdown={breakdown} ledger={ledgerOf(result) ?? undefined} linkedIds={linkedIds} onShowInManuscript={(id, pair) => focusLinked('highlight', id, pair)} onShowPlacement={showPlacement} onShowPassage={(section, text) => showPassage(section, text, 'start', 'This is the sentence it disagrees with.')} revealId={revealId} onlyOrders={lockedOrders} rateLimited={rateLimited} selectedOrder={selectedOrder} onSelect={selectFinding} />
+                <FixSummary count={issueCount} score={Math.round(result.overall_coherence_score)} lost={ledgerOf(result) && !hasNoScore(result) ? (result.scoring?.coverage?.points_lost ?? 0) : 0} />
+                <RecommendationsList sections={result.manuscript_sections} items={recommendations} pairs={result.manuscript_flow} scoreBreakdown={breakdown} ledger={ledgerOf(result) ?? undefined} linkedIds={linkedIds} onShowInManuscript={(id, pair) => focusLinked('highlight', id, pair)} onShowPlacement={showPlacement} onShowPassage={(section, text) => showPassage(section, text, 'start', 'This is the sentence this finding is about.')} revealId={revealId} onlyOrders={lockedOrders} rateLimited={rateLimited} selectedOrder={selectedOrder} onSelect={selectFinding} />
               </div>}
               {activeTab === 'pairs' && <PairAnalysisTab result={result} onShowPassage={(section, text, part) => showPassage(section, text, part)} onOpenTrace={order => setTraceFor(order)} />}
               {activeTab === 'citations' && (locked ? <div className="rounded-xl border border-[#dfe5f5] bg-[#e9edf8] p-4 text-sm text-[#0b0f3d]"><p className="font-semibold">{result.access!.locked_counts.citations} {result.access!.locked_counts.citations === 1 ? 'citation' : 'citations'} checked in the full report</p></div> : <CitationsTab citationFilter={citationFilter} setCitationFilter={setCitationFilter} displayedCitations={displayedCitations}

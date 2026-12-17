@@ -22,5 +22,19 @@ export function placementParagraph(paragraphs: string[], section: string, sectio
   const name = squash(section);
   const heading = texts.findIndex(text => text === name || text.replace(/^(chapter)?[0-9ivx]+/, '') === name);
   const found = texts.findIndex((text, index) => index > heading && text.includes(key));
-  return found >= 0 ? found : texts.findIndex(text => text.includes(key));
+  if (found >= 0) return found;
+  const anywhere = texts.findIndex(text => text.includes(key));
+  if (anywhere >= 0) return anywhere;
+  // A converted file can hold one sentence on several lines: search the lines joined together.
+  return placementSpan(texts, sentence)?.[0] ?? -1;
+}
+
+/** The first and last paragraph a sentence covers, or null when it is not there. */
+export function placementSpan(paragraphs: string[], sentence: string): [number, number] | null {
+  const needle = squash(sentence);
+  const texts = paragraphs.map(squash);
+  const at = needle ? texts.join('').indexOf(needle) : -1;
+  if (at < 0) return null;
+  const holding = (offset: number) => { let end = 0; return texts.findIndex(text => (end += text.length) > offset); };
+  return [holding(at), holding(at + needle.length - 1)];
 }

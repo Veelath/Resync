@@ -69,6 +69,8 @@ export interface ScoringInfo {
 /** One pairing in the ledger of a report made with one Overall Score (scoring-2026-12-15 and later). The categories only label the pairing. */
 export type LedgerResult = 'aligned' | 'problem' | 'duplicate' | 'held' | 'not_evaluated' | 'not_selected' | 'outside_lists';
 export interface LedgerRow {
+  /** A Whole-Manuscript Cross-Check: a pair on no scored list, read for contradictions (marked from 2026-12-17). */
+  cross_check?: boolean;
   /** The AI answered for this pairing (older reports do not say). */
   reviewed?: boolean;
   order: number | null; section_a: string; section_b: string;

@@ -83,7 +83,13 @@ export function markPlace(paragraph: Element, sentence: string, title: string): 
   const { text, map } = indexParagraph(paragraph);
   const needle = collapse(sentence);
   const at = text.indexOf(needle);
-  const located = at < 0 ? map : map.slice(at, at + needle.length);
+  let located = at < 0 ? map : map.slice(at, at + needle.length);
+  if (at < 0) {   // the sentence starts or ends on this line
+    for (let size = Math.min(text.length, needle.length); size >= 8; size--) {
+      if (needle.startsWith(text.trimEnd().slice(-size))) { located = map.slice(text.trimEnd().length - size); break; }
+      if (needle.endsWith(text.slice(0, size))) { located = map.slice(0, size); break; }
+    }
+  }
   if (!located.length) return null;
   try { wrap(located, { id: PLACE, text: sentence, background: '#fff2a8', border: '#e0a53c', title }, true); }
   catch { return null; }

@@ -63,3 +63,11 @@ test('PDF pair labels follow failures and preserve older report labels', () => {
   assert.doesNotMatch(old, /Neighbor Pair|\(Transition\)/);   // no neighbour wording (2026-12-09)
   assert.doesNotMatch(old, /\(All clear\)|\(Small issue\)/);
 });
+
+test('a report with one Overall Score prints that score, not "No score"', () => {
+  const report: any = { ...result, overall_coherence_score: 94, scoring: { ...result.scoring, no_score: false, scoring_version: 'scoring-2026-12-15', ledger: [], limitations: [], severity_rulebook: {}, coverage: {
+    state: 'complete', eligible: 0, evaluated: 0, aligned: 0, problems: 0, duplicates: 0, held: 0, not_evaluated: 0, not_selected: 0, outside_lists: 0, points_lost: 6, notes: [] } } };
+  const pdf = buildReportPdf(report, 'Test', []).output();
+  assert.doesNotMatch(pdf, /\(No score\)/);
+  assert.match(pdf, /\(94\)/);
+});

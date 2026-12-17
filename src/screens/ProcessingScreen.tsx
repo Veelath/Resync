@@ -5,6 +5,8 @@ import { askForDesktopAlerts, desktopAlertsState } from '../components/ScanNotif
 import type { Screen } from '../lib/appTypes';
 import { getScanStatus, subscribeScanStatus } from '../services/api';
 import { estimatedProgress, failureTitle, scanProgress } from '../lib/scanWait';
+import { ResyMascot } from './results/ResyMascot';
+import { resyLine } from './resyLines';
 import './processing-screen.css';
 
 export function ProcessingScreen({ onNavigate, outcome, startedAt, words, sending }: { onNavigate: (s: Screen) => void; outcome: { message: string; kind: string; failureKind?: string } | null; startedAt: number; words: number | null; sending: boolean }) {
@@ -19,7 +21,8 @@ export function ProcessingScreen({ onNavigate, outcome, startedAt, words, sendin
   const paused = !sending && !!status?.reconnecting;
   useEffect(() => { if (!paused) setProgress(previous => status?.completed ? 100 : Math.max(previous, scanProgress(status?.progress, now - startedAt))); }, [now, startedAt, paused, status?.completed, status?.progress]);
   const active = sending ? { label: 'Sending your manuscript', detail: 'Please keep this page open while your manuscript is sent.' } : { label: paused ? 'Paused: waiting for the server' : 'Your scan is in progress', detail: 'We will let you know when your report is ready.' };
-  const info = sending ? null : outcome?.kind === 'info' ? outcome.message : status?.info || status?.message;
+  const note = sending ? null : outcome?.kind === 'info' ? outcome.message : status?.info || status?.message;
+  const info = note && !/^Waiting for the AI/i.test(note) ? note : null;   // the pause between AI requests is normal; Resy keeps the student company instead
   // The page is held still: instead of scrolling, the content shrinks until all of it is on the screen.
   const content = useRef<HTMLDivElement>(null);
   const fit = () => {
@@ -43,7 +46,10 @@ export function ProcessingScreen({ onNavigate, outcome, startedAt, words, sendin
       </div>
       {outcome?.kind === 'failed' ? <section className="processing-screen__card" role="alert"><h1>{failureTitle(outcome.failureKind)}</h1><p>{outcome.message}</p><button type="button" className="processing-screen__leave" style={{background: '#1a1fcc', color: 'white'}} onClick={() => onNavigate('upload')}>Start again</button></section> : <>
         <h1>{sending ? 'Sending your manuscript' : 'Analyzing your manuscript'}</h1>
-        {!sending && status?.reconnecting && <div className="processing-screen__notice" role="status"><p>Trying to reconnect to the server...</p></div>}
+        {!outcome && <div className="processing-screen__resy">
+          <ResyMascot width={120} score={paused ? 0 : undefined} />
+          <p key={resyLine(now - startedAt, progress, sending, paused)} className="processing-screen__bubble" role={paused ? 'status' : undefined}>{resyLine(now - startedAt, progress, sending, paused)}</p>
+        </div>}
         {info && <section className="processing-screen__card" role="status"><p>{info}</p>{outcome && <button type="button" className="processing-screen__leave" style={{background: '#1a1fcc', color: 'white'}} onClick={() => onNavigate('upload')}>Start again</button>}</section>}
         {!outcome && <section className="processing-screen__card" aria-label="Scan progress">
           <div className="processing-screen__progress-heading"><span className="processing-screen__progress-label"><i aria-hidden="true" />{active.label}…</span><span className="processing-screen__percent" aria-hidden="true">{progress}%</span></div>

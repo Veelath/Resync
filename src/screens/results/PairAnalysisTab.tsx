@@ -8,6 +8,10 @@ import { sectionDisplayName } from './recommendationPresentation';
 import { titleCase } from '../../lib/manuscriptBlocks';
 import { pairVerdict, passageWhere, type Tone } from './traceability';
 import { ledgerOf, rowResultText } from './ledger';
+import { CoverageSummary } from './CoverageSummary';
+import { inSurvey, kindOf } from './coverage';
+import { hasNoScore } from './traceability';
+import { ResyMascot } from './ResyMascot';
 import type { LedgerRow } from '../../services/v7Result';
 
 export const TONE_CLASSES: Record<Tone, string> = {
@@ -151,8 +155,12 @@ export function PairAnalysisTab({ result, onShowPassage, onOpenTrace }: {
   const objective = result.pairing?.general_objective;
   const ledger = ledgerOf(result);
   return <div className="space-y-3">
-    {objective?.sentence && <ObjectiveCard sentence={objective.sentence} where={titleCase(sectionDisplayName(objective.section, result.manuscript_sections ?? []))} chosenOnly={!!result.selected_sections} />}
-    {ledger && <LedgerPairs result={result} ledger={ledger} openOrder={openOrder} setOpenOrder={setOpenOrder} onShowPassage={onShowPassage} />}
+    {!ledger && objective?.sentence && <ObjectiveCard sentence={objective.sentence} where={titleCase(sectionDisplayName(objective.section, result.manuscript_sections ?? []))} chosenOnly={!!result.selected_sections} />}
+    {ledger && <PairingsSummary result={result} ledger={ledger} />}
+    {ledger && <div className="divide-y divide-[#eeedfb] rounded-[20px] border border-[#e9e8f1] bg-white">
+      <LedgerPairs result={result} ledger={ledger} openOrder={openOrder} setOpenOrder={setOpenOrder} onShowPassage={onShowPassage} />
+      <CoverageSummary result={result} />
+    </div>}
     {!ledger && !cross.length && <p className="px-1 text-[12.5px] text-gray-500">Your paper has no Cross-Section Pairs.</p>}
     {!ledger && cross.length > 0 && <CheckedList kind="far" title="Cross-Section Pairs" counts={counts.far} open={openList === 'far'} onToggle={() => toggleList('far')}>
       {[...groups.entries()].map(([name, pairs]) => {
@@ -221,16 +229,72 @@ function ObjectiveCard({ sentence, where, chosenOnly }: { sentence: string; wher
   </div>;
 }
 
-/** Published studies first, then related studies, then Resync's own rules, then pairs with no rule (read, not scored). */
+/** A goal cut where a line of the file ended ("…of Cebu-") is read on to its full stop from the section it came from. */
+export function wholeSentence(sentence: string, sectionText?: string | null): string {
+  const flat = (text: string) => text.replace(/(\w)-\s*\n\s*/g, '$1-').replace(/\s+/g, ' ').trim();
+  const start = flat(sentence);
+  if (/[.!?]["”')\]]*$/.test(start) || !sectionText) return start;
+  const all = flat(sectionText);
+  const at = all.indexOf(start);
+  if (at < 0) return start;
+  const end = /[.!?](?=\s+[A-Z(]|\s*$)/.exec(all.slice(at + start.length));
+  return end ? all.slice(at, at + start.length + end.index + 1) : start;
+}
+
+/** The picture of the score (design "Report tabs"): what the tab checks, the score as blocks, the pairs that disagree as bridges,
+ *  Every number comes from the ledger; the pairs that agree are listed under All pairings. */
+function PairingsSummary({ result, ledger }: { result: V7ScanResponse; ledger: LedgerRow[] }) {
+  const sections = result.manuscript_sections ?? [];
+  const nameOf = (name: string) => titleCase(sectionDisplayName(name, sections));
+  const problems = ledger.filter(row => row.result === 'problem' && row.points > 0);
+  const fine = ledger.filter(row => row.result === 'aligned' || (row.result === 'outside_lists' && row.reviewed !== false));
+  const unchecked = ledger.filter(row => row.result === 'not_evaluated').length;
+  const noScore = hasNoScore(result);
+  const objective = result.pairing?.general_objective;
+  const card = 'rounded-[20px] border border-[#e9e8f1] bg-white p-3.5';
+  const label = 'text-[11px] font-extrabold uppercase tracking-wide';
+  const block = 'inline-flex h-[34px] min-w-[40px] items-center justify-center rounded-[10px] px-2.5 text-[15px] font-extrabold';
+  return <>
+    <div className={`${card} flex items-end gap-3`}>
+      <span className="shrink-0 self-start"><ResyMascot width={52} score={noScore ? undefined : Math.round(result.overall_coherence_score)} /></span>
+      <div className="min-w-0 flex-1 rounded-[14px_14px_14px_4px] bg-[#eef1f9] px-3 py-2.5 text-[#28356f]">
+        {objective?.sentence ? <>
+          <p className="text-[11px] font-extrabold uppercase tracking-wide">Your paper’s main goal</p>
+          <p className="mt-1 font-serif text-[13.5px] leading-relaxed text-[#14132b]">“{wholeSentence(objective.sentence, sections.find(section => section.name === objective.section)?.text)}”</p>
+          <p className="mt-1 text-[11.5px] text-[#5c5a74]">From {nameOf(objective.section)}.{result.selected_sections ? ' Checked against the sections you chose.' : ''}</p>
+        </> : <p className="text-[12.5px] font-bold leading-snug">I check pairs of sections that should agree, like your Objectives and your Methodology. A pair that doesn’t match costs points.</p>}
+      </div>
+    </div>
+    <div className={card}>
+      <p className={`${label} text-[#77758f]`}>How the score was made</p>
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        <span className={`${block} bg-[#eeedff] text-[#2b25c8]`}>100</span>
+        {problems.map(row => <Fragment key={row.order}><b className="text-[#9a98ae]">−</b><span className={`${block} ${row.severity === 'Critical' ? 'bg-rose-100 text-rose-600' : 'bg-amber-100 text-amber-700'}`}>{row.points}</span></Fragment>)}
+        <b className="text-[#9a98ae]">=</b><span className={`${block} bg-[#2b25c8] text-white`}>{noScore ? '–' : Math.round(result.overall_coherence_score)}</span>
+      </div>
+      {/* the points and what took them sit in one card */}
+      {problems.length > 0 && <ul className="mt-3 divide-y divide-[#f0effb] border-t border-[#eeedfb]">
+        {problems.map(row => <li key={row.order} className="flex items-center gap-2.5 pt-2.5 [&:not(:last-child)]:pb-2.5">
+          <span className={`flex h-6 min-w-[34px] shrink-0 items-center justify-center rounded-full px-1.5 text-[11.5px] font-extrabold ${row.severity === 'Critical' ? 'bg-rose-100 text-rose-600' : 'bg-amber-100 text-amber-700'}`}>−{row.points}</span>
+          <span className="min-w-0 flex-1 text-[12.5px] font-semibold leading-snug text-[#14132b]">{nameOf(row.section_a)} ↔ {nameOf(row.section_b)}
+            <span className="block text-[11.5px] font-normal text-[#5c5a74]">These should agree, but don’t.</span></span>
+        </li>)}
+      </ul>}
+    </div>
+    {unchecked > 0 && <p className="rounded-xl bg-amber-50 px-3 py-2 text-[12px] font-bold text-amber-800">{unchecked} {unchecked === 1 ? 'pair' : 'pairs'} could not be checked.</p>}
+    {sections.length > 0 && !sections.some(section => /abstract/i.test(section.name)) && <p className="rounded-xl bg-amber-50 px-3 py-2 text-[12px] font-bold text-amber-800">No Abstract found, so its pairs weren’t checked.</p>}
+  </>;
+}
+
+/** Published studies first, then related studies, then Resync's own rules, then cross-checks. */
 const rank = (row: LedgerRow) => row.result === 'outside_lists' || row.result === 'held' ? 3 : row.basis.kind !== 'literature' ? 2 : row.basis.strength === 'direct' ? 0 : 1;
 /** What the row says on the right. Every listed pairing is named by what really happened to it. */
 export const resultText = (row: LedgerRow) => row.result === 'problem' ? `−${row.points}` : row.result === 'aligned' ? 'Okay' : row.result === 'duplicate' ? 'Same issue' : row.result === 'not_evaluated' ? 'Could not check' : row.result === 'held' ? 'No points' : row.result === 'outside_lists' ? (row.reviewed === false ? 'Not reviewed' : 'Okay') : 'Not reviewed';
 
-/** Every pairing that counts toward the score is listed, the ones backed by a published source first. */
 const listed = (row: LedgerRow) => row.order !== null;   // every section is read against every other: all of them are listed, the ones a published source backs first
 
-/** The breakdown of the Overall Score: every pairing, the literature-backed ones first, each one opening to why it was compared,
- *  the source, the text read and what it cost. */
+/** The validated pairings behind the Overall Score, each one opening to why it was compared, the source, the text read and what
+ *  it cost. A problem from any other comparison is still shown above and in the full trace. */
 function LedgerPairs({ result, ledger, openOrder, setOpenOrder, onShowPassage }: {
   result: V7ScanResponse; ledger: LedgerRow[]; openOrder: number | null; setOpenOrder: (order: number | null) => void;
   onShowPassage?: (section: string, text: string, part: Placement) => void;
@@ -240,16 +304,14 @@ function LedgerPairs({ result, ledger, openOrder, setOpenOrder, onShowPassage }:
   const nameOf = (name: string) => titleCase(sectionDisplayName(name, sections));
   const pairOf = (order: number) => result.manuscript_flow.find(pair => pair.order === order);
   const rows = ledger.filter(listed).sort((a, b) => rank(a) - rank(b) || Number(b.result === 'problem') - Number(a.result === 'problem') || a.order - b.order);
-  const lost = ledger.reduce((sum, row) => sum + (row.result === 'problem' ? row.points : 0), 0);
-  return <section className="rounded-2xl border border-[#e3e1fa] bg-white">
+  const validated = rows.filter(row => kindOf(row, pairOf(row.order!)?.roles) === 'validated');
+  return <section>
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-2.5 rounded-2xl px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8]">
-      <span className="min-w-0 flex-1"><span className="block text-[13px] font-bold text-[#0b0f3d]">How the score was made</span>
-        <span className="block text-[11.5px] text-gray-500">{rows.length} pairings{lost > 0 ? ` · −${lost} points` : ' · no points lost'}</span></span>
+      <span className="min-w-0 flex-1 text-[13px] font-bold text-[#0b0f3d]">Pairing details</span>
       <svg className={`shrink-0 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
     </button>
     {open && <div className="border-t border-[#eeedfb] px-2 py-2">
-      {sections.length > 0 && !sections.some(section => /abstract/i.test(section.name)) && <p className="px-2 pb-2 text-[11.5px] text-gray-500">No Abstract found in your file.</p>}
-      <ul className="divide-y divide-[#f0effb]">{rows.map(row => {
+      <ul className="divide-y divide-[#f0effb]">{validated.map(row => {
         const isOpen = openOrder === row.order;
         const passages = pairOf(row.order)?.compared_passages;
         return <li key={row.order} data-pair-trace={row.order}>
@@ -259,7 +321,8 @@ function LedgerPairs({ result, ledger, openOrder, setOpenOrder, onShowPassage }:
           </button>
           {isOpen && <div className="space-y-2 px-2 pb-3 pt-1 text-[12.5px] leading-snug text-[#303746]">
             {row.why && <p><b className="text-[#0b0f3d]">Why:</b> {row.why}</p>}
-            <p><b className="text-[#0b0f3d]">Source:</b> {row.basis.sources.length ? row.basis.sources.join('; ') : row.result === 'outside_lists' || row.result === 'held' ? 'Read because every section is compared with every other. No listed source asks for it, so it takes no points.' : 'Resync design rule, awaiting expert validation'}</p>
+            {inSurvey(pairOf(row.order!)?.roles) && <p><b className="text-[#0b0f3d]">Survey:</b> Respondents in our preliminary survey flagged this pairing as one of the most common problems.</p>}
+            <p><b className="text-[#0b0f3d]">Source:</b> {row.basis.sources.length ? row.basis.sources.join('; ') : kindOf(row, pairOf(row.order!)?.roles) === 'cross' ? 'A Whole-Manuscript Cross-Check: the two quoted sentences are its evidence.' : 'Resync design rule, awaiting expert validation'}</p>
             {row.evidence.length > 0 && <div className="rounded-lg bg-rose-50 p-2.5">{row.evidence.map((quote, index) => <p key={index} className="font-serif text-[12px]">“{quote.quote}” <span className="font-sans text-[11px] text-gray-500">({nameOf(quote.section)})</span></p>)}
               <p className="mt-1 text-[11.5px] font-bold text-rose-700">{row.result === 'duplicate' ? 'The same sentence is already counted in another pairing, so no extra points.' : `${row.severity}: −${row.points} ${row.points === 1 ? 'point' : 'points'}`}</p></div>}
             {passages && (['section_a', 'section_b'] as const).map(side => <Fragment key={side}><Passage passage={passages[side]} label={side === 'section_a' ? 'First' : 'Second'}

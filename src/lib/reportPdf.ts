@@ -1,9 +1,11 @@
 // The downloadable report, drawn from the scan result with a fixed template: a real PDF, not a picture of the page.
 // Order: the score report first (score, how it was made, scores by section, findings, recommendations, citations), then the
 // manuscript text. Every page links to the Resync site, never the report itself.
+import { COVERAGE_NOTE, STATUS_LABEL, coverageCounts, coverageReport } from '../screens/results/coverage';
 import { jsPDF } from 'jspdf';
 import { withoutNeighbours, type DimensionBreakdown, type ManuscriptFlowPair, type V7ScanResponse } from '../services/v7Result';
-import { breakdownFor, deductionsOf, ledgerOf, rowResultText } from '../screens/results/ledger';
+import { breakdownFor, deductionsOf, inScore, ledgerOf, rowResultText, scoreNotes } from '../screens/results/ledger';
+import { levelName } from '../screens/results/level';
 import type { DocxBlock } from './docxStructure';
 import { clearPairs } from '../screens/results/clearPairs';
 import { plainText } from '../screens/results/helpers';
@@ -205,7 +207,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
   const date = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   const status = result.ai_synthesis?.review_status;
   const provisional = (status?.unreviewed ?? 0) > 0;
-  const noScore = hasNoScore(result, breakdown);   // nothing could be scored: 'No score', never a 0 that looks like a result
+  const noScore = ledger ? hasNoScore(result) : hasNoScore(result, breakdown);   // nothing could be scored: 'No score', never a 0 that looks like a result
 
   // ---------------------------------------------------------------- cover block
   fill(INDIGO); doc.rect(0, 0, W, 112, 'F');
@@ -227,7 +229,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
   doc.text(noScore ? '-' : String(overall), M + 52, y + 56, { align: 'center' });
   doc.setFontSize(9); doc.text('/ 100', M + 52, y + 70, { align: 'center' });
   doc.setFont('helvetica', 'bold'); doc.setFontSize(17); color(NAVY);
-  doc.text(noScore ? 'No score' : `${band} coherence`, M + 108, y + 36);
+  doc.text(noScore ? 'No score' : `${levelName(overall)} coherence`, M + 108, y + 36);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10); color(GREY);
   const cap = result.scoring?.score_cap;
   const version = scoringVersionNote(result).text;
@@ -248,7 +250,7 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
   if (ledger) {
     const coverage = result.scoring?.coverage;
     if (coverage) text(`${coverage.evaluated} of ${coverage.eligible} listed pairings were evaluated: ${coverage.aligned} aligned, ${coverage.problems} with a problem.`, { size: 9.5, gap: 3 });
-    for (const note of coverage?.notes ?? []) text(note, { size: 9.5, color: AMBER, gap: 2 });
+    for (const note of scoreNotes(result)) text(note, { size: 9.5, color: AMBER, gap: 2 });
     const lostRows = deductionsOf(ledger);
     if (lostRows.length) {
       text('Points taken off', { size: 10.5, bold: true, gap: 2 });
@@ -256,15 +258,8 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
     } else if (!noScore) text('No problem was found in the evaluated pairings, so no points were taken off.', { size: 9.5, gap: 2 });
     y += 4;
   }
-  text('Your paper is checked in cross-section pairs (your '
-    + 'objective against the Methodology, Results, Discussion and Conclusion, and other parts that must agree, such as the Methods '
-    + 'and the Results). '
-    + (ledger ? 'The score starts at 100. A small difference takes off 1 point; a mismatch takes off 5, a serious contradiction 15 '
-      + '(the 1 and 5 follow Freitag et al., 2021, for translation quality; 15 is Resync\'s own choice). A problem is charged once, even when it '
-      + 'fits more than one category, and a pairing that could not be evaluated is never counted as a problem. The four categories say why '
-      + 'two parts are compared; they are not scored. ' : '')
-    + 'A problem only counts when it quotes your paper word for word. Bands: 85 or more is Strong, '
-    + '70 to 84 is Solid, below 70 is Needs Revision.',
+  text((ledger ? 'The score starts at 100. Each confirmed problem takes points off: Critical 15, Moderate 5, Minor 1. These values are Resync\'s own choice, not yet validated by experts. ' : '')
+    + 'A problem counts only when it quotes your paper word for word. Levels: 100 is Perfect, 95 or more is Excellent, 90 or more is Strong, 70 to 89 is Solid, below 70 is Needs revision.',
     { size: 9.5, color: GREY, gap: 6 });
 
   // ---------------------------------------------------------------- scores by section
@@ -336,8 +331,10 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
     const severity = pair?.severity && pair.severity !== 'None' ? pair.severity : 'Issue';
     doc.setFont('helvetica', 'bold'); doc.setFontSize(10); color(severity === 'Minor' ? AMBER : RED);
     doc.text(`${severity}`, M, y + 10);
+    const counts = inScore(ledgerOf(result) ?? undefined, item.pair_order);
     color(NAVY); doc.text(trim(pdfSafe(`${item.section_a} <-> ${item.section_b}`), 70), M + 52, y + 10);
     y += 16;
+    if (!counts) text('Not confirmed and not counted in your score.', { size: 9, color: GREY, x: M + 52, gap: 1 });
     text(item.explanation_what, { size: 10, bold: true, x: M + 52, gap: 1 });
     text(item.explanation_why, { size: 9.5, color: GREY, x: M + 52, gap: 2 });
     for (const quote of item.evidence_quotes.slice(0, 2)) {
@@ -349,8 +346,12 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
   // ---------------------------------------------------------------- recommendations
   heading('Recommendations');
   if (!result.recommendations.length) text('No recommendations: nothing needs to change.', { size: 10, color: GREY, gap: 4 });
-  result.recommendations.forEach((rec, index) => {
+  // What the score counts comes first; the AI's other notes follow under their own warning.
+  const counted = (rec: { pair_order: number }) => inScore(ledgerOf(result) ?? undefined, rec.pair_order);
+  const listedAdvice = [...result.recommendations].sort((a, b) => Number(counted(b)) - Number(counted(a)));
+  listedAdvice.forEach((rec, index) => {
     need(80);
+    if (!counted(rec) && (index === 0 || counted(listedAdvice[index - 1]))) text('Other AI notes, not counted in your score. They were not confirmed and can be wrong: read both places before changing anything.', { size: 9.5, bold: true, color: GREY, gap: 6 });
     const sectionName = rec.section ?? rec.section_b;
     fill(rec.kind === 'add' ? GREEN : INDIGO); doc.roundedRect(M, y + 1, 34, 14, 4, 4, 'F');
     doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(255, 255, 255);
@@ -397,8 +398,16 @@ export function buildReportPdf(result: V7ScanResponse, title: string, citations:
     if (scoring?.formula) text(scoring.formula, { size: 8.5, color: GREY, gap: 6 });
 
     if (ledger) {
-      text('Every pairing and what became of it', { size: 11, bold: true, gap: 2 });
-      ledger.forEach(row => text(`${row.section_a} <-> ${row.section_b}: ${rowResultText(row)}. ${row.categories.length ? `Labelled ${row.categories.join(', ')}. ` : ''}${row.basis.kind === 'literature' ? `Basis: ${row.basis.sources.join('; ') || 'published source'}.` : 'Basis: Resync\'s own rule, awaiting expert validation.'}`, { size: 8.5, gap: 1 }));
+      const covered = coverageReport(result);
+      text('Coverage summary', { size: 11, bold: true, gap: 2 });
+      coverageCounts(covered).forEach(([label, count]) => text(`${label}: ${count}`, { size: 9.5, gap: 1 }));
+      text(COVERAGE_NOTE, { size: 8.5, color: GREY, gap: 2 });
+      if (covered.notChecked) text(`${covered.notChecked} comparisons could not be checked in this scan.`, { size: 8.5, gap: 2 });
+      text('Every section extracted and its audit status', { size: 11, bold: true, gap: 2 });
+      covered.sections.forEach(section => text(`${section.name}: ${STATUS_LABEL[section.status]}. ${section.note}`, { size: 8.5, gap: 1 }));
+      y += 4;
+      text('Every pairing and cross-check, and what became of it', { size: 11, bold: true, gap: 2 });
+      ledger.forEach(row => text(`${row.section_a} <-> ${row.section_b}: ${rowResultText(row)}. ${row.cross_check ? 'Whole-Manuscript Cross-Check. ' : ''}${row.categories.length ? `Labelled ${row.categories.join(', ')}. ` : ''}${row.basis.kind === 'literature' ? `Basis: ${row.basis.sources.join('; ') || 'published source'}.` : 'Basis: Resync\'s own rule, awaiting expert validation.'}`, { size: 8.5, gap: 1 }));
       y += 4;
     }
 

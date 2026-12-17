@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import type { DimensionBreakdown, LedgerRow } from '../../services/v7Result';
-import { ledgerCost } from './ledger';
+import { inScore, ledgerCost } from './ledger';
 import { clearPairs } from './clearPairs';
 import type { ManuscriptFlowPair } from '../../services/v7Result';
 import type { RecommendationCategory } from './categoryColors';
@@ -156,7 +156,9 @@ export function levelOf(pair: ManuscriptFlowPair, hasItems: boolean): CardLevel 
 }
 
 /** One pair with a real issue: why, the lines involved, and the suggested edits. Shared by the list and the dimension view. */
-export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManuscript, onShowPlacement, onShowPassage, revealId, showAll = false, selected = false, onSelect, alwaysOpen = false, sections = [], number, total, cost }: {
+export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManuscript, onShowPlacement, onShowPassage, revealId, showAll = false, selected = false, onSelect, alwaysOpen = false, sections = [], number, total, cost, evidence }: {
+  /** The sentences the score's ledger quotes for this pair. */
+  evidence?: { section: string; quote: string }[];
   pair: ManuscriptFlowPair;
   /** Its place in "To fix", which runs in the order the problems come in the paper ("2 of 5"). */
   number?: number;
@@ -196,17 +198,37 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
   // Only what a student needs: the problem, one line on what exactly is wrong, and how serious it is (2026-11-30: the chips,
   // point costs and "X says" lines repeated the same thing several times).
   const foundBy = severity === 'Suggestion' ? undefined : items.map(item => item.foundBy).find(Boolean);
+  // Design "Report tabs": how serious it is and what fixing it gives back, the problem, then the sentence it was found in.
+  const pill = 'inline-flex h-[26px] items-center rounded-full px-3 text-[11.5px] font-extrabold';
+  const tone = { Critical: 'bg-rose-50 text-rose-600', Moderate: 'bg-amber-50 text-amber-700', Minor: 'bg-amber-50 text-amber-700', Suggestion: 'bg-sky-50 text-sky-700' }[severity];
+  const back = /^−(\d+) points?$/.exec(cost ?? '')?.[1];
+  const found = evidence?.[0] ?? (items[0]?.quote && items[0]?.section ? { quote: items[0].quote, section: items[0].section } : undefined);
   const head = <>
-    <p className={`text-[11px] font-bold ${tag.cls}`}>{number != null && total != null && <span className="mr-1.5 text-gray-500">{number} of {total} ·</span>}{tag.text}</p>
-    <h3 className="text-lg font-extrabold leading-snug text-[#0b0f3d]">{title}</h3>
-    <p className="text-sm leading-snug text-[#4b5275]">{why}</p>
-    {cost && <p className="text-[12px] font-bold leading-snug text-amber-800">Cost: {cost}</p>}
+    <div className="flex items-center justify-between gap-2">
+      <span className={`${pill} ${tone} uppercase`}>{severity === 'Suggestion' ? tag.text : level.label}{back ? ` · −${back} pts` : ''}</span>
+      {back ? <span className={`${pill} bg-emerald-50 text-emerald-700`}>+{back} pts when fixed</span> : null}
+    </div>
+    {number != null && total != null && <p className="text-[11px] font-bold text-gray-500">{number} of {total} ·</p>}
+    <h3 className="text-[16.5px] font-extrabold leading-snug text-[#0b0f3d]">{title}</h3>
+    <p className="text-[13px] leading-relaxed text-[#5c5a74]">{why}</p>
+    {cost && !back && <p className="text-[12px] font-bold leading-snug text-amber-800">Cost: {cost}</p>}
+    {found && <div>
+      <p className={`text-[11px] font-extrabold uppercase tracking-wide ${severity === 'Critical' ? 'text-rose-600' : 'text-amber-700'}`}>Found in {nameOf(found.section)}</p>
+      <p className={`mt-1.5 rounded-2xl px-3 py-2.5 font-serif text-[13px] leading-relaxed text-[#3c3a66] ${severity === 'Critical' ? 'bg-rose-50' : 'bg-amber-50'}`}>“{clip(found.quote, 200)}”</p>
+    </div>}
     {foundBy && <p className="text-[11.5px] leading-snug text-gray-500"><span className="font-semibold text-gray-600">Found by:</span> {foundBy.split(':')[0].replace(/\s*\(fixed rule\)$/, '')}{/\(fixed rule\)$/.test(foundBy) ? ' · fixed rule' : ''}</p>}
     {/* The same pair can also be a weak link, which loses points in other areas: say so here, so every point the pair lost is
         explained on its one card (audit 2026-12-02: a Minor card left its −3 Logical Support weak link unexplained). */}
     {severity !== 'Suggestion' && weakAreas(pair).length > 0 && <p className="text-[11.5px] leading-snug text-sky-700"><span className="font-semibold">Also a weak link:</span> {weakAreas(pair).join(', ')}. Add a sentence that connects them{adds.length ? ' (below).' : '.'}</p>}
   </>;
-  const frame = `space-y-3 rounded-2xl border bg-white p-4 ${!!onSelect && selected ? 'border-[#2b25c8] shadow-[0_0_0_3px_rgba(43,37,200,.14)]' : 'border-[#e3e1fa] shadow-[0_1px_3px_rgba(26,31,204,.06)]'}`;
+  // Both places the finding is about: the sentence quoted from each section, or the section itself when none was quoted.
+  const quoted = [...(evidence ?? []), ...(pair.explanation?.highlighted_inconsistencies ?? []), ...items.flatMap(item => [
+    ...(item.section && item.quote && item.kind !== 'add' ? [{ section: item.section, quote: item.quote }] : []),
+    ...(item.evidence ? [{ section: item.evidence.section, quote: item.evidence.text }] : [])])];
+  const places = severity === 'Suggestion' ? [] : [...new Set([pair.section_a, pair.section_b])].map(section => ({ section, quote: quoted.find(entry => entry.section === section && entry.quote)?.quote ?? undefined }));
+  const fixOpen = showAll || selected || items.some(item => item.id === revealId);
+  const stripe = severity === 'Critical' ? 'border-t-rose-600' : severity === 'Suggestion' ? 'border-t-sky-500' : 'border-t-amber-600';
+  const frame = `space-y-3 rounded-[20px] border border-t-[3px] ${stripe} bg-white p-4 ${!!onSelect && selected ? 'border-[#2b25c8] shadow-[0_0_0_3px_rgba(43,37,200,.14)]' : 'border-[#e3e1fa] shadow-[0_1px_3px_rgba(26,31,204,.06)]'}`;
   if (collapsible && !selected) {
     return <section data-pair-order={pair.order} aria-label={`${pair.section_a} and ${pair.section_b}`} className={`${frame} cursor-pointer transition hover:-translate-y-px hover:border-[#b9b6f2]`}>
       <div role="button" tabIndex={0} aria-expanded="false" onClick={onSelect} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect?.(); } }} className="space-y-3 outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2b25c8]">
@@ -217,8 +239,13 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
   }
   return <section data-pair-order={pair.order} aria-label={`${pair.section_a} and ${pair.section_b}`} className={frame}>
     {head}
-    <div className="space-y-3 border-t border-[#eeedfb] pt-3">
-    {items.length > 0 && <div>
+    <div className="space-y-2">
+    {onShowPassage && places.length > 0 && <div className="grid grid-cols-2 gap-2 print:hidden">{places.map(place => <button key={place.section} type="button"
+      onClick={() => place.quote ? onShowPassage(place.section, place.quote) : onShowPlacement?.(place.section, 'start')}
+      className={`${outlineButton} justify-center text-center`}>Show me where: {nameOf(place.section)}{place.quote ? '' : ' (start)'}</button>)}</div>}
+    {items.length > 0 && <details open={fixOpen} className="group">
+      <summary className="flex h-[38px] cursor-pointer list-none items-center justify-center gap-1.5 rounded-xl bg-[#eef1f9] text-[12.5px] font-extrabold text-[#34468f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8] [&::-webkit-details-marker]:hidden">How to fix<span aria-hidden="true" className="transition-transform group-open:rotate-180">▾</span></summary>
+      <div className="mt-3 border-t border-[#eeedfb] pt-3">
       <ol className="space-y-4">
         {items.map((item, index) => {
           const sentence = plainText(item.revision);
@@ -238,19 +265,20 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
                   {item.quote ? <p className="rounded-lg bg-[#f6f7fb] px-3 py-2 font-serif text-[13px] text-gray-700">“{clip(item.quote, 200)}”</p> : null}
                   <p className="text-[12px] font-bold text-[#0b0f3d]">Fix:</p>
                   <p className="rounded-lg border-l-4 border-amber-500 bg-amber-50 px-3 py-2.5 text-[13.5px] leading-relaxed text-[#4a3407]">{sentence}</p>
-                  {(linkedIds.has(`${pair.order}:${item.id}`) || (onShowPlacement && item.section)) && <button type="button" onClick={() => linkedIds.has(`${pair.order}:${item.id}`) ? onShowInManuscript(item.id) : onShowPlacement?.(item.section!, 'start')} className={outlineButton}>Show me where</button>}
+                  {!onShowPassage && (linkedIds.has(`${pair.order}:${item.id}`) || (onShowPlacement && item.section)) && <button type="button" onClick={() => linkedIds.has(`${pair.order}:${item.id}`) ? onShowInManuscript(item.id) : onShowPlacement?.(item.section!, 'start')} className={outlineButton}>Show me where</button>}
                 </>
               : <>
                   <p className="text-[12px] font-bold text-[#0b0f3d]">{item.section ? <>In {nameOf(item.section)}, change:</> : 'Change:'}</p>
                   {item.quote ? <p className="rounded-lg bg-[#f6f7fb] px-3 py-2 font-serif text-[13px] text-gray-700">“{clip(item.quote, 200)}”</p> : null}
                   <p className="text-[12px] font-bold text-[#0b0f3d]">To:</p>
                   <p className="rounded-lg border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2.5 font-serif text-[14px] leading-relaxed text-[#0b3d1f]">{sentence}</p>
-                  {(linkedIds.has(`${pair.order}:${item.id}`) || (onShowPlacement && item.section)) && <button type="button" onClick={() => linkedIds.has(`${pair.order}:${item.id}`) ? onShowInManuscript(item.id) : onShowPlacement?.(item.section!, 'start')} className={outlineButton}>Show me where</button>}
+                  {!onShowPassage && (linkedIds.has(`${pair.order}:${item.id}`) || (onShowPlacement && item.section)) && <button type="button" onClick={() => linkedIds.has(`${pair.order}:${item.id}`) ? onShowInManuscript(item.id) : onShowPlacement?.(item.section!, 'start')} className={outlineButton}>Show me where</button>}
                 </>}
           </li>;
         })}
       </ol>
-    </div>}
+      </div>
+    </details>}
     </div>
   </section>;
 }
@@ -308,14 +336,16 @@ export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscrip
   const skipped = unjudged.filter(pair => pair.not_selected);
 
   // Missing links with no sentence are placed among the cards by where they are in the paper too, and every card is numbered.
-  const ordered: ({ kind: 'card'; row: typeof rows[number] } | { kind: 'link'; pair: ManuscriptFlowPair })[] = [
+  const everything: ({ kind: 'card'; row: typeof rows[number] } | { kind: 'link'; pair: ManuscriptFlowPair })[] = [
     ...rows.map(row => ({ kind: 'card' as const, row, at: row.position })),
     ...linksWithoutAdvice.map(pair => ({ kind: 'link' as const, pair, at: manuscriptPosition(pair, [], sections) })),
   ].sort((a, b) => mode === 'issues' ? a.at - b.at : 0);
+  const orderOf = (entry: typeof everything[number]) => entry.kind === 'card' ? entry.row.pair.order : entry.pair.order;
+  const ordered = everything.filter(entry => mode !== 'issues' || inScore(ledger, orderOf(entry)));
+  const unconfirmed = mode === 'issues' ? everything.filter(entry => !inScore(ledger, orderOf(entry))) : [];
   const total = ordered.length;
   const costOf = (pair: ManuscriptFlowPair) => ledger ? ledgerCost(ledger, pair.order) : costText(pairCosts(pair, pairs, scoreBreakdown));
-  return <div className="space-y-3">
-    {ordered.map((entry, index) => entry.kind === 'link'
+  const renderEntry = (entry: typeof everything[number], index: number, total: number) => entry.kind === 'link'
       ? <Fragment key={`link-${entry.pair.order}`}><MissingLinkCard pair={entry.pair} sections={sections} onShowPlacement={onShowPlacement} cost={costOf(entry.pair)}
           number={mode === 'issues' && total > 1 ? index + 1 : undefined} total={mode === 'issues' && total > 1 ? total : undefined} /></Fragment>
       : (({ pair, pairItems, severity }) => {
@@ -331,10 +361,17 @@ export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscrip
           {falseAlarm && <p className="mt-0.5 flex items-start gap-1.5 text-xs font-semibold text-emerald-700"><svg aria-hidden="true" viewBox="0 0 20 20" className="mt-px size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="10" cy="10" r="8" /><path d="M6.5 10.3l2.4 2.4 4.6-5" /></svg><span>Reviewed by the AI: no issue found. No action needed.</span></p>}
         </div>;
       }
-      return <Fragment key={pair.order}><PairIssueCard sections={sections} pair={pair} items={pairItems} severity={severity} cost={costOf(pair)} linkedIds={linkedIds} onShowInManuscript={id => onShowInManuscript(id, pair.order)} onShowPlacement={onShowPlacement} onShowPassage={onShowPassage} revealId={revealId} showAll={showAll}
+      return <Fragment key={pair.order}><PairIssueCard sections={sections} pair={pair} items={pairItems} severity={severity} cost={costOf(pair)} evidence={ledger?.find(row => row.order === pair.order)?.evidence} linkedIds={linkedIds} onShowInManuscript={id => onShowInManuscript(id, pair.order)} onShowPlacement={onShowPlacement} onShowPassage={onShowPassage} revealId={revealId} showAll={showAll}
         selected={selectedOrder === pair.order} onSelect={onSelect && (() => onSelect(pair.order))} alwaysOpen
         number={mode === 'issues' && total > 1 ? index + 1 : undefined} total={mode === 'issues' && total > 1 ? total : undefined} /></Fragment>;
-    })(entry.row))}
+    })(entry.row);
+  return <div className="space-y-3">
+    {ordered.map((entry, index) => renderEntry(entry, index, total))}
+    {unconfirmed.length > 0 && <details open={unconfirmed.some(entry => orderOf(entry) === selectedOrder) || undefined} className="rounded-2xl border border-gray-200 bg-gray-50 p-3">
+      <summary className="cursor-pointer text-[13px] font-bold text-gray-700">{unconfirmed.length} other AI {unconfirmed.length === 1 ? 'note' : 'notes'} · not counted in your score</summary>
+      <p className="mt-2 text-xs text-gray-600">These were not confirmed and can be wrong. Read both places before you change anything.</p>
+      <div className="mt-3 space-y-3">{unconfirmed.map(entry => renderEntry(entry, 0, 0))}</div>
+    </details>}
     {mode === 'clear' && classified.small.length > 0 && <SmallIssues small={classified.small} sections={sections} title="Small issues that cost points" />}
     {mode === 'issues' && !rows.length && !linksWithoutAdvice.length && classified.small.length > 0 && <SmallIssues small={classified.small} sections={sections} limit={3} title="No recommendations. The weakest connections that cost points:" />}
     {mode === 'issues' && unreviewed.length > 0 && <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
@@ -348,6 +385,6 @@ export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscrip
       <p className="mt-2 text-xs text-gray-600">A scan reviews a limited number of pairs, so these are not confirmed as fine or as wrong.</p>
       <ul className="mt-2 space-y-1 text-xs text-gray-600">{skipped.map(pair => <li key={pair.order}>{sectionDisplayName(pair.section_a, sections)} ↔ {sectionDisplayName(pair.section_b, sections)}</li>)}</ul>
     </details>}
-    {!rows.length && !linksWithoutAdvice.length && !classified.small.length && !(mode === 'issues' && unjudged.length > 0) && <p className="text-sm text-gray-500">{mode === 'issues' ? 'No recommendations to show.' : 'Nothing here yet.'}</p>}
+    {!everything.length && !classified.small.length && !(mode === 'issues' && unjudged.length > 0) && <p className="text-sm text-gray-500">{mode === 'issues' ? 'No recommendations to show.' : 'Nothing here yet.'}</p>}
   </div>;
 }
