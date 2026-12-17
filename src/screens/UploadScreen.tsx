@@ -9,6 +9,7 @@ import { executeManuscriptScan, ScanLimitError, getCreditBalance, getManuscriptO
 import './upload-motion.css';
 import './upload-flow.css';
 import { UploadTour, uploadTourSeen } from './UploadTour';
+import { useDragSelect } from './useDragSelect';
 import { previewParagraphs } from '../lib/previewParagraphs';
 import { DocxPreview } from '../components/DocxPreview';
 import { ProblemDialog } from './ProblemDialog';
@@ -196,6 +197,8 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
   const [viewingTemplate, setViewingTemplate] = useState<'current' | 'saved' | null>(null);
   const [templateNotification, setTemplateNotification] = useState<string | null>(null);
   const templateToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Dragging the mouse across headings selects them; Delete removes them and Escape lets them go.
+  const dragSelect = useDragSelect(picked, keys => { setPickChapter(null); setPicked(keys); });
   const templateToc = buildTemplateToc(templateChapters);
   // The template's headings as one value, so the manuscript is checked again when they change.
   const templateKey = templateToc ? JSON.stringify(templateToc) : "";
@@ -564,6 +567,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
   }
 
   function handleRemoveSection(cIdx: number, sIdx: number) {
+    setPicked(new Set());   // the positions shift, so an old selection would point at other headings
     setTemplateChapters(prev => prev.map((ch, i) => i === cIdx ? { ...ch, sections: ch.sections.filter((_, si) => si !== sIdx) } : ch));
   }
 
@@ -600,6 +604,18 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
   function handleUpdateSection(cIdx: number, sIdx: number, val: string) {
     setTemplateChapters(prev => prev.map((ch, i) => i === cIdx ? { ...ch, sections: ch.sections.map((s, si) => si === sIdx ? val : s) } : ch));
   }
+
+  const dragged = pickChapter === null ? picked.size : 0;
+  useEffect(() => {
+    if (step !== 1 || !dragged) return;
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.target as HTMLElement).closest?.('input, textarea, select')) return;
+      if (event.key === 'Escape') setPicked(new Set());
+      else if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); handleRemovePicked(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   const stepMeta = [
     { n: 1, title: "1. Chapter Template (Optional)", sub: "Attach, edit or use saved headings" },
@@ -696,7 +712,8 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
 
             <div className="uf-grid">
               <div className="uf-col">
-                <div className="uf-template-scroll">
+                {hasChapters && <p className="m-0 text-[12px] text-gray-500">Tip: drag your mouse across headings to select several, then press Delete.</p>}
+                <div className="uf-template-scroll" onMouseDown={dragSelect.onMouseDown}>
                 {/* A paper is already uploaded (the person came back from Step 3): what its kept sections cannot compare yet. */}
                 {hasChapters && <AreaWarning gaps={gaps} recommended={recommended} onAdd={addToTemplate} />}
                 {templateChapters.map((ch, cIdx) => (
@@ -739,7 +756,8 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                         return (
                           <div
                             key={sIdx}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium bg-gray-50/80 border-gray-200 text-gray-800 transition-colors hover:bg-gray-100/80"
+                            data-select={`${cIdx}:${sIdx}`}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors ${picked.has(`${cIdx}:${sIdx}`) ? 'bg-indigo-100 border-[#2b25c8] text-[#1a1670]' : 'bg-gray-50/80 border-gray-200 text-gray-800 hover:bg-gray-100/80'}`}
                           >
                             {pickChapter === cIdx && <input type="checkbox" checked={picked.has(`${cIdx}:${sIdx}`)} onChange={() => togglePicked(`${cIdx}:${sIdx}`)} aria-label={`Select ${sec}`} />}
                             {isEditing ? (
@@ -846,6 +864,14 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                   file={savedTemplateFile} onClose={() => setViewingTemplate(null)} />}
 
                 </div>
+
+                {dragged > 0 && <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-[#dad8f2] bg-[#f6f5ff] px-4 py-2">
+                  <b className="mr-auto text-[13px] text-[#0b0a2e]">{dragged} {dragged === 1 ? 'section' : 'sections'} selected</b>
+                  <button type="button" onClick={handleRemovePicked} className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-700">Delete selected</button>
+                  <button type="button" onClick={() => setPicked(new Set())} className="text-xs font-semibold text-gray-500 hover:text-gray-800">Cancel</button>
+                </div>}
+                {dragSelect.box && <div aria-hidden="true" className="pointer-events-none fixed z-50 rounded border border-[#2b25c8] bg-[#2b25c8]/10"
+                  style={{ left: dragSelect.box.left, top: dragSelect.box.top, width: dragSelect.box.right - dragSelect.box.left, height: dragSelect.box.bottom - dragSelect.box.top }} />}
 
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
                   <button type="button" onClick={() => { handleResetTemplate(); setStep(2); }} className="uf-btn is-ghost is-lg" style={{ padding: "0 26px" }}>Skip, use detected headings</button>
