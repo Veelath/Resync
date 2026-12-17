@@ -1,4 +1,4 @@
-import { ArrowRight, Download, FileText, Link2, MessageSquare, PanelsTopLeft, ScanSearch, Sparkles, Upload } from 'lucide-react';
+import { ArrowRight, Download, FileText, PanelsTopLeft, ScanSearch, Upload } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import type { Screen } from '../../lib/appTypes';
 import './dashboard-design.css';
@@ -34,7 +34,6 @@ export function DashboardHome({ onNavigate, session, greeting, scanRunning = fal
         <div className="phase2-hero-copy">
           <span className="phase2-greeting"><i />{greeting}, {firstName}</span>
           <h1>Your manuscript,<br /><span>checked end-to-end.</span></h1>
-          <p>Run a holistic manuscript analysis, check citations, and see the AI-text indicator in one report.</p>
           <div className="phase2-actions">
             {scanRunning && onViewProgress
               ? <button className="phase2-primary" onClick={onViewProgress} title="One scan at a time: wait for the running scan to finish"><Upload size={19} aria-hidden="true" />Scan in progress</button>
@@ -53,12 +52,6 @@ export function DashboardHome({ onNavigate, session, greeting, scanRunning = fal
           <span className="phase2-finding phase2-finding-two"><i />Citation not accessible</span>
           <span className="phase2-finding phase2-finding-three"><i />AI recommendation</span>
         </div>
-      </div>
-      <div className="phase2-strip">
-        <span><Link2 size={17} />Holistic manuscript analysis</span>
-        <span><MessageSquare size={17} />Citation accessibility checks</span>
-        <span><Sparkles size={17} />AI-text indicator</span>
-        <strong><FileText size={17} />Word (.docx) &amp; Google Docs</strong>
       </div>
     </div></section>
     <main className="phase2-process">

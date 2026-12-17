@@ -35,10 +35,6 @@ export function ProcessingScreen({ onNavigate, outcome, startedAt, words, sendin
   useEffect(() => { window.addEventListener('resize', fit); return () => window.removeEventListener('resize', fit); }, []);
 
   const line = resyLine(now - startedAt, progress, sending, paused);
-  const resy = <>
-    <ResyMascot width={120} score={paused ? 0 : undefined} />
-    <p key={line} className="processing-screen__bubble" role={paused ? 'status' : undefined}>{line}</p>
-  </>;
 
   return <main className="processing-screen">
     <div className="processing-screen__texture" aria-hidden="true" /><div className="processing-screen__glow" aria-hidden="true" />
@@ -52,7 +48,6 @@ export function ProcessingScreen({ onNavigate, outcome, startedAt, words, sendin
       </div>
       {outcome?.kind === 'failed' ? <section className="processing-screen__card" role="alert"><h1>{failureTitle(outcome.failureKind)}</h1><p>{outcome.message}</p><button type="button" className="processing-screen__leave" style={{background: '#1a1fcc', color: 'white'}} onClick={() => onNavigate('upload')}>Start again</button></section> : <>
         <h1>{sending ? 'Sending your manuscript' : 'Analyzing your manuscript'}</h1>
-        {!outcome && <div className="processing-screen__resy">{resy}</div>}
         {info && <section className="processing-screen__card" role="status"><p>{info}</p>{outcome && <button type="button" className="processing-screen__leave" style={{background: '#1a1fcc', color: 'white'}} onClick={() => onNavigate('upload')}>Start again</button>}</section>}
         {!outcome && <section className="processing-screen__card" aria-label="Scan progress">
           <div className="processing-screen__progress-heading"><span className="processing-screen__progress-label"><i aria-hidden="true" />{active.label}…</span><span className="processing-screen__percent" aria-hidden="true">{progress}%</span></div>
@@ -64,10 +59,11 @@ export function ProcessingScreen({ onNavigate, outcome, startedAt, words, sendin
         {alerts === 'default' && <button type="button" className="processing-screen__link" onClick={() => { void askForDesktopAlerts().then(setAlerts); }}>Turn on computer notifications, so you hear about it even in another app</button>}</>}
       </>}
     </div>
-    {/* On a wide screen Resy walks around the page while it talks; a narrow one keeps it still under the title. */}
+    {/* Resy walks around the page while it talks. */}
     {!outcome && <div className={`processing-screen__walker ${paused || sending ? 'is-still' : ''}`}>
       <span className="processing-screen__trail" aria-hidden="true"><i /><i /><i /></span>
-      {resy}
+      <ResyMascot width={120} score={paused ? 0 : undefined} />
+      <p key={line} className="processing-screen__bubble" role={paused ? 'status' : undefined}>{line}</p>
     </div>}
   </main>;
 }
