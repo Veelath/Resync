@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { resultReturnFor } from '../../lib/payReturn';
 import './checkout.css';
 import { cancelCheckout, createCheckout, getCheckout, payCheckout } from '../../services/api';
 import { Logo, LOGO_HEADER_CLASS } from '../../components/AppPrimitives';
@@ -46,8 +47,10 @@ function CheckoutShell({ timer, children }: { timer?: string; children: ReactNod
 }
 
 function BackLinks({ onNavigate, app, kind, sessionId }: { onNavigate: Navigate; app: boolean; kind: 'return' | 'cancelled'; sessionId: string }) {
+  const resultId = resultReturnFor(sessionId);   // set when the buy window was opened from a report
   return (
     <div className="pay-actions">
+      {resultId && <button type="button" className="pay-button" onClick={() => onNavigate('results', false, resultId)}>Back to the result screen</button>}
       <button type="button" className="pay-button is-ghost" onClick={() => onNavigate('dashboard')}>Back to dashboard</button>
       {app && <a className="pay-button is-ghost" href={appLink(kind, sessionId)}>Back to the app</a>}
     </div>

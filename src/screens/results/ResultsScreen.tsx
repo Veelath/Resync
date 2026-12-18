@@ -448,7 +448,7 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
     }} />}
     {placementMessage && <div role="status" className="fixed bottom-4 right-4 z-50 max-w-sm rounded-xl bg-[#0b0f3d] px-5 py-3 text-sm font-semibold text-white shadow-lg print:hidden">{placementMessage}</div>}
     {traceFor !== undefined && <TraceDrawer result={result} breakdown={breakdown} pairOrder={traceFor} onPair={order => setTraceFor(order)} onClose={() => setTraceFor(undefined)} />}
-    {buyCredits && <ResultsCheckout onNavigate={onNavigate} onClose={() => setBuyCredits(false)} />}
+    {buyCredits && <ResultsCheckout resultId={result?.analysis_run_id} onNavigate={onNavigate} onClose={() => setBuyCredits(false)} />}
     <main className="mx-auto flex w-full max-w-[1480px] flex-col gap-5 px-4 pb-12 sm:px-6 lg:min-h-0 lg:max-w-none lg:flex-1 lg:flex-row lg:items-stretch lg:gap-px lg:bg-[#dfe5f5] lg:px-0 lg:pb-0 print:hidden">
       <div ref={manuscriptScroll} tabIndex={0} aria-label="Manuscript" className="results-scroll manuscript-scroll order-2 min-w-0 flex-1 rounded-2xl bg-white shadow-[0_10px_35px_#0b0f3d08] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#1a1fcc] lg:order-1 lg:rounded-none lg:shadow-none lg:overflow-y-auto print:overflow-visible print:shadow-none">
         <div className={wordFile ? 'w-full px-2 py-3 sm:px-4' : 'mx-auto w-full max-w-[74ch] px-5 py-7 sm:px-8 sm:py-9 lg:px-10'}>
