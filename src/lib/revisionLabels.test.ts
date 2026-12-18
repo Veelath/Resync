@@ -54,3 +54,26 @@ test('a rescan sends the earlier problems as sections, grades and sentence hashe
   assert.equal(previousFindings('u2', storage), undefined);                       // another user's browser data is never used
   assert.equal(previousFindings('u1', storage, Date.now() + 31 * 86_400_000), undefined);   // an old report is not used
 });
+
+test('a problem one report missed is still sent from an earlier report of the same browser, once, at its highest grade (2026-12-18)', () => {
+  const a = row('methodology', 'results', ['The sample was 292 students.'], 'Critical');
+  const b = row('results', 'conclusion', ['The relationship was significant (p = 0.088).'], 'Moderate');
+  const first = report('r1', 80, [a, b]);
+  first.manuscript_sections = [{ name: 'methodology', text: 'The sample was 292 students.' }, { name: 'results', text: 'The relationship was significant (p = 0.088).' }] as never;
+  const second = report('r2', 90, [row('results', 'conclusion', ['The relationship was significant (p = 0.088).'], 'Minor')]);   // the AI missed one and graded the other lower
+  second.manuscript_sections = first.manuscript_sections;
+  const storage = memory();
+  registerReport('u1', first, storage);
+  registerReport('u1', second, storage);
+  registerReport('u1', second, storage);                                          // reopening a report does not duplicate it
+  const sent = previousFindings('u1', storage)!;
+  assert.equal(sent.length, 2);                                                   // both problems, though the newest report listed one
+  assert.equal(sent.find(item => item.label.includes('results'))?.severity, 'Moderate');   // the highest grade of the two reports
+});
+
+test('a browser that kept only the earlier layout (current and previous) is still read', () => {
+  const storage = memory();
+  const snapshot = snapshotOf(report('r1', 95, [android]))!;
+  storage.setItem('resync.lastScan.u1', JSON.stringify({ version: 1, current: snapshot, previous: null }));
+  assert.equal(previousFindings('u1', storage)?.length, 1);
+});

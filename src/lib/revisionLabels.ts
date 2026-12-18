@@ -1,4 +1,4 @@
-// What the student's own browser keeps of the last report, so a rescan can keep the problems whose sentences were not edited.
+// What the student's own browser keeps of the last few reports, so a rescan can keep the problems whose sentences were not edited.
 // Resync keeps no earlier report (Terms and Privacy Policy), so nothing is sent or stored on a server. The browser keeps only a short
 // list for the person's own next scan: which two sections each problem was between, how many points it cost and a hash of each quoted
 // sentence, never the text of the paper. The score of a report always comes from its own text; this only puts words on the change.
@@ -52,14 +52,17 @@ export function snapshotOf(result: V7ScanResponse): Snapshot | null {
     overall: result.overall_coherence_score, problems: problemsOf(result) };
 }
 
-// ---- the person's own browser: the last two scored reports of each signed-in user ------------------------------------------------
-interface Store { version: 1; current: Snapshot; previous: Snapshot | null }
+// ---- the person's own browser: the last few scored reports of each signed-in user ---------------------------------------------------
+const KEEP_REPORTS = 6;   // design choice: enough to cover a few rescans of one paper
+interface Store { version: 2; history: Snapshot[] }   // newest first
 const storageKey = (userId: string) => `resync.lastScan.${userId}`;
 
 function read(userId: string, storage: Pick<Storage, 'getItem'> | undefined): Store | null {
   try {
     const parsed = JSON.parse(storage?.getItem(storageKey(userId)) ?? 'null');
-    return parsed && parsed.version === 1 && parsed.current && Array.isArray(parsed.current.problems) ? parsed as Store : null;
+    if (parsed?.version === 2 && Array.isArray(parsed.history)) return parsed as Store;
+    if (parsed?.version === 1 && parsed.current) return { version: 2, history: [parsed.current, parsed.previous].filter(Boolean) };   // the earlier layout
+    return null;
   } catch { return null; }
 }
 
@@ -67,20 +70,35 @@ function read(userId: string, storage: Pick<Storage, 'getItem'> | undefined): St
 export function registerReport(userId: string, result: V7ScanResponse, storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = globalThis.localStorage): void {
   const snapshot = snapshotOf(result);
   if (!snapshot || !userId) return;
-  try { storage?.setItem(storageKey(userId), JSON.stringify({ version: 1, current: snapshot, previous: null } satisfies Store)); } catch { /* storage is full or switched off: nothing is kept for the next scan */ }
+  const earlier = (read(userId, storage)?.history ?? []).filter(item => item.runId !== snapshot.runId);
+  const store: Store = { version: 2, history: [snapshot, ...earlier].slice(0, KEEP_REPORTS) };
+  try { storage?.setItem(storageKey(userId), JSON.stringify(store)); } catch { /* storage is full or switched off: nothing is kept for the next scan */ }
 }
 
+const RANK: Record<string, number> = { Critical: 3, Moderate: 2, Minor: 1 };
+
 /**
- * What a rescan sends with the scan request: the problems of the report this browser opened last (within KEEP_DAYS), as sections, grades
- * and sentence hashes only. The server keeps the ones whose sentences are still, word for word, in the paper and uses the list for that
- * scan only. Nothing is sent when there is no recent report.
+ * What a rescan sends with the scan request: the problems of the reports this browser opened in the last KEEP_DAYS, as sections, grades
+ * and sentence hashes only. A problem one report happened to miss is still in an earlier one, so the list is the union of all of them
+ * (the same problem once, at its highest grade). The server keeps only the ones whose sentences are still, word for word, in the paper
+ * and uses the list for that scan only, so a problem whose sentence was edited, or one from another paper, falls away there.
+ * Nothing is sent when there is no recent report.
  */
 export function previousFindings(userId: string, storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage, now = Date.now()):
   { severity: string; part: string; label: string; anchors: { section: string; hash: string }[] }[] | undefined {
   const store = userId ? read(userId, storage) : null;
-  if (!store || now - store.current.savedAt > KEEP_DAYS * 86_400_000) return undefined;
-  const list = store.current.problems.filter(problem => Array.isArray(problem.anchors) && problem.anchors.length)
-    .map(problem => ({ severity: problem.severity, part: problem.part ?? '', label: problem.label, anchors: problem.anchors }));
+  if (!store) return undefined;
+  const union = new Map<string, SavedProblem>();
+  for (const snapshot of store.history) {
+    if (now - snapshot.savedAt > KEEP_DAYS * 86_400_000) continue;
+    for (const problem of snapshot.problems) {
+      if (!Array.isArray(problem.anchors) || !problem.anchors.length) continue;
+      const key = problem.anchors.map(anchor => anchor.hash).sort().join('|');
+      const known = union.get(key);
+      if (!known || (RANK[problem.severity] ?? 0) > (RANK[known.severity] ?? 0)) union.set(key, problem);
+    }
+  }
+  const list = [...union.values()].map(problem => ({ severity: problem.severity, part: problem.part ?? '', label: problem.label, anchors: problem.anchors }));
   return list.length ? list : undefined;
 }
 
