@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import type { DimensionBreakdown, LedgerRow } from '../../services/v7Result';
 import { inScore, ledgerCost } from './ledger';
 import { clearPairs } from './clearPairs';
@@ -20,6 +20,8 @@ export interface RecommendationItem {
   kind?: 'edit' | 'add' | 'note';
   /** Where the finding came from (a fixed rule, or the AI review), shown on the card. */
   foundBy?: string;
+  /** Why the replacement settles the problem; shown apart from the text to copy. */
+  reason?: string;
   placement?: 'start' | 'end';
   /** For a sentence to add: the existing sentence it goes right after (end) or right before (start). */
   anchor?: string;
@@ -149,6 +151,20 @@ function MissingLinkCard({ pair, sections, onShowPlacement, number, total, cost 
   </section>;
 }
 
+/** Puts the replacement text, and only that text, on the clipboard. */
+async function copyText(text: string): Promise<void> {
+  try { await navigator.clipboard.writeText(text); return; } catch { /* no clipboard permission: use the older way */ }
+  const area = document.createElement('textarea');
+  area.value = text; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.opacity = '0';
+  document.body.appendChild(area); area.select();
+  try { document.execCommand('copy'); } finally { document.body.removeChild(area); }
+}
+
+function CopyButton({ text, className }: { text: string; className: string }) {
+  const [copied, setCopied] = useState(false);
+  return <button type="button" aria-live="polite" onClick={() => { void copyText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }); }} className={`${className} print:hidden`}>{copied ? 'Copied' : 'Copy replacement'}</button>;
+}
+
 /** What the card should show: a clear pair that still has linking sentences to add is a suggestion, not "all clear". */
 export function levelOf(pair: ManuscriptFlowPair, hasItems: boolean): CardLevel | 'None' | null {
   const severity = severityOf(pair, hasItems);
@@ -206,7 +222,6 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
   const head = <>
     <div className="flex items-center justify-between gap-2">
       <span className={`${pill} ${tone} uppercase`}>{severity === 'Suggestion' ? tag.text : level.label}{back ? ` · −${back} pts` : ''}</span>
-      {back ? <span className={`${pill} bg-emerald-50 text-emerald-700`}>+{back} pts when fixed</span> : null}
     </div>
     {number != null && total != null && <p className="text-[11px] font-bold text-gray-500">{number} of {total} ·</p>}
     <h3 className="text-[16.5px] font-extrabold leading-snug text-[#0b0f3d]">{title}</h3>
@@ -262,6 +277,8 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
               ? <div className={`space-y-2 ${index > 0 ? 'border-t border-[#eeedfb] pt-3' : ''}`}>
                   <p className="text-[12px] font-bold text-[#0b0f3d]">{adds.length > 1 ? `Sentence ${adds.indexOf(item) + 1} of ${adds.length}: ` : ''}add at the {where} of {item.section && nameOf(item.section)}</p>
                   <p className="rounded-lg border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2.5 font-serif text-[14px] leading-relaxed text-[#0b3d1f]">{sentence}</p>
+                  <CopyButton text={sentence} className={outlineButton} />
+                  {item.reason && <p className="text-xs leading-snug text-gray-600"><span className="font-bold">Why this works:</span> {item.reason}</p>}
                   {item.anchor && <p className="text-xs text-gray-500">Goes {item.placement === 'start' ? 'right before' : 'right after'} <span className="font-serif text-gray-700">“{clip(item.anchor.trim(), 90)}”</span></p>}
                   {(linkedIds.has(`${pair.order}:${item.id}`) || (onShowPlacement && item.section && item.placement)) && <button type="button" onClick={() => linkedIds.has(`${pair.order}:${item.id}`) ? onShowInManuscript(item.id) : onShowPlacement?.(item.section!, item.placement!, sentence)} className={outlineButton}>Show me where</button>}
                 </div>
@@ -279,6 +296,8 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
                   {item.quote ? <p className="rounded-lg bg-[#f6f7fb] px-3 py-2 font-serif text-[13px] text-gray-700">“{clip(item.quote, 200)}”</p> : null}
                   <p className="text-[12px] font-bold text-[#0b0f3d]">To:</p>
                   <p className="rounded-lg border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2.5 font-serif text-[14px] leading-relaxed text-[#0b3d1f]">{sentence}</p>
+                  <CopyButton text={sentence} className={outlineButton} />
+                  {item.reason && <p className="text-xs leading-snug text-gray-600"><span className="font-bold">Why this works:</span> {item.reason}</p>}
                   {!onShowPassage && (linkedIds.has(`${pair.order}:${item.id}`) || (onShowPlacement && item.section)) && <button type="button" onClick={() => linkedIds.has(`${pair.order}:${item.id}`) ? onShowInManuscript(item.id) : onShowPlacement?.(item.section!, 'start')} className={outlineButton}>Show me where</button>}
                 </>}
           </li>;

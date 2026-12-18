@@ -195,6 +195,8 @@ export interface V7Recommendation {
   problem?: string;
   why_it_matters?: string;
   action?: string;
+  /** Why the copy-ready text settles the problem (kept apart from the text to copy). */
+  reason?: string;
   passages?: { role: 'to_change' | 'evidence' | 'anchor'; section: string; text: string | null; paragraph?: number | null; char_start?: number | null; char_end?: number | null }[];
   recommended_revision: string;
   recommendation_text: string;

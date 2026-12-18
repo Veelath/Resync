@@ -24,7 +24,6 @@ import { reportFileName, reportPdfBlob } from '../../lib/reportPdf';
 import { PdfPreview } from './PdfPreview';
 import { readDocxStructure } from '../../lib/docxStructure';
 import { CitationsTab } from './CitationsTab';
-import { FixSummary } from './FixSummary';
 import { hasNoScore } from './traceability';
 import { ManuscriptSections, ManuscriptViewer } from './ManuscriptViewer';
 import { citationAccess, citationHasNoLink, citationLinkRange, citationContains, citationText, usableTitle } from './helpers';
@@ -222,13 +221,11 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
   const matched = matchedRecommendations(result.manuscript_sections ?? [], result.recommendations)
     .filter(rec => ![rec.section, rec.section_a, rec.section_b].some(name => !!name && fromContents.has(name)));
   const tableCells = tableTexts(result.manuscript_sections ?? []);
-  const recommendations = matched.filter(rec => plainText(rec.recommended_revision).trim() && !quotesTable(rec.original_sentence, tableCells)).slice(0, locked ? 2 : undefined).map(rec => ({ id: rec.id ?? rec.recommendation_id, section: rec.section ?? rec.section_b, quote: rec.original_sentence, issue: rec.issue, kind: rec.kind, foundBy: rec.found_by, placement: rec.placement, pair: rec.pair_order, pairLabel: `${rec.section_a} → ${rec.section_b}`, evidence: rec.passages?.find(item => item.role === 'evidence' && item.text) as { section: string; text: string } | undefined, anchor: rec.kind === 'add' ? rec.anchor_sentence || edgeSentence(result.manuscript_sections?.find(section => section.name === (rec.section ?? rec.section_b))?.text, rec.placement === 'start' ? 'start' : 'end') || undefined : undefined, revision: rec.recommended_revision, category: recommendationCategory((rec as typeof rec & { category?: RecommendationCategory }).category) }));
+  const recommendations = matched.filter(rec => plainText(rec.recommended_revision).trim() && !quotesTable(rec.original_sentence, tableCells)).slice(0, locked ? 2 : undefined).map(rec => ({ id: rec.id ?? rec.recommendation_id, section: rec.section ?? rec.section_b, quote: rec.original_sentence, issue: rec.issue, kind: rec.kind, foundBy: rec.found_by, reason: rec.reason, placement: rec.placement, pair: rec.pair_order, pairLabel: `${rec.section_a} → ${rec.section_b}`, evidence: rec.passages?.find(item => item.role === 'evidence' && item.text) as { section: string; text: string } | undefined, anchor: rec.kind === 'add' ? rec.anchor_sentence || edgeSentence(result.manuscript_sections?.find(section => section.name === (rec.section ?? rec.section_b))?.text, rec.placement === 'start' ? 'start' : 'end') || undefined : undefined, revision: rec.recommended_revision, category: recommendationCategory((rec as typeof rec & { category?: RecommendationCategory }).category) }));
   // Pairs with a real issue (a severity above None); reports saved before severity existed count the pairs with advice.
   const hasAdvice = (order: number) => recommendations.some(rec => rec.pair === order);
   const visiblePairs = result.manuscript_flow.filter(pair => usablePair(pair, result.manuscript_sections));
   const counted = visiblePairs.filter(pair => inScore(ledgerOf(result) ?? undefined, pair.order));   // "To fix" counts what the score counts
-  const issueCount = counted.filter(pair => pair.scores.overall_coherence != null && hasAdvice(pair.order) && levelOf(pair, true) !== null).length
-    + counted.filter(pair => missingLinkWithoutAdvice(pair, hasAdvice(pair.order))).length;   // missing links with no sentence count too
   const breakdown = breakdownFor(result);   // reports with one Overall Score carry no category scores; this only says which pairings lost points
   const lockedOrders = locked ? new Set<number>(recommendations.map(rec => rec.pair)) : undefined;
   const linkedIds = docxFile
@@ -502,7 +499,6 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
             </div>
             <div id="results-tab-panel" role="tabpanel" aria-labelledby={`results-tab-${activeTab}`} tabIndex={0} className="px-4 py-5">
               {activeTab === 'recommendations' && <div className="space-y-4">
-                <FixSummary count={issueCount} score={Math.round(result.overall_coherence_score)} lost={ledgerOf(result) && !hasNoScore(result) ? (result.scoring?.coverage?.points_lost ?? 0) : 0} />
                 <RecommendationsList sections={result.manuscript_sections} items={recommendations} pairs={result.manuscript_flow} scoreBreakdown={breakdown} ledger={ledgerOf(result) ?? undefined} linkedIds={linkedIds} onShowInManuscript={(id, pair) => focusLinked('highlight', id, pair)} onShowPlacement={showPlacement} onShowPassage={(section, text) => showPassage(section, text, 'start', 'This is the sentence this finding is about.')} revealId={revealId} onlyOrders={lockedOrders} rateLimited={rateLimited} selectedOrder={selectedOrder} onSelect={selectFinding} />
               </div>}
               {activeTab === 'pairs' && <PairAnalysisTab result={result} onShowPassage={(section, text, part) => showPassage(section, text, part)} onOpenTrace={order => setTraceFor(order)} />}
