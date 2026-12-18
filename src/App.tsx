@@ -8,6 +8,7 @@ import { readRoute, routePath } from './lib/routes';
 import { discardScan, getScanResult, subscribeSessionEnded, notifySessionEnded, getMyPayments, isAdministrator } from './services/api';
 import { paymentChanges, type SeenPayments } from './lib/paymentStatus';
 import { createSignOutController } from './lib/signOutController';
+import { forgetSnapshot } from './lib/revisionLabels';
 import type { Session } from '@supabase/supabase-js';
 import { ResetPasswordScreen } from './screens/ResetPasswordScreen';
 import { PrivacyScreen } from './screens/PrivacyScreen';
@@ -76,6 +77,8 @@ export default function App() {
   const [sessionEndedNotice, setSessionEndedNotice] = useState(false);
   const signOutRef = useRef<ReturnType<typeof createSignOutController> | null>(null);
   if (!signOutRef.current) signOutRef.current = createSignOutController(async () => {
+    const userId = sessionRef.current?.user?.id;
+    if (userId) forgetSnapshot(userId);   // the comparison with the last scan stays on this device only while the person is signed in
     clearActiveScan();
     dropManuscriptFile();
     await clearAllSourceFiles();

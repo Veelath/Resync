@@ -225,7 +225,14 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
   const quoted = [...(evidence ?? []), ...(pair.explanation?.highlighted_inconsistencies ?? []), ...items.flatMap(item => [
     ...(item.section && item.quote && item.kind !== 'add' ? [{ section: item.section, quote: item.quote }] : []),
     ...(item.evidence ? [{ section: item.evidence.section, quote: item.evidence.text }] : [])])];
-  const places = severity === 'Suggestion' ? [] : [...new Set([pair.section_a, pair.section_b])].map(section => ({ section, quote: quoted.find(entry => entry.section === section && entry.quote)?.quote ?? undefined }));
+  const sides = severity === 'Suggestion' ? [] : [...new Set([pair.section_a, pair.section_b])].flatMap(section => {
+    // every different sentence quoted from this section gets its own button (two versions inside one section are two places)
+    const quotes = [...new Set(quoted.filter(entry => entry.section === section && entry.quote).map(entry => entry.quote as string))].slice(0, 3);
+    return quotes.length ? quotes.map((quote, at) => ({ section, quote, part: quotes.length > 1 ? at + 1 : 0 })) : [{ section, quote: undefined as string | undefined, part: 0 }];
+  });
+  // A finding that quotes sentences points at those sentences only. The pair's other section is not part of it when nothing is quoted
+  // there (two Android versions inside Network Design must not offer "Abstract (start)", found 2026-12-18).
+  const places = sides.some(place => place.quote) ? sides.filter(place => place.quote) : sides;
   const fixOpen = showAll || selected || items.some(item => item.id === revealId);
   const stripe = severity === 'Critical' ? 'border-t-rose-600' : severity === 'Suggestion' ? 'border-t-sky-500' : 'border-t-amber-600';
   const frame = `space-y-3 rounded-[20px] border border-t-[3px] ${stripe} bg-white p-4 ${!!onSelect && selected ? 'border-[#2b25c8] shadow-[0_0_0_3px_rgba(43,37,200,.14)]' : 'border-[#e3e1fa] shadow-[0_1px_3px_rgba(26,31,204,.06)]'}`;
@@ -240,9 +247,9 @@ export function PairIssueCard({ pair, items, severity, linkedIds, onShowInManusc
   return <section data-pair-order={pair.order} aria-label={`${pair.section_a} and ${pair.section_b}`} className={frame}>
     {head}
     <div className="space-y-2">
-    {onShowPassage && places.length > 0 && <div className="grid grid-cols-2 gap-2 print:hidden">{places.map(place => <button key={place.section} type="button"
+    {onShowPassage && places.length > 0 && <div className={`grid ${places.length > 1 ? 'grid-cols-2' : 'grid-cols-1'} gap-2 print:hidden`}>{places.map(place => <button key={`${place.section}:${place.part}`} type="button"
       onClick={() => place.quote ? onShowPassage(place.section, place.quote) : onShowPlacement?.(place.section, 'start')}
-      className={`${outlineButton} justify-center text-center`}>Show me where: {nameOf(place.section)}{place.quote ? '' : ' (start)'}</button>)}</div>}
+      className={`${outlineButton} justify-center text-center`}>Show me where: {nameOf(place.section)}{place.part ? ` (${place.part})` : ''}{place.quote ? '' : ' (start)'}</button>)}</div>}
     {items.length > 0 && <details open={fixOpen} className="group">
       <summary className="flex h-[38px] cursor-pointer list-none items-center justify-center gap-1.5 rounded-xl bg-[#eef1f9] text-[12.5px] font-extrabold text-[#34468f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8] [&::-webkit-details-marker]:hidden">How to fix<span aria-hidden="true" className="transition-transform group-open:rotate-180">▾</span></summary>
       <div className="mt-3 border-t border-[#eeedfb] pt-3">

@@ -39,7 +39,7 @@ function ReportTrace({ result, onPair }: { result: V7ScanResponse; onPair: (orde
     </Block>}
     {ledger && <Block title="Every pairing and cross-check, and what became of it">
       <ul className="space-y-1.5">{ledger.map(row => <li key={`${row.order}`} className="min-w-0">
-        <p><b>{row.section_a} ↔ {row.section_b}</b>: {rowResultText(row)}{row.cross_check ? ' · Whole-Manuscript Cross-Check' : ''}</p>
+        <p><b>{row.section_a} ↔ {row.section_b}</b>{row.within ? ` (both quotes are inside ${row.within}; this pairing only carries the points)` : ''}: {rowResultText(row)}{row.cross_check ? ' · Whole-Manuscript Cross-Check' : ''}</p>
         <p className="text-[11.5px] text-gray-600">{row.why}{row.categories.length ? ` Labelled ${row.categories.join(', ')}.` : ''} {row.basis.kind === 'literature' ? `Basis: ${row.basis.sources.join('; ') || 'published source'}.` : 'Basis: Resync\'s own rule, awaiting expert validation.'}</p>
       </li>)}</ul>
     </Block>}

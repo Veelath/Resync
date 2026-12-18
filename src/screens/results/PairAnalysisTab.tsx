@@ -1,5 +1,6 @@
 // The pair analysis view: every compared pair, why it was compared, what it checks, the text that was compared, what was found,
 // and what it earned in each category. Each pair opens on demand; "Full trace" opens the detailed traceability view.
+import { pairLabel } from '../../lib/pairLabel';
 import { CheckedList, checkedCounts, isObjectivePair } from './CheckedSummary';
 import { Fragment, useState, type ReactNode } from 'react';
 import { isNeighbourPair, type ComparedPassage, type ManuscriptFlowPair, type ObjectiveAim, type ObjectiveTrace, type V7ScanResponse } from '../../services/v7Result';
@@ -276,8 +277,8 @@ function PairingsSummary({ result, ledger }: { result: V7ScanResponse; ledger: L
       {problems.length > 0 && <ul className="mt-3 divide-y divide-[#f0effb] border-t border-[#eeedfb]">
         {problems.map(row => <li key={row.order} className="flex items-center gap-2.5 pt-2.5 [&:not(:last-child)]:pb-2.5">
           <span className={`flex h-6 min-w-[34px] shrink-0 items-center justify-center rounded-full px-1.5 text-[11.5px] font-extrabold ${row.severity === 'Critical' ? 'bg-rose-100 text-rose-600' : 'bg-amber-100 text-amber-700'}`}>−{row.points}</span>
-          <span className="min-w-0 flex-1 text-[12.5px] font-semibold leading-snug text-[#14132b]">{nameOf(row.section_a)} ↔ {nameOf(row.section_b)}
-            <span className="block text-[11.5px] font-normal text-[#5c5a74]">These should agree, but don’t.</span></span>
+          <span className="min-w-0 flex-1 text-[12.5px] font-semibold leading-snug text-[#14132b]">{pairLabel(row, nameOf)}
+            <span className="block text-[11.5px] font-normal text-[#5c5a74]">{row.within ? 'Two statements in this section disagree.' : 'These should agree, but don’t.'}</span></span>
         </li>)}
       </ul>}
     </div>
@@ -316,7 +317,7 @@ function LedgerPairs({ result, ledger, openOrder, setOpenOrder, onShowPassage }:
         const passages = pairOf(row.order)?.compared_passages;
         return <li key={row.order} data-pair-trace={row.order}>
           <button type="button" aria-expanded={isOpen} onClick={() => setOpenOrder(isOpen ? null : row.order)} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-[#f8f8ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b25c8]">
-            <span className="min-w-0 flex-1"><span className="block text-[12.5px] font-semibold leading-snug text-[#0b0f3d]">{nameOf(row.section_a)} ↔ {nameOf(row.section_b)}</span></span>
+            <span className="min-w-0 flex-1"><span className="block text-[12.5px] font-semibold leading-snug text-[#0b0f3d]">{pairLabel(row, nameOf)}</span></span>
             <span className={`shrink-0 text-[11.5px] font-bold ${row.result === 'problem' ? 'text-rose-700' : 'text-gray-500'}`}>{resultText(row)}</span>
           </button>
           {isOpen && <div className="space-y-2 px-2 pb-3 pt-1 text-[12.5px] leading-snug text-[#303746]">

@@ -38,6 +38,7 @@ import { recommendationCategory, type RecommendationCategory } from './categoryC
 import { RecommendationsList, inconsistencyTone, isRateLimited, levelOf, missingLinkWithoutAdvice, severityTones } from './RecommendationsList';
 import { usablePair } from './recommendationPresentation';
 import { plainText } from './helpers';
+import { RevisionNote } from './RevisionNote';
 
 import './report-design.css';
 import { FIRST_SCAN_FREE_ENABLED } from '../../lib/featureFlags';
@@ -476,6 +477,7 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
         <div>
           <ResultsScorePanel result={result} items={recommendations} linkedIds={linkedIds} revealId={revealId} onShowInManuscript={(id, pair) => focusLinked('highlight', id, pair)} onShowPlacement={showPlacement} hideBreakdown={selectedOrder != null && activeTab === 'recommendations'} onOpenTrace={() => setTraceFor(null)}
             onShowPairs={() => { setActiveTab('pairs'); setSelectedOrder(null); document.getElementById('results-tab-pairs')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }} />
+          {!isSample && !locked && <RevisionNote result={result} />}
             {/* No "What is wrong" panel above the score (removed 2026-11-29): every finding is listed once, in the "To fix" tab. */}
             {fromContents.size > 0 && <div role="alert" className="mx-4 mb-1 mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
               <b className="block">This report is out of date.</b>

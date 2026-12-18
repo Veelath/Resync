@@ -1,5 +1,6 @@
 // Clicking the overall score: 100, every point taken off and the pairing it came from, and what was not evaluated.
 // Every number is read from the report's ledger (scoring.ledger, scoring.coverage); nothing is calculated a second time here.
+import { pairLabel } from '../../lib/pairLabel';
 import { useEffect } from 'react';
 import type { V7ScanResponse } from '../../services/v7Result';
 import { hasNoScore, scoringVersionNote } from './traceability';
@@ -29,7 +30,7 @@ export function OverallExplainer({ result, onClose }: {
         <p className="mt-2 text-xs text-gray-600">Starts at 100. Each confirmed problem takes points off: Critical 15, Moderate 5, Minor 1.</p>
         <div className="mt-3">
           {deductionsOf(ledger).map(item => <div key={`${item.order}-${item.section_a}-${item.section_b}`} className={row}>
-            <span className="min-w-0 capitalize">{item.section_a} ↔ {item.section_b}<span className="block text-xs text-gray-500 normal-case">{item.severity}</span></span>
+            <span className="min-w-0 capitalize">{pairLabel(item)}<span className="block text-xs text-gray-500 normal-case">{item.severity}</span></span>
             <span className="tabular-nums font-bold text-rose-700">−{item.points}</span>
           </div>)}
           {!deductionsOf(ledger).length && <div className={row}><span>No problem found</span><span className="tabular-nums font-bold">−0</span></div>}
