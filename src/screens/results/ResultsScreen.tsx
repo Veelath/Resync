@@ -28,7 +28,7 @@ import { FixSummary } from './FixSummary';
 import { hasNoScore } from './traceability';
 import { ManuscriptSections, ManuscriptViewer } from './ManuscriptViewer';
 import { citationAccess, citationHasNoLink, citationLinkRange, citationContains, citationText, usableTitle } from './helpers';
-import { edgeSentence, findSectionIndex, isWithheldSection, type Placement } from '../../lib/sectionNavigation';
+import { edgeSentence, findSectionIndex, isProseParagraph, isWithheldSection, type Placement } from '../../lib/sectionNavigation';
 import { matchedRecommendations, quotedIssues, recommendationRanges } from './highlights';
 import { placementParagraph, placementSpan } from '../../lib/placement';
 import { contentsRange, contentsSections } from '../../lib/contentsPage';
@@ -359,7 +359,7 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
         .filter(element => !element.closest('.docx-hidden-visual'));
       const contents = contentsRange(shown.map(element => element.textContent ?? ''));   // a heading listed there is not the heading
       const outside = (at: number) => !(contents && at >= contents[0] && at <= contents[1]);
-      const prose = (element: HTMLElement) => (element.textContent ?? '').trim().split(/\s+/).length >= 6 && !/\s\|\s/.test(element.textContent ?? '');
+      const prose = (element: HTMLElement) => isProseParagraph(element.textContent ?? '');
       const start = shown.findIndex((element, at) => outside(at) && isHeading(element, section));
       if (start >= 0) {
         const others = names.filter(name => normalize(name) !== normalize(section));
@@ -369,7 +369,7 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
       }
     } else if (index >= 0) {
       const sectionElement = manuscriptScroll.current?.querySelector<HTMLElement>(`[data-section-index="${index}"]`);
-      const body = [...(sectionElement?.querySelectorAll<HTMLElement>('p, li') ?? [])];
+      const body = [...(sectionElement?.querySelectorAll<HTMLElement>('p, li') ?? [])].filter(element => isProseParagraph(element.textContent ?? ''));
       target = (placement === 'end' ? body[body.length - 1] : body[0]) ?? null;
     }
     if (target) {
