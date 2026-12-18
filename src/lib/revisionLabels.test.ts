@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { compare, forgetSnapshot, hashText, registerReport, sameDocument, snapshotOf } from './revisionLabels';
+import { compare, forgetSnapshot, hashText, previousFindings, registerReport, sameDocument, snapshotOf } from './revisionLabels';
 import type { V7ScanResponse } from '../services/v7Result';
 
 const row = (a: string, b: string, quotes: string[], severity: 'Critical' | 'Moderate' | 'Minor' = 'Moderate', within?: string) => ({
@@ -69,4 +69,37 @@ test('opening a report compares it with the scan before it, and opening it again
 
 test('without browser storage nothing breaks', () => {
   assert.equal(registerReport('u1', report('r1', 95, [android]), undefined), null);
+});
+
+test('fixing one problem of several: only that one is "no longer found"; the others stay open and keep their points (2026-12-18)', () => {
+  const one = row('abstract', 'network design', ['Android OS, version 8.0 and above.', 'Android 9+ or iOS 13+'], 'Moderate', 'network design');
+  const two = row('methodology', 'results', ['The sample was 292 students.', 'All 329 respondents answered.'], 'Moderate');
+  const three = row('results', 'conclusion', ['The relationship was significant (p = 0.088).'], 'Critical');
+  const before = snapshotOf(report('r1', 75, [one, two, three]))!;
+  // The author fixed only the Android sentence. The two other sentences are word for word still in the paper; the AI reported one of
+  // them again and did not report the other this time.
+  const after = report('r2', 85, [two]);
+  after.manuscript_sections = [{ name: 'methodology', text: 'The sample was 292 students. All 329 respondents answered.' },
+    { name: 'results', text: 'The relationship was significant (p = 0.088).' }, { name: 'abstract', text: 'Fine.' },
+    { name: 'network design', text: 'Android OS, version 8.0 and above. Android 8.0+ or iOS 13+.' }, { name: 'conclusion', text: 'Fine.' }] as never;
+  const summary = compare(before, after);
+  assert.deepEqual(summary.items.map(item => item.status), ['no_longer_found', 'still_found', 'not_reported']);
+  assert.equal(summary.pointsRemoved, 5);       // only the Android problem
+  assert.equal(summary.pointsRemaining, 5);
+  assert.equal(summary.pointsUnreported, 15);   // not called fixed: its sentence was never edited
+});
+
+test('a rescan sends the earlier problems as sections, grades and sentence hashes of whole sentences, never text (2026-12-18)', () => {
+  const quoted = row('methodology', 'results', ['significant (p = 0.088)'], 'Moderate');   // the AI quoted only part of the sentence
+  const first = report('r1', 95, [quoted]);
+  first.manuscript_sections = [{ name: 'methodology', text: 'Fine.' }, { name: 'results', text: 'Leadership was significant (p = 0.088). Other text.' }] as never;
+  const storage = memory();
+  registerReport('u1', first, storage);
+  const sent = previousFindings('u1', storage)!;
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0].anchors, [{ section: 'results', hash: hashText('Leadership was significant (p = 0.088).') }]);   // the whole sentence
+  assert.equal(sent[0].severity, 'Moderate');
+  assert.doesNotMatch(JSON.stringify(sent), /Leadership|0\.088/);
+  assert.equal(previousFindings('u2', storage), undefined);                       // another user's browser data is never used
+  assert.equal(previousFindings('u1', storage, Date.now() + 31 * 86_400_000), undefined);   // an old report is not used
 });

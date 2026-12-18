@@ -35,6 +35,7 @@ import { TemplateViewer } from './TemplateViewer';
 import { isBoldLine, parseTemplateOutline } from '../lib/templateOutline';
 import { isUnreadableDocument, paperProblemTitle } from '../lib/uploadProblem';
 import { FIRST_SCAN_FREE_ENABLED } from '../lib/featureFlags';
+import { previousFindings } from "../lib/revisionLabels";
 
 const GOOGLE_READ_ERROR = "We could not open this Google document. Check the link and that sharing is set to 'Anyone with the link can view', then try again.";
 const WORD_READ_ERROR = 'This file could not be read as a Word document. Check that it is a real .docx file, or paste your Google Docs link instead.';
@@ -550,6 +551,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
         doc_url: mode === "link" ? link : undefined,
         template_toc: templateToc,
         selected_sections: sectionsToSend,
+        previous_findings: previousFindings(session.user.id),   // a rescan keeps the earlier problems whose sentences were not edited
         manuscript_title: scanFile ? scanFile.name.replace(/\.[^/.]+$/, '') : undefined,
       }, { onStarted: id => { tagManuscriptFile(id); onScanStarted?.(id); navigatedToProcessing = true; } });
       if (onScanComplete) onScanComplete({ ...result, template_toc: templateToc });

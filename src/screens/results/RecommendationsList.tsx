@@ -349,7 +349,6 @@ export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscrip
   ].sort((a, b) => mode === 'issues' ? a.at - b.at : 0);
   const orderOf = (entry: typeof everything[number]) => entry.kind === 'card' ? entry.row.pair.order : entry.pair.order;
   const ordered = everything.filter(entry => mode !== 'issues' || inScore(ledger, orderOf(entry)));
-  const unconfirmed = mode === 'issues' ? everything.filter(entry => !inScore(ledger, orderOf(entry))) : [];
   const total = ordered.length;
   const costOf = (pair: ManuscriptFlowPair) => ledger ? ledgerCost(ledger, pair.order) : costText(pairCosts(pair, pairs, scoreBreakdown));
   const renderEntry = (entry: typeof everything[number], index: number, total: number) => entry.kind === 'link'
@@ -374,11 +373,6 @@ export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscrip
     })(entry.row);
   return <div className="space-y-3">
     {ordered.map((entry, index) => renderEntry(entry, index, total))}
-    {unconfirmed.length > 0 && <details open={unconfirmed.some(entry => orderOf(entry) === selectedOrder) || undefined} className="rounded-2xl border border-gray-200 bg-gray-50 p-3">
-      <summary className="cursor-pointer text-[13px] font-bold text-gray-700">{unconfirmed.length} other AI {unconfirmed.length === 1 ? 'note' : 'notes'} · not counted in your score</summary>
-      <p className="mt-2 text-xs text-gray-600">These were not confirmed and can be wrong. Read both places before you change anything.</p>
-      <div className="mt-3 space-y-3">{unconfirmed.map(entry => renderEntry(entry, 0, 0))}</div>
-    </details>}
     {mode === 'clear' && classified.small.length > 0 && <SmallIssues small={classified.small} sections={sections} title="Small issues that cost points" />}
     {mode === 'issues' && !rows.length && !linksWithoutAdvice.length && classified.small.length > 0 && <SmallIssues small={classified.small} sections={sections} limit={3} title="No recommendations. The weakest connections that cost points:" />}
     {mode === 'issues' && unreviewed.length > 0 && <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
@@ -387,11 +381,8 @@ export function RecommendationsList({ items, pairs, linkedIds, onShowInManuscrip
         : `${unreviewed.length} section ${unreviewed.length === 1 ? 'pair' : 'pairs'} could not be fully checked by the AI, so ${unreviewed.length === 1 ? 'its points rest' : 'their points rest'} on the model's rating and we can’t say whether ${unreviewed.length === 1 ? 'it is' : 'they are'} fine. Scan again to retry.`}</p>
       <ul className="space-y-1 text-xs text-amber-900">{unreviewed.map(pair => <li key={pair.order} >{sectionDisplayName(pair.section_a, sections)} ↔ {sectionDisplayName(pair.section_b, sections)}{costOf(pair) ? ` (${costOf(pair)})` : ''}</li>)}</ul>
     </div>}
-    {mode === 'issues' && skipped.length > 0 && <details className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-      <summary className="cursor-pointer text-sm font-semibold text-gray-700">{`${skipped.length} section ${skipped.length === 1 ? 'pair was' : 'pairs were'} not reviewed one by one. ${skipped.length === 1 ? 'It does' : 'They do'} not affect your score.`}</summary>
-      <p className="mt-2 text-xs text-gray-600">A scan reviews a limited number of pairs, so these are not confirmed as fine or as wrong.</p>
-      <ul className="mt-2 space-y-1 text-xs text-gray-600">{skipped.map(pair => <li key={pair.order}>{sectionDisplayName(pair.section_a, sections)} ↔ {sectionDisplayName(pair.section_b, sections)}</li>)}</ul>
-    </details>}
+    {/* Plain text, not a dropdown (2026-12-18): the review limit is still stated, but the list of pairs is not a control in To fix. */}
+    {mode === 'issues' && skipped.length > 0 && <p className="px-1 text-xs leading-snug text-gray-500">{`${skipped.length} section ${skipped.length === 1 ? 'pair was' : 'pairs were'} not reviewed one by one (review limit). ${skipped.length === 1 ? 'It does' : 'They do'} not affect your score.`}</p>}
     {!everything.length && !classified.small.length && !(mode === 'issues' && unjudged.length > 0) && <p className="text-sm text-gray-500">{mode === 'issues' ? 'No recommendations to show.' : 'Nothing here yet.'}</p>}
   </div>;
 }

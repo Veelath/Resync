@@ -10,13 +10,13 @@ const pair = (order: number) => ({ order, section_a: `First ${order}`, section_b
 const item = (order: number) => ({ id: `${order}`, pair: order, pairLabel: '', section: `Second ${order}`, quote: 'The second sentence.', revision: 'A change.', issue: 'x' });
 const row = (order: number, result: string, points: number) => ({ order, section_a: `First ${order}`, section_b: `Second ${order}`, result, points, severity: 'Moderate', evidence: [] }) as any;
 
-test('each finding has a button for both sections, and notes that took no points are kept apart', () => {
+test('each finding has a button for both sections, and notes that took no points are not listed in To fix', () => {
   const markup = renderToStaticMarkup(createElement(RecommendationsList, { pairs: [pair(1), pair(2)], items: [item(1), item(2)], ledger: [row(1, 'problem', 5), row(2, 'held', 0)],
     linkedIds: new Set<string>(), onShowInManuscript: () => {}, onShowPassage: () => {}, revealId: null }));
   assert.match(markup, /Show me where: First 1/);
   assert.match(markup, /Show me where: Second 1/);
-  assert.match(markup, /1 other AI note · not counted in your score/);
-  assert.ok(markup.indexOf('First 2') > markup.indexOf('other AI note'));
+  assert.doesNotMatch(markup, /other AI note|not counted in your score/);   // no dropdown under the recommendations (2026-12-18); each card's own "How to fix" stays
+  assert.doesNotMatch(markup, /First 2/);                      // the unconfirmed note is not a recommendation
 });
 
 test('a sentence broken over several lines of the file is found where it starts', () => {
