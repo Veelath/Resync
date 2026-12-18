@@ -1,11 +1,11 @@
 import { useState } from "react";
 import type React from 'react';
-import { Spinner, Eye } from '../components/AppPrimitives';
-import { AuthShell } from '../components/AuthShell';
-import { PasswordRequirements, isPasswordValid, passwordPolicyMessage } from '../components/PasswordRequirements';
-import type { Screen } from '../lib/appTypes';
-import { supabase } from '../lib/supabase';
-import { notify } from '../lib/notify';
+import { Spinner, Eye } from '../../components/AppPrimitives';
+import { AuthShell } from '../../components/AuthShell';
+import { PasswordRequirements, isPasswordValid, passwordPolicyMessage } from '../../components/PasswordRequirements';
+import type { Screen } from '../../lib/appTypes';
+import { supabase } from '../../lib/supabase';
+import { notify } from '../../lib/notify';
 
 export function ResetPasswordScreen({ onNavigate, onBack }: { onNavigate: (s: Screen) => void; onBack: () => void }) {
   const [password, setPassword] = useState("");

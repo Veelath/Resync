@@ -1,17 +1,17 @@
 import { useState, useId, useEffect, useRef } from "react";
-import { OTP_MAX_LENGTH, cleanCode, codeReady } from "../lib/otp";
-import { LEGAL_UPDATED, PRIVACY_SECTIONS, TERMS_SECTIONS } from "../data/legalText";
+import { OTP_MAX_LENGTH, cleanCode, codeReady } from "../../lib/otp";
+import { LEGAL_UPDATED, PRIVACY_SECTIONS, TERMS_SECTIONS } from "../../data/legalText";
 import type React from 'react';
-import { Spinner, Eye, GIcon } from '../components/AppPrimitives';
-import { AuthShell } from '../components/AuthShell';
-import { PasswordRequirements, isPasswordValid } from '../components/PasswordRequirements';
-import type { Screen } from '../lib/appTypes';
-import { B } from '../lib/brand';
-import { supabase } from '../lib/supabase';
-import { notify } from '../lib/notify';
-import { authNotice } from '../lib/authNotice';
-import { cleanNameInput, emailError, mailDomainAccepts, nameError } from '../lib/validation';
-import { modalTabTarget } from '../lib/modalFocus';
+import { Spinner, Eye, GIcon } from '../../components/AppPrimitives';
+import { AuthShell } from '../../components/AuthShell';
+import { PasswordRequirements, isPasswordValid } from '../../components/PasswordRequirements';
+import type { Screen } from '../../lib/appTypes';
+import { B } from '../../lib/brand';
+import { supabase } from '../../lib/supabase';
+import { notify } from '../../lib/notify';
+import { authNotice } from '../../lib/authNotice';
+import { cleanNameInput, emailError, mailDomainAccepts, nameError } from '../../lib/validation';
+import { modalTabTarget } from '../../lib/modalFocus';
 
 const MAIL_ICON = (
   <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3.5 7l8.5 6 8.5-6" /></svg>

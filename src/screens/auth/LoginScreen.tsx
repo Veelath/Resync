@@ -1,14 +1,14 @@
 import { useState } from "react";
 import type React from 'react';
 import { ArrowRight } from 'lucide-react';
-import { Spinner, Eye, GIcon } from '../components/AppPrimitives';
-import { AuthShell } from '../components/AuthShell';
-import type { Screen } from '../lib/appTypes';
-import { supabase } from '../lib/supabase';
-import { notify } from '../lib/notify';
-import { authNotice } from '../lib/authNotice';
-import { emailError } from '../lib/validation';
-import { isEmailRegistered } from '../services/api';
+import { Spinner, Eye, GIcon } from '../../components/AppPrimitives';
+import { AuthShell } from '../../components/AuthShell';
+import type { Screen } from '../../lib/appTypes';
+import { supabase } from '../../lib/supabase';
+import { notify } from '../../lib/notify';
+import { authNotice } from '../../lib/authNotice';
+import { emailError } from '../../lib/validation';
+import { isEmailRegistered } from '../../services/api';
 
 export function LoginScreen({ onNavigate, onBack, onLoginSuccess }: { onNavigate: (s: Screen) => void; onBack: () => void; onLoginSuccess?: () => void }) {
   const [email, setEmail] = useState("");

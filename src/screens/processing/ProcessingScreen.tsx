@@ -1,11 +1,11 @@
 ﻿import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Logo } from '../components/AppPrimitives';
-import { LottieLoader } from '../components/LottieLoader';
-import { askForDesktopAlerts, desktopAlertsState } from '../components/ScanNotifications';
-import type { Screen } from '../lib/appTypes';
-import { getScanStatus, subscribeScanStatus } from '../services/api';
-import { estimatedProgress, failureTitle, scanProgress } from '../lib/scanWait';
-import { ResyMascot } from './results/ResyMascot';
+import { Logo } from '../../components/AppPrimitives';
+import { LottieLoader } from '../../components/LottieLoader';
+import { askForDesktopAlerts, desktopAlertsState } from '../../components/ScanNotifications';
+import type { Screen } from '../../lib/appTypes';
+import { getScanStatus, subscribeScanStatus } from '../../services/api';
+import { estimatedProgress, failureTitle, scanProgress } from '../../lib/scanWait';
+import { ResyMascot } from '../results/ResyMascot';
 import { resyLine } from './resyLines';
 import './processing-screen.css';
 

@@ -1,23 +1,23 @@
-import { notify } from '../lib/notify';
-import { createRequestToken } from '../lib/requestToken';
+import { notify } from '../../lib/notify';
+import { createRequestToken } from '../../lib/requestToken';
 import { useState, useEffect, useRef, Fragment, useMemo } from "react";
 import type React from 'react';
-import type { Screen, DisplayScan } from '../lib/appTypes';
-import { B, BH, BL } from '../lib/brand';
+import type { Screen, DisplayScan } from '../../lib/appTypes';
+import { B, BH, BL } from '../../lib/brand';
 import type { Session } from '@supabase/supabase-js';
-import { executeManuscriptScan, ScanLimitError, getCreditBalance, getManuscriptOutline, downloadGoogleDoc, type ManuscriptOutline } from '../services/api';
+import { executeManuscriptScan, ScanLimitError, getCreditBalance, getManuscriptOutline, downloadGoogleDoc, type ManuscriptOutline } from '../../services/api';
 import './upload-motion.css';
 import './upload-flow.css';
 import { UploadTour, uploadTourSeen } from './UploadTour';
 import { useDragSelect } from './useDragSelect';
-import { previewParagraphs } from '../lib/previewParagraphs';
-import { DocxPreview } from '../components/DocxPreview';
+import { previewParagraphs } from '../../lib/previewParagraphs';
+import { DocxPreview } from '../../components/DocxPreview';
 import { ProblemDialog } from './ProblemDialog';
-import { keepManuscriptFile, tagManuscriptFile } from '../lib/manuscriptFile';
-import { canShowWordPreview } from '../lib/docxPreview';
-import { wordOutlineReady, googleOutlineReady } from '../lib/uploadReadiness';
-import { chosenSections, enoughSections, offeredSections, selectionToSend, templateSelection } from '../lib/sectionSelection';
-import { areaGaps, recommendedSections } from '../lib/areaCheck';
+import { keepManuscriptFile, tagManuscriptFile } from '../../lib/manuscriptFile';
+import { canShowWordPreview } from '../../lib/docxPreview';
+import { wordOutlineReady, googleOutlineReady } from '../../lib/uploadReadiness';
+import { chosenSections, enoughSections, offeredSections, selectionToSend, templateSelection } from '../../lib/sectionSelection';
+import { areaGaps, recommendedSections } from '../../lib/areaCheck';
 import { AreaWarning } from './AreaWarning';
 
 type UploadMode = "file" | "link";
@@ -27,15 +27,15 @@ const WORD_MIME_TYPES = [
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ];
-import { isDocx, docxMessage } from '../lib/scanWait';
-import { slimDocx } from '../lib/slimDocx';
-import { looksLikeManuscript, looksLikeTemplate, MANUSCRIPT_AS_TEMPLATE_MESSAGE, MAX_TEMPLATE_BYTES, NOT_A_TEMPLATE_MESSAGE, TEMPLATE_TOO_LARGE_MESSAGE } from '../lib/templateCheck';
-import { fileToData, readSavedTemplate, savedFile, SAVED_TEMPLATE_KEY, type SavedTemplate, type TemplateChapter } from '../lib/savedTemplate';
+import { isDocx, docxMessage } from '../../lib/scanWait';
+import { slimDocx } from '../../lib/slimDocx';
+import { looksLikeManuscript, looksLikeTemplate, MANUSCRIPT_AS_TEMPLATE_MESSAGE, MAX_TEMPLATE_BYTES, NOT_A_TEMPLATE_MESSAGE, TEMPLATE_TOO_LARGE_MESSAGE } from '../../lib/templateCheck';
+import { fileToData, readSavedTemplate, savedFile, SAVED_TEMPLATE_KEY, type SavedTemplate, type TemplateChapter } from '../../lib/savedTemplate';
 import { TemplateViewer } from './TemplateViewer';
-import { isBoldLine, parseTemplateOutline } from '../lib/templateOutline';
-import { isUnreadableDocument, paperProblemTitle } from '../lib/uploadProblem';
-import { FIRST_SCAN_FREE_ENABLED } from '../lib/featureFlags';
-import { previousFindings } from "../lib/revisionLabels";
+import { isBoldLine, parseTemplateOutline } from '../../lib/templateOutline';
+import { isUnreadableDocument, paperProblemTitle } from '../../lib/uploadProblem';
+import { FIRST_SCAN_FREE_ENABLED } from '../../lib/featureFlags';
+import { previousFindings } from "../../lib/revisionLabels";
 
 const GOOGLE_READ_ERROR = "We could not open this Google document. Check the link and that sharing is set to 'Anyone with the link can view', then try again.";
 const WORD_READ_ERROR = 'This file could not be read as a Word document. Check that it is a real .docx file, or paste your Google Docs link instead.';

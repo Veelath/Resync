@@ -1,4 +1,4 @@
-import { LEGAL_UPDATED, TERMS_SECTIONS } from '../data/legalText';
+import { LEGAL_UPDATED, TERMS_SECTIONS } from '../../data/legalText';
 
 export function TermsScreen() {
   return (

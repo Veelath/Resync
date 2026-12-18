@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
-import './dashboard/onboarding-tour.css';
+import '../dashboard/onboarding-tour.css';
 import './upload-tour.css';
 
 const STORAGE_KEY = 'resync-upload-tour-done';

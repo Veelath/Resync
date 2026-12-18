@@ -1,4 +1,4 @@
-import type { AreaGap } from '../lib/areaCheck';
+import type { AreaGap } from '../../lib/areaCheck';
 
 /** The pre-scan notice: which score areas have nothing to compare, with one button that adds the recommended sections. */
 export function AreaWarning({ gaps, recommended, onAdd, disabled }: { gaps: AreaGap[]; recommended: string[]; onAdd: (names: string[]) => void; disabled?: boolean }) {

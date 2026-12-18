@@ -1,6 +1,6 @@
 import type { Screen } from '../../lib/appTypes';
 import type { Dispatch, SetStateAction } from 'react';
-import '../upload-flow.css';
+import '../upload/upload-flow.css';
 import type { MyPayment } from '../../services/api';
 import { PaymentHistory } from './PaymentHistory';
 import type { CreditModalStep } from './PaymentModal';

@@ -1,7 +1,7 @@
 import { notify } from '../../lib/notify';
 import { NOTIFICATION_PREFS_KEY } from '../../components/ScanNotifications';
 import { checkAuthError } from '../../services/api';
-import '../upload-flow.css';
+import '../upload/upload-flow.css';
 import { CreditsPanel } from './CreditsPanel';
 import { ChangePasswordCard } from './ChangePasswordCard';
 import { DashboardHeader } from './DashboardHeader';

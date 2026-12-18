@@ -1,5 +1,5 @@
 import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
-import '../upload-flow.css';
+import '../upload/upload-flow.css';
 
 type ProfileFields = { firstName: string; middleName: string; lastName: string; fullName: string; email: string; contactNumber: string };
 type Academic = { university: string; program: string; yearLevel: string; researchTitle: string };

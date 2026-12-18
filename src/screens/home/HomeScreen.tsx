@@ -1,9 +1,9 @@
 import { ArrowRight, Check, FileText, RefreshCw, Upload, AlertTriangle } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
-import { Logo, BackToTop, LOGO_HEADER_CLASS } from '../components/AppPrimitives';
-import { ScoreRing } from '../components/AppScoreRing';
-import type { Screen } from '../lib/appTypes';
-import { categoryColors } from './results/categoryColors';
+import { Logo, BackToTop, LOGO_HEADER_CLASS } from '../../components/AppPrimitives';
+import { ScoreRing } from '../../components/AppScoreRing';
+import type { Screen } from '../../lib/appTypes';
+import { categoryColors } from '../results/categoryColors';
 import spacyLogo from '@/assets/technology/spacy.png';
 import geminiLogo from '@/assets/technology/gemini.svg';
 import './home-landing.css';

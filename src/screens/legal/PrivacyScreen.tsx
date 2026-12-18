@@ -1,4 +1,4 @@
-import { LEGAL_UPDATED, PRIVACY_SECTIONS } from '../data/legalText';
+import { LEGAL_UPDATED, PRIVACY_SECTIONS } from '../../data/legalText';
 
 export function PrivacyScreen() {
   return (
