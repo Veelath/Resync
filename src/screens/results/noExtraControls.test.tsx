@@ -62,3 +62,8 @@ test('a replacement sentence has a Copy button, and the reason sits outside the 
   const note = { ...item(1), kind: 'note' as const, revision: 'Report the result of objective 2.' };
   assert.doesNotMatch(renderToStaticMarkup(createElement(RecommendationsList, { ...props, pairs: [pair(1, 'Moderate', 'A.')], items: [note], ledger: [row(1, 'problem', 5, 'Moderate')] })), /Copy replacement/);   // advice that is not text to paste has none
 });
+
+// 2026-12-18: the comparison with the earlier scan lives on the server (services/carry_over.py); the browser keeps and sends nothing for it.
+test('the browser no longer keeps or sends findings for a rescan', () => {
+  for (const file of sources(srcDir)) assert.doesNotMatch(readFileSync(file, 'utf8'), /previous_findings|previousFindings|registerReport|revisionLabels/, file);
+});

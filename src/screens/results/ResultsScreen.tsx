@@ -37,7 +37,6 @@ import { recommendationCategory, type RecommendationCategory } from './categoryC
 import { RecommendationsList, inconsistencyTone, isRateLimited, levelOf, missingLinkWithoutAdvice, severityTones } from './RecommendationsList';
 import { usablePair } from './recommendationPresentation';
 import { plainText } from './helpers';
-import { registerReport } from '../../lib/revisionLabels';
 
 import './report-design.css';
 import { FIRST_SCAN_FREE_ENABLED } from '../../lib/featureFlags';
@@ -54,8 +53,6 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
   const result = useMemo(() => shownScan ? withoutNeighbours(shownScan) : shownScan, [shownScan]);   // an old saved report never shows neighbour pairs
   const isGoogleDoc = /^https?:\/\/docs\.google\.com\//i.test(result?.doc_url ?? '');
   const locked = !isSample && result?.access?.unlocked === false;
-  // Remembered in this browser only, so a rescan can keep the problems whose sentences were not edited (lib/revisionLabels.ts).
-  useEffect(() => { if (result && !isSample && !locked) registerReport(result.user_id, result); }, [result, isSample, locked]);
   const [balance, setBalance] = useState<number | null>(null);
   const [buyCredits, setBuyCredits] = useState(false);
   const [unlocking, setUnlocking] = useState(false);

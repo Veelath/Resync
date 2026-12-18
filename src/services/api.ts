@@ -59,8 +59,6 @@ export interface ScanRequest {
   style_reference_url?: string;
   /** Names of the sections to scan (from the outline's scan_sections). Leave out to scan every section. */
   selected_sections?: string[];
-  /** A rescan: the previous report's problems as the browser kept them (sections, grades, sentence hashes), see revisionLabels.previousFindings. */
-  previous_findings?: unknown[];
 }
 
 export interface CitationReport {
@@ -264,9 +262,6 @@ async function runManuscriptScan(
       if (payload.selected_sections && payload.selected_sections.length > 0) {
         formData.append('selected_sections', JSON.stringify(payload.selected_sections));
       }
-      if (payload.previous_findings && payload.previous_findings.length > 0) {
-        formData.append('previous_findings', JSON.stringify(payload.previous_findings));
-      }
 
       startResponse = await apiFetch(`${API_BASE_URL}/api/scans/upload`, {
         method: 'POST',
@@ -283,7 +278,6 @@ async function runManuscriptScan(
         template_toc: payload.template_toc,
         style_reference_url: payload.style_reference_url,
         selected_sections: payload.selected_sections?.length ? payload.selected_sections : undefined,
-        previous_findings: payload.previous_findings?.length ? payload.previous_findings : undefined,
       };
 
       startResponse = await apiFetch(`${API_BASE_URL}/api/scans/start`, {

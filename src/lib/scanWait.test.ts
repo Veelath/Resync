@@ -53,3 +53,11 @@ test('the bar follows the backend progress when it has one, and the time curve o
   assert.equal(scanProgress(100, 1000), 99);          // 100 only once the report is ready
   assert.equal(scanProgress(null, 0), 1);             // older backend: the time curve
 });
+
+// 2026-12-18: the two messages shown when a paper has no research objectives reach the person as written, not as the generic line.
+test('the missing-objectives and unreadable-objectives messages are shown as written', () => {
+  const missing = 'Scanning cannot proceed because the Research Objectives section could not be identified. Please restore the section or verify that the uploaded document contains it.';
+  const unread = 'Scanning cannot proceed because Resync found wording about the research objectives in your document but could not read it as a section. Put a heading such as \u201cObjectives of the Study\u201d on its own line, write the objectives under it, and upload the document again.';
+  assert.equal(safeScanMessage(missing), missing);
+  assert.equal(safeScanMessage(unread), unread);
+});

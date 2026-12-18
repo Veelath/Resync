@@ -8,7 +8,6 @@ import { readRoute, routePath } from './lib/routes';
 import { discardScan, getScanResult, subscribeSessionEnded, notifySessionEnded, getMyPayments, isAdministrator } from './services/api';
 import { paymentChanges, type SeenPayments } from './lib/paymentStatus';
 import { createSignOutController } from './lib/signOutController';
-import { forgetSnapshot } from './lib/revisionLabels';
 import type { Session } from '@supabase/supabase-js';
 import { ResetPasswordScreen } from './screens/auth/ResetPasswordScreen';
 import { PrivacyScreen } from './screens/legal/PrivacyScreen';
@@ -78,7 +77,8 @@ export default function App() {
   const signOutRef = useRef<ReturnType<typeof createSignOutController> | null>(null);
   if (!signOutRef.current) signOutRef.current = createSignOutController(async () => {
     const userId = sessionRef.current?.user?.id;
-    if (userId) forgetSnapshot(userId);   // the comparison with the last scan stays on this device only while the person is signed in
+    // The comparison with the last scan is kept on the server now. Older versions kept hashes of sentences in this browser: remove them.
+    try { Object.keys(localStorage).filter(key => key.startsWith('resync.lastScan.')).forEach(key => localStorage.removeItem(key)); } catch { /* storage switched off */ }
     clearActiveScan();
     dropManuscriptFile();
     await clearAllSourceFiles();
