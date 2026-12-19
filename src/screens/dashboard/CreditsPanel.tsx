@@ -81,7 +81,7 @@ export function CreditsPanel({ creditsLoading, creditBalance, creditsUsed, payme
             </span>
             <div>
               <div style={{ fontSize: 42, fontWeight: 800, letterSpacing: "-.02em", color: "#c77a0b", lineHeight: 1.1 }}>1 credit</div>
-              <div style={{ fontSize: 14, color: "#6b6890" }}>Cost per scan</div>
+              <div style={{ fontSize: 14, color: "#6b6890" }}>Cost per full report</div>
             </div>
           </div>
         </div>
