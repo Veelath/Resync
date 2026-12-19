@@ -500,6 +500,7 @@ export function ResultsScreen({ onNavigate, onBack, scan, isSample, onScanUpdate
               {activeTab === 'pairs' && <PairAnalysisTab result={result} onShowPassage={(section, text, part) => showPassage(section, text, part)} onOpenTrace={order => setTraceFor(order)} />}
               {activeTab === 'citations' && (locked ? <div className="rounded-xl border border-[#dfe5f5] bg-[#e9edf8] p-4 text-sm text-[#0b0f3d]"><p className="font-semibold">{result.access!.locked_counts.citations} {result.access!.locked_counts.citations === 1 ? 'citation' : 'citations'} checked in the full report</p></div> : <CitationsTab citationFilter={citationFilter} setCitationFilter={setCitationFilter} displayedCitations={displayedCitations}
                 citationsCount={citations.length} citeCount={citeCount} renderCitation={renderCitation} scan={result} />)}
+              <p className="mt-4 text-center text-xs text-gray-500">Resync uses AI, and its results may not be accurate. Please check them against your paper.</p>
             </div>
         </div>
         {locked && <div className="rp-unlock print:hidden">
