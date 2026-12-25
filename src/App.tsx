@@ -19,6 +19,7 @@ import { HomeScreen } from './screens/home/HomeScreen';
 import { ProcessingScreen } from './screens/processing/ProcessingScreen';
 import { UploadScreen } from './screens/upload/UploadScreen';
 import { DashboardScreen } from './screens/dashboard/DashboardScreen';
+import { applyTheme, saveTheme, storedTheme, themeFromMetadata, type Theme } from './lib/theme';
 import { AdminScreen } from './screens/admin/AdminScreen';
 import { PayScreen, PaymentReturnScreen, PaymentCancelledScreen } from './screens/payment/CheckoutPages';
 import { ResultsScreen } from './screens/results/ResultsScreen';
@@ -52,6 +53,18 @@ export default function App() {
     const saved = prefsFromMetadata(session?.user?.user_metadata);
     if (saved) { setNotificationPrefs(saved); saveNotificationPrefs(saved); }
   }, [prefsUserId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Light or dark. The account's choice wins once signed in; otherwise this browser's; otherwise the device's (and it follows the device while nothing is saved).
+  const [theme, setTheme] = useState<Theme>(() => storedTheme() ?? 'light');
+  useEffect(() => { applyTheme(theme); }, [theme]);
+  useEffect(() => {
+    const saved = themeFromMetadata(session?.user?.user_metadata);
+    if (saved) { setTheme(saved); saveTheme(saved); }
+  }, [prefsUserId]); // eslint-disable-line react-hooks/exhaustive-deps
+  function changeTheme(next: Theme) {
+    setTheme(next);
+    saveTheme(next);
+    if (sessionRef.current) void supabase.auth.updateUser({ data: { theme: next } }).then(({ error }) => { if (error) notify({ kind: "error", title: "Couldn't save your theme", message: "Saved on this browser only." }); });
+  }
   const [toast, setToast] = useState<AppNotification | null>(null);
   const [soundBlocked, setSoundBlocked] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -502,7 +515,7 @@ export default function App() {
       {screen === "pay" && <PayScreen sessionId={readRoute(window.location.pathname + window.location.search).scanId ?? ''} onNavigate={navigate} onOpenPath={openPath} />}
       {screen === "payment-return" && <PaymentReturnScreen sessionId={readRoute(window.location.pathname + window.location.search).scanId ?? ''} onNavigate={navigate} />}
       {screen === "payment-cancelled" && <PaymentCancelledScreen sessionId={readRoute(window.location.pathname + window.location.search).scanId ?? ''} onNavigate={navigate} />}
-      {screen === "dashboard" && <DashboardScreen scanRunning={scanRunning} finishedScanId={finishedScanId} onViewResult={() => finishedScanId && navigate("results", false, finishedScanId)} onViewProgress={() => navigate("processing")} onNavigate={navigate} session={session} onLogout={handleLogout} notifications={notifications} onMarkNotificationsRead={markNotificationsRead} notificationPrefs={notificationPrefs} onNotificationPrefsChange={prefs => { setNotificationPrefs(prefs); saveNotificationPrefs(prefs); void supabase.auth.updateUser({ data: prefsToMetadata(prefs) }).then(({ error }) => { if (error) notify({ kind: "error", title: "Couldn't save your settings", message: "Saved on this browser only. Please try again." }); }); }} onOpenReport={scanId => { const id = scanId ?? scanResult?.analysis_run_id; if (id) navigate("results", false, id); }} />}
+      {screen === "dashboard" && <DashboardScreen theme={theme} onThemeChange={changeTheme} scanRunning={scanRunning} finishedScanId={finishedScanId} onViewResult={() => finishedScanId && navigate("results", false, finishedScanId)} onViewProgress={() => navigate("processing")} onNavigate={navigate} session={session} onLogout={handleLogout} notifications={notifications} onMarkNotificationsRead={markNotificationsRead} notificationPrefs={notificationPrefs} onNotificationPrefsChange={prefs => { setNotificationPrefs(prefs); saveNotificationPrefs(prefs); void supabase.auth.updateUser({ data: prefsToMetadata(prefs) }).then(({ error }) => { if (error) notify({ kind: "error", title: "Couldn't save your settings", message: "Saved on this browser only. Please try again." }); }); }} onOpenReport={scanId => { const id = scanId ?? scanResult?.analysis_run_id; if (id) navigate("results", false, id); }} />}
     </div>
   );
 }

@@ -73,3 +73,28 @@ function templateSelectionSends(chapters: { title: string; sections: string[] }[
   const picked = templateSelection(chapters, outline);
   return selectionToSend(offeredSections(outline), picked) !== undefined;
 }
+
+import { addSections, sectionStates, templateMissing, toggleSection } from './sectionSelection';
+
+test('ticking and unticking one section changes only that section', () => {
+  assert.deepEqual(toggleSection(OFFERED, null, 'methodology'), OFFERED.filter(name => name !== 'methodology'));
+  assert.deepEqual(toggleSection(OFFERED, ['abstract'], 'methodology'), ['abstract', 'methodology']);
+  assert.deepEqual(toggleSection(OFFERED, ['abstract', 'methodology'], 'abstract'), ['methodology']);
+});
+
+test('adding recommended sections keeps the earlier ticks and reading order', () => {
+  assert.deepEqual(addSections(OFFERED, ['methodology'], ['abstract']), ['abstract', 'methodology']);
+});
+
+test('each section is selected, unselected, or read but not offered', () => {
+  const withExtra = { ...outline, sections: [...outline.sections, { name: 'dedication', words: 5 }] };
+  const states = Object.fromEntries(sectionStates(withExtra, ['abstract', 'methodology']).map(item => [item.name, item.state]));
+  assert.equal(states['abstract'], 'selected');
+  assert.equal(states['introduction'], 'unselected');
+  assert.equal(states['dedication'], 'not-offered');
+});
+
+test('a template heading the paper does not have is reported unavailable, a heading it has in other words is not', () => {
+  const chapters = [{ title: 'CHAPTER II', sections: ['Related Literature', 'Statistical Treatment'] }];
+  assert.deepEqual(templateMissing(chapters, outline), ['Statistical Treatment']);
+});

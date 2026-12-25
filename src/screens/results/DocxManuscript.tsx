@@ -219,7 +219,7 @@ export const DocxManuscript = forwardRef<DocxManuscriptHandle, {
   };
 
   const readableView = narrow && readable;
-  return <div className={`docx-host docx-with-rail${narrow ? ' docx-narrow' : ''}${readableView ? ' docx-readable' : ''}`} aria-label="Your manuscript, as uploaded">
+  return <div className={`keep-light docx-host docx-with-rail${narrow ? ' docx-narrow' : ''}${readableView ? ' docx-readable' : ''}`} aria-label="Your manuscript, as uploaded">
     <style>{HOST_CSS}</style>
     <div ref={styleRef} />
     {status === 'ready' && pageCount > 1 && <nav ref={railRef} className="docx-rail print:hidden" aria-label="Pages">

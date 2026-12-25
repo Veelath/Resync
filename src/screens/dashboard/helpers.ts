@@ -1,3 +1,5 @@
+import { readName } from '../../lib/personName';
+
 export const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 export const avatarKey = (userId?: string) => `resync_avatar_${userId || "guest"}`;
 
@@ -24,21 +26,8 @@ export function resizeAvatar(file: File, size = 320): Promise<string> {
 }
 
 export function parseUserProfileMetadata(meta?: Record<string, any> | null, email?: string | null) {
-  const rawFullName = meta?.full_name || email?.split('@')[0] || 'User';
-  let firstName = meta?.first_name || '';
-  const middleName = meta?.middle_name || '';
-  let lastName = meta?.last_name || '';
-
-  // Heuristic: If first_name missing but full_name present, split heuristically (first word = first_name, rest = last_name)
-  if (!firstName && rawFullName) {
-    const parts = rawFullName.trim().split(/\s+/).filter(Boolean);
-    firstName = parts[0] || '';
-    lastName = parts.slice(1).join(' ') || '';
-  }
-
-  // A name edited in Resync is kept as separate parts, which a Google sign-in never overwrites; full_name is the fallback.
-  const fullName = meta?.first_name ? [firstName, middleName, lastName, meta.suffix].filter(Boolean).join(' ') : meta?.full_name || [firstName, middleName, lastName].filter(Boolean).join(' ') || rawFullName;
-  return { firstName, middleName, lastName, fullName };
+  const name = readName(meta, email);
+  return { firstName: name.first, middleName: name.middle, lastName: name.last, suffix: name.suffix, fullName: name.fullName, needsReview: name.needsReview };
 }
 
 export const CREDIT_PACKAGES = [

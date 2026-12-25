@@ -421,3 +421,38 @@
 .uf-areas-add { flex: none; border: 0; background: var(--uf-brand); color: #fff; border-radius: 999px; padding: 5px 12px; font: inherit; font-weight: 700; cursor: pointer; }
 .uf-areas-add span { text-transform: capitalize; }
 .uf-areas-add:disabled { opacity: .6; cursor: default; }
+
+/* Section tick boxes (Step 3) */
+.uf-outline-tools { display: flex; gap: 8px; font-size: 12.5px; }
+.uf-outline-label { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; cursor: pointer; }
+.uf-outline-label input { width: 16px; height: 16px; flex: none; accent-color: #2b25c8; }
+.uf-outline-help { margin: 0; font-size: 12.5px; color: #4d4a78; }
+.uf-field-hint { text-transform: none; letter-spacing: 0; font-family: inherit; font-weight: 600; }
+.uf-field-error { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: #b42318; }
+
+/* Saved templates gallery (Step 1) */
+.uf-tpl { display: flex; flex-direction: column; gap: 12px; }
+.uf-tpl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.uf-tpl-item { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 14px; border: 1px solid #e6e5f7; background: #f7f7fd; min-width: 0; }
+.uf-tpl-item.is-active { border-color: #2b25c8; box-shadow: 0 0 0 2px rgba(43, 37, 200, 0.12); }
+.uf-tpl-item.is-legacy { border-style: dashed; }
+.uf-tpl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.uf-tpl-name { font-size: 15px; overflow-wrap: anywhere; }
+.uf-tpl-meta { font-size: 12.5px; color: #6b6890; overflow-wrap: anywhere; }
+.uf-tpl-actions, .uf-tpl-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.uf-tpl-form { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #e6e5f7; border-radius: 14px; background: #f7f7fd; }
+.uf-tpl-form label, .uf-tpl-legacy-name { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 700; color: #4d4a78; }
+.uf-tpl-form small { font-weight: 500; color: #6b6890; }
+.uf-tpl-form input, .uf-tpl-legacy-name input { height: 38px; padding: 0 10px; border: 1px solid #dad8f2; border-radius: 10px; background: #fff; font: inherit; font-size: 14px; color: #0b0a2e; }
+.uf-tpl-form input:focus-visible, .uf-tpl-legacy-name input:focus-visible { outline: 2px solid #2b25c8; outline-offset: 1px; }
+.uf-tpl-note { margin: 0; font-size: 13px; color: #6b6890; }
+.uf-tpl-error { margin: 0; font-size: 13px; font-weight: 600; color: #b42318; }
+.uf-tpl-pick { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; font-size: 12.5px; font-weight: 700; color: #4d4a78; }
+.uf-tpl-pick select { height: 38px; padding: 0 8px; border: 1px solid #dad8f2; border-radius: 10px; background: #fff; font: inherit; font-size: 13.5px; font-weight: 600; color: #0b0a2e; width: 100%; }
+.uf-tpl-pick small { font-weight: 500; color: #6b6890; }
+
+.uf-gap-pop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(10, 10, 30, 0.45); padding: 16px; }
+.uf-gap-card { max-width: 420px; width: 100%; background: #fff; border-radius: 16px; padding: 20px 22px; box-shadow: 0 20px 50px rgba(10, 10, 40, 0.3); display: flex; flex-direction: column; gap: 8px; }
+.uf-gap-card h3 { margin: 0; font-size: 17px; color: #0b0a2e; }
+.uf-gap-card p { margin: 0; font-size: 14px; line-height: 1.45; color: #3a3860; }
+.uf-gap-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }

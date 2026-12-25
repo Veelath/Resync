@@ -9,16 +9,14 @@ import { executeManuscriptScan, ScanLimitError, getCreditBalance, getManuscriptO
 import './upload-motion.css';
 import './upload-flow.css';
 import { UploadTour, uploadTourSeen } from './UploadTour';
-import { useDragSelect } from './useDragSelect';
 import { previewParagraphs } from '../../lib/previewParagraphs';
 import { DocxPreview } from '../../components/DocxPreview';
 import { ProblemDialog } from './ProblemDialog';
 import { keepManuscriptFile, tagManuscriptFile } from '../../lib/manuscriptFile';
 import { canShowWordPreview } from '../../lib/docxPreview';
 import { wordOutlineReady, googleOutlineReady } from '../../lib/uploadReadiness';
-import { chosenSections, enoughSections, offeredSections, selectionToSend, templateSelection } from '../../lib/sectionSelection';
+import { addSections, chosenSections, enoughSections, offeredSections, sectionStates, selectionToSend, templateMissing, templateSelection, toggleSection } from '../../lib/sectionSelection';
 import { areaGaps, recommendedSections } from '../../lib/areaCheck';
-import { AreaWarning } from './AreaWarning';
 
 type UploadMode = "file" | "link";
 
@@ -30,8 +28,11 @@ const WORD_MIME_TYPES = [
 import { isDocx, docxMessage } from '../../lib/scanWait';
 import { slimDocx } from '../../lib/slimDocx';
 import { looksLikeManuscript, looksLikeTemplate, MANUSCRIPT_AS_TEMPLATE_MESSAGE, MAX_TEMPLATE_BYTES, NOT_A_TEMPLATE_MESSAGE, TEMPLATE_TOO_LARGE_MESSAGE } from '../../lib/templateCheck';
-import { fileToData, readSavedTemplate, savedFile, SAVED_TEMPLATE_KEY, type SavedTemplate, type TemplateChapter } from '../../lib/savedTemplate';
+import { readSavedTemplate, SAVED_TEMPLATE_KEY, type SavedTemplate, type TemplateChapter } from '../../lib/savedTemplate';
 import { TemplateViewer } from './TemplateViewer';
+import { AreaWarning } from './AreaWarning';
+import { SavedTemplates, templateMeta, useSavedTemplates } from './SavedTemplates';
+import type { SavedTemplateRecord } from '../../services/api';
 import { isBoldLine, parseTemplateOutline } from '../../lib/templateOutline';
 import { isUnreadableDocument, paperProblemTitle } from '../../lib/uploadProblem';
 import { FIRST_SCAN_FREE_ENABLED } from '../../lib/featureFlags';
@@ -187,25 +188,20 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
   const [editingSection, setEditingSection] = useState<{ cIdx: number; sIdx: number } | null>(null);
   const [newSectionText, setNewSectionText] = useState("");
   const [addingToChapter, setAddingToChapter] = useState<number | null>(null);
-  // Selection mode for deleting several sections at once: the ticked sections, as "chapter:section" positions.
-  const [pickChapter, setPickChapter] = useState<number | null>(null);   // the chapter whose sections are being ticked
-  const [picked, setPicked] = useState<Set<string>>(new Set());
 
-  // Saved template state & notification
-  const [savedTemplate, setSavedTemplate] = useState<SavedTemplate | null>(null);
-  // Which template is open in the viewer: the one attached now, or the saved one.
-  const [viewingTemplate, setViewingTemplate] = useState<'current' | 'saved' | null>(null);
+  // Templates kept on the account (several), the one in use, and the form that saves the attached template under a name.
+  const savedTemplates = useSavedTemplates(!!session?.user);
+  const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [gapWarn, setGapWarn] = useState(false);
+  // A template an earlier version kept only in this browser: offered once to move to the account.
+  const [legacyTemplate, setLegacyTemplate] = useState<SavedTemplate | null>(null);
+  const [viewingTemplate, setViewingTemplate] = useState<'current' | null>(null);
   const [templateNotification, setTemplateNotification] = useState<string | null>(null);
   const templateToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Dragging the mouse across headings selects them; Delete removes them and Escape lets them go.
-  const dragSelect = useDragSelect(picked, keys => { setPickChapter(null); setPicked(keys); });
   const templateToc = buildTemplateToc(templateChapters);
   // The template's headings as one value, so the manuscript is checked again when they change.
   const templateKey = templateToc ? JSON.stringify(templateToc) : "";
-  // The same File object between renders, so an open viewer does not redraw it.
-  const savedTemplateFile = useMemo(() => savedFile(savedTemplate), [savedTemplate]);
-  const savedOn = savedTemplate?.savedAt ? new Date(savedTemplate.savedAt).toLocaleDateString(undefined, { dateStyle: 'medium' }) : null;
-  const savedSections = savedTemplate?.chapters.reduce((total, chapter) => total + chapter.sections.length, 0) ?? 0;
   const [docInfo, setDocInfo] = useState<DocInfo | null>(null);
   const [docLoading, setDocLoading] = useState(false);
   const [creditBalance, setCreditBalance] = useState<number | null>(null);
@@ -216,13 +212,14 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
   const [outlineLoading, setOutlineLoading] = useState(false);
   const [outlineError, setOutlineError] = useState<string | null>(null);
   // A document with no research-paper structure is not scanned (a school template can supply its own headings, so it is let through).
-  // Which sections the scan reads: those the template keeps (Step 1). null = every section (no template, or it names too few).
+  // Which sections the scan reads: the ticks under "Sections to scan" (Step 3). null = every section.
   const offered = offeredSections(outline);
   // The template only suggests which sections to read (the server matches its headings by meaning when it can); the ticks decide.
   const suggestedSections = useMemo(() => (!templateChapters.length ? null
     : outline?.template_sections ?? templateSelection(templateChapters, outline)), [templateChapters, outline]);
   const pickKey = JSON.stringify([offered, suggestedSections]);   // another paper or template starts from its own suggestion
-  const selectedSections = suggestedSections;
+  const [pick, setPick] = useState<{ key: string; names: string[] } | null>(null);
+  const selectedSections = pick && pick.key === pickKey ? pick.names : suggestedSections;
   const chosen = chosenSections(offered, selectedSections);
   const sectionsToSend = selectionToSend(offered, selectedSections);
   const enoughChosen = enoughSections(offered, selectedSections);
@@ -230,9 +227,11 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
   const checked = offered.map(name => ({ name, role: outline?.sections.find(section => section.name === name)?.role }));
   const gaps = outline && enoughChosen ? areaGaps(checked, chosen) : [];
   const recommended = gaps.length ? recommendedSections(checked, chosen) : [];
-  // The recommendation goes into the template's last chapter, since the template decides what is scanned. The saved template is untouched.
-  const addToTemplate = (names: string[]) => setTemplateChapters(chapters => chapters.map((chapter, index) =>
-    index === chapters.length - 1 ? { ...chapter, sections: [...chapter.sections, ...names] } : chapter));
+  // The recommended sections are ticked. Neither the template nor the file is changed.
+  const tickSections = (names: string[]) => setPick({ key: pickKey, names: addSections(offered, selectedSections, names) });
+  const states = sectionStates(outline, selectedSections);
+  const unreadable = states.filter(item => item.state === 'not-offered');
+  const missingFromPaper = outline ? templateMissing(templateChapters, outline) : [];
   const notAPaper = outline?.looks_like_paper === false && (isUnreadableDocument(outline.paper_problem) || !templateChapters.some(chapter => chapter.sections.length));
   // On the confirm step a problem is also shown as a pop-up, so it cannot be missed below the preview. Closing it keeps the message on the page.
   const [dismissedProblem, setDismissedProblem] = useState<string | null>(null);
@@ -316,13 +315,9 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
     return () => { cancelled = true; };
   }, [step, activeFile]);
 
-  // Check localStorage on mount / when returning to the template step
+  // An older version kept one template in this browser only: found again when the person returns to the template step.
   useEffect(() => {
-    try {
-      setSavedTemplate(readSavedTemplate(localStorage));
-    } catch {
-      setSavedTemplate(null);
-    }
+    try { setLegacyTemplate(readSavedTemplate(localStorage)); } catch { setLegacyTemplate(null); }
   }, [step]);
 
   // Clean up notification timer on unmount
@@ -344,62 +339,28 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
     }, 2000);
   }
 
-  async function handleSaveTemplate() {
-    if (!templateChapters.length) return;   // chapters alone are enough: an uploaded template often has chapters before any sections
-    try {
-      const existing = localStorage.getItem(SAVED_TEMPLATE_KEY);
-      if (existing) {
-        const confirmed = window.confirm("Overwrite saved template?");
-        if (!confirmed) return;
-      }
-      const dataToSave: SavedTemplate = {
-        chapters: templateChapters,
-        checked: true,   // came from a file that passed looksLikeTemplate
-        savedAt: new Date().toISOString(),
-        // The file is kept too, so the student can look at it again.
-        ...(customTemplateFile ? { fileName: customTemplateFile.name, fileData: await fileToData(customTemplateFile) } : {}),
-      };
-      localStorage.setItem(SAVED_TEMPLATE_KEY, JSON.stringify(dataToSave));
-      setSavedTemplate(dataToSave);
-      showTemplateToast("Template saved.");
-    } catch (e) {
-      console.error("Failed to save template to localStorage:", e);
-      notify({ kind: 'error', title: "Couldn't save the template", message: 'Please try again.' });
-    }
+  /** Fills the page with a saved template: its headings and its original file. */
+  function useSavedRecord(template: SavedTemplateRecord, file: File) {
+    setCustomTemplateFile(file);
+    setTemplateParseError(null);
+    setTemplateChapters(template.chapters.map((chapter, index) => ({ id: `c${index + 1}`, title: chapter.title, sections: chapter.sections })));
+    setActiveTemplateId(template.id);
+    showTemplateToast(`Using "${template.name}".`);
   }
 
-  async function handleUseSavedTemplate() {
-    try {
-      const saved = readSavedTemplate(localStorage);
-      if (!saved) throw new Error('Saved template missing or invalid');
-      // A template saved before files were checked may be any document.
-      const headings = saved.chapters.flatMap(chapter => [chapter.title, ...chapter.sections]);
-      if (!saved.checked && !looksLikeTemplate(headings)) { rejectTemplate(NOT_A_TEMPLATE_MESSAGE); return; }
-      // A paper saved as a template before papers were refused is refused now. The saved copy itself is left alone.
-      const kept = savedFile(saved);
-      if (kept) {
-        const parsed = await (/\.txt$/i.test(kept.name) ? parseTextTemplate(kept) : parseDocxTemplate(kept)).catch(() => null);
-        if (parsed && looksLikeManuscript(parsed.lines)) { rejectTemplate(MANUSCRIPT_AS_TEMPLATE_MESSAGE); return; }
-      }
-      setCustomTemplateFile(kept);
-      setTemplateParseError(null);
-      setTemplateChapters(saved.chapters);
-      showTemplateToast("Saved template loaded.");
-    } catch (e) {
-      console.error("Failed to load saved template from localStorage:", e);
-      notify({ kind: 'error', title: "Couldn't load the saved template", message: 'Please try again.' });
-    }
+  /** The browser-only template of an older version: its headings, when its file was not kept. */
+  function useLegacyHeadings() {
+    if (!legacyTemplate) return;
+    setCustomTemplateFile(null);
+    setTemplateParseError(null);
+    setTemplateChapters(legacyTemplate.chapters);
+    setActiveTemplateId(null);
+    showTemplateToast("Headings loaded.");
   }
 
-  function handleDeleteSavedTemplate() {
-    if (!window.confirm("Delete your saved template? This cannot be undone.")) return;
-    try {
-      localStorage.removeItem(SAVED_TEMPLATE_KEY);
-      setSavedTemplate(null);
-      showTemplateToast("Saved template deleted.");
-    } catch {
-      notify({ kind: 'error', title: "Couldn't delete the saved template", message: 'Please try again.' });
-    }
+  function finishLegacy() {
+    try { localStorage.removeItem(SAVED_TEMPLATE_KEY); } catch { /* storage switched off */ }
+    setLegacyTemplate(null);
   }
 
   function handleRemoveAllSections() {
@@ -433,6 +394,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
     // Only the writing of a template is read, so pictures are not kept with a larger Word file.
     if (file.size > SLIM_TEMPLATE_BYTES && !isTextTemplate) file = await slimDocx(file, true);
     setCustomTemplateFile(file);
+    setActiveTemplateId(null);
     setTemplateParseError(null);
     try {
       const parsed = isTextTemplate ? await parseTextTemplate(file) : await parseDocxTemplate(file);
@@ -495,6 +457,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
   }
 
   function handleResetTemplate() {
+    setActiveTemplateId(null);
     setTemplateChapters([]);
     setCustomTemplateFile(null);
     setTemplateParseError(null);
@@ -567,7 +530,6 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
   }
 
   function handleRemoveSection(cIdx: number, sIdx: number) {
-    setPicked(new Set());   // the positions shift, so an old selection would point at other headings
     setTemplateChapters(prev => prev.map((ch, i) => i === cIdx ? { ...ch, sections: ch.sections.filter((_, si) => si !== sIdx) } : ch));
   }
 
@@ -576,22 +538,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
     const chapter = templateChapters[cIdx];
     if (!chapter || !window.confirm(`Remove "${chapter.title}" and its ${chapter.sections.length} ${chapter.sections.length === 1 ? "section" : "sections"} from the template?`)) return;
     setTemplateChapters(prev => prev.filter((_, i) => i !== cIdx));
-    setPicked(new Set());
-    setPickChapter(null);
     showTemplateToast("Chapter removed.");
-  }
-
-  /** Delete every section ticked in selection mode. */
-  function handleRemovePicked() {
-    if (!picked.size) return;
-    setTemplateChapters(prev => prev.map((ch, c) => ({ ...ch, sections: ch.sections.filter((_, s) => !picked.has(`${c}:${s}`)) })));
-    showTemplateToast(`${picked.size} ${picked.size === 1 ? "section" : "sections"} removed.`);
-    setPicked(new Set());
-    setPickChapter(null);
-  }
-
-  function togglePicked(key: string) {
-    setPicked(prev => { const next = new Set(prev); if (next.has(key)) next.delete(key); else next.add(key); return next; });
   }
 
   function handleAddSectionSubmit(cIdx: number) {
@@ -604,18 +551,6 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
   function handleUpdateSection(cIdx: number, sIdx: number, val: string) {
     setTemplateChapters(prev => prev.map((ch, i) => i === cIdx ? { ...ch, sections: ch.sections.map((s, si) => si === sIdx ? val : s) } : ch));
   }
-
-  const dragged = pickChapter === null ? picked.size : 0;
-  useEffect(() => {
-    if (step !== 1 || !dragged) return;
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.target as HTMLElement).closest?.('input, textarea, select')) return;
-      if (event.key === 'Escape') setPicked(new Set());
-      else if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); handleRemovePicked(); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
 
   const stepMeta = [
     { n: 1, title: "1. Chapter Template (Optional)", sub: "Attach, edit or use saved headings" },
@@ -689,11 +624,11 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
               onAction={() => { setTemplateDialog(null); customTemplateInputRef.current?.click(); }} onClose={() => setTemplateDialog(null)} />}
             <h1 className="sr-only">Optional chapter template</h1>
             <div className="uf-actions">
-                <button type="button" onClick={handleSaveTemplate} disabled={!templateChapters.length} className="uf-btn is-ghost is-sm">
+                <button type="button" onClick={() => { setSaveOpen(true); document.getElementById('saved-templates')?.scrollIntoView({ block: 'nearest' }); }} disabled={!templateChapters.length || !session?.user} title={!session?.user ? "Sign in to save templates to your account." : !templateChapters.length ? "Attach a template first." : undefined} className="uf-btn is-ghost is-sm">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z" /><polyline points="17 21 17 13 7 13 7 21" /><polyline points="7 3 7 8 15 8" /></svg>
                   Save template
                 </button>
-                <button type="button" onClick={handleUseSavedTemplate} disabled={!savedTemplate} title={!savedTemplate ? "No saved template yet. Save one first." : undefined} className="uf-btn is-ghost is-sm">Use saved template</button>
+                <button type="button" onClick={() => document.getElementById('saved-templates')?.scrollIntoView({ block: 'nearest' })} disabled={!session?.user} className="uf-btn is-ghost is-sm">Saved templates{savedTemplates.items.length ? ` (${savedTemplates.items.length})` : ''}</button>
                 <button type="button" onClick={handleRemoveAllSections} disabled={!hasChapters && !customTemplateFile} className="uf-btn is-ghost is-danger is-sm">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /></svg>
                   Remove all sections
@@ -712,10 +647,7 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
 
             <div className="uf-grid">
               <div className="uf-col">
-                {hasChapters && <p className="m-0 text-[12px] text-gray-500">Tip: drag your mouse across headings to select several, then press Delete.</p>}
-                <div className="uf-template-scroll" onMouseDown={dragSelect.onMouseDown}>
-                {/* A paper is already uploaded (the person came back from Step 3): what its kept sections cannot compare yet. */}
-                {hasChapters && <AreaWarning gaps={gaps} recommended={recommended} onAdd={addToTemplate} />}
+                <div className="uf-template-scroll">
                 {templateChapters.map((ch, cIdx) => (
                   <div key={ch.id} className="p-5 rounded-2xl border border-gray-200 bg-white shadow-sm hover:border-gray-300 transition-all">
                     {/* Chapter header */}
@@ -727,19 +659,6 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                         <h3 className="text-sm font-bold text-gray-900">{ch.title}</h3>
                       </div>
                       <div className="flex items-center gap-2">
-                        {ch.sections.length > 0 && pickChapter !== cIdx && (
-                          <button type="button" onClick={() => { setPickChapter(cIdx); setPicked(new Set()); }} className="text-[11px] font-semibold text-gray-500 hover:text-blue-600 underline-offset-2 hover:underline">Select several</button>
-                        )}
-                        {pickChapter === cIdx && (
-                          <>
-                            <button type="button" className="text-[11px] font-semibold text-gray-500 hover:text-blue-600 underline-offset-2 hover:underline"
-                              onClick={() => setPicked(ch.sections.every((_, sIdx) => picked.has(`${cIdx}:${sIdx}`)) ? new Set() : new Set(ch.sections.map((_, sIdx) => `${cIdx}:${sIdx}`)))}>
-                              {ch.sections.every((_, sIdx) => picked.has(`${cIdx}:${sIdx}`)) ? "Unselect all" : "Select all"}
-                            </button>
-                            <button type="button" onClick={handleRemovePicked} disabled={!picked.size} className="rounded-lg border border-red-200 px-2 py-0.5 text-[11px] font-semibold text-red-600 enabled:hover:bg-red-50 disabled:opacity-40">Delete selected ({picked.size})</button>
-                            <button type="button" onClick={() => { setPickChapter(null); setPicked(new Set()); }} className="text-[11px] font-semibold text-gray-500 hover:text-gray-800">Cancel</button>
-                          </>
-                        )}
                         <span className="text-[11px] font-medium text-gray-400 mono">
                           {ch.sections.length} sections
                         </span>
@@ -756,10 +675,8 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                         return (
                           <div
                             key={sIdx}
-                            data-select={`${cIdx}:${sIdx}`}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors ${picked.has(`${cIdx}:${sIdx}`) ? 'bg-indigo-100 border-[#2b25c8] text-[#1a1670]' : 'bg-gray-50/80 border-gray-200 text-gray-800 hover:bg-gray-100/80'}`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors bg-gray-50/80 border-gray-200 text-gray-800 hover:bg-gray-100/80"
                           >
-                            {pickChapter === cIdx && <input type="checkbox" checked={picked.has(`${cIdx}:${sIdx}`)} onChange={() => togglePicked(`${cIdx}:${sIdx}`)} aria-label={`Select ${sec}`} />}
                             {isEditing ? (
                               <input
                                 autoFocus
@@ -860,18 +777,8 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
 
                 {viewingTemplate === 'current' && customTemplateFile && <TemplateViewer name={customTemplateFile.name} detail="The template attached to this scan"
                   file={customTemplateFile} onClose={() => setViewingTemplate(null)} />}
-                {viewingTemplate === 'saved' && savedTemplate && <TemplateViewer name={savedTemplate.fileName ?? "Saved template"} detail={savedOn ? `Saved ${savedOn} in this browser` : "Saved in this browser"}
-                  file={savedTemplateFile} onClose={() => setViewingTemplate(null)} />}
 
                 </div>
-
-                {dragged > 0 && <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-[#dad8f2] bg-[#f6f5ff] px-4 py-2">
-                  <b className="mr-auto text-[13px] text-[#0b0a2e]">{dragged} {dragged === 1 ? 'section' : 'sections'} selected</b>
-                  <button type="button" onClick={handleRemovePicked} className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-700">Delete selected</button>
-                  <button type="button" onClick={() => setPicked(new Set())} className="text-xs font-semibold text-gray-500 hover:text-gray-800">Cancel</button>
-                </div>}
-                {dragSelect.box && <div aria-hidden="true" className="pointer-events-none fixed z-50 rounded border border-[#2b25c8] bg-[#2b25c8]/10"
-                  style={{ left: dragSelect.box.left, top: dragSelect.box.top, width: dragSelect.box.right - dragSelect.box.left, height: dragSelect.box.bottom - dragSelect.box.top }} />}
 
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
                   <button type="button" onClick={() => { handleResetTemplate(); setStep(2); }} className="uf-btn is-ghost is-lg" style={{ padding: "0 26px" }}>Skip, use detected headings</button>
@@ -891,18 +798,12 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                     <div className="uf-row"><span>Total sections</span><b>{templateToc?.length ?? 0} headings</b></div>
                   </div>
                 </div>
-                {savedTemplate && <section aria-label="Your saved template" className="uf-card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 12 }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div className="uf-eb is-muted">Your saved template</div>
-                    <b style={{ display: "block", fontSize: 15.5, overflowWrap: "anywhere" }}>{savedTemplate.fileName ?? "Saved headings"}</b>
-                    <span style={{ fontSize: 13, color: "#6b6890" }}>{savedOn ? `Saved ${savedOn} · ` : ""}{savedTemplate.chapters.length} {savedTemplate.chapters.length === 1 ? "chapter" : "chapters"} · {savedSections} {savedSections === 1 ? "section" : "sections"} · kept in this browser</span>
-                  </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                    <button type="button" onClick={handleUseSavedTemplate} className="uf-btn is-ghost is-sm" style={{ gridColumn: "1 / -1", justifyContent: "center" }}>Use this template</button>
-                    <button type="button" onClick={() => setViewingTemplate('saved')} className="uf-btn is-ghost is-sm" style={{ justifyContent: "center" }}>View</button>
-                    <button type="button" onClick={handleDeleteSavedTemplate} className="uf-btn is-ghost is-danger is-sm" style={{ justifyContent: "center" }}>Delete</button>
-                  </div>
-                </section>}
+                <div id="saved-templates">
+                  <SavedTemplates state={savedTemplates} signedIn={!!session?.user} activeId={activeTemplateId} onUse={useSavedRecord}
+                    current={{ file: customTemplateFile, chapters: templateChapters.map(chapter => ({ title: chapter.title, sections: chapter.sections })) }}
+                    saveOpen={saveOpen} onSaveOpenChange={setSaveOpen} legacy={legacyTemplate} onLegacyDone={finishLegacy} onLegacyUse={useLegacyHeadings}
+                    notify={(message, kind) => kind === 'error' ? notify({ kind: 'error', title: 'Templates', message }) : showTemplateToast(message)} />
+                </div>
               </div>
             </div>
           </div>
@@ -1010,8 +911,8 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
             <h1 className="sr-only">Is this the right document?</h1>
             <div className="uf-grid is-wide">
               <div className="uf-col" style={{ gap: 12 }}>
-                  <div className="uf-paper" style={canShowWordPreview(previewFile, previewFailed) ? { height: "auto", minHeight: 320, padding: 10, overflow: "clip" } : { height: "auto", minHeight: 260, maxHeight: "calc(100vh - 260px)", overflow: "auto" }} role={canShowWordPreview(previewFile, previewFailed) ? undefined : "region"} tabIndex={canShowWordPreview(previewFile, previewFailed) ? undefined : 0} aria-label={canShowWordPreview(previewFile, previewFailed) ? undefined : "Simplified document preview"}>
-                    {/* The preview is the uploaded file itself and takes no part in choosing sections: that is done in the template (Step 1). */}
+                  <div className="uf-paper keep-light" style={canShowWordPreview(previewFile, previewFailed) ? { height: "auto", minHeight: 320, padding: 10, overflow: "clip" } : { height: "auto", minHeight: 260, maxHeight: "calc(100vh - 260px)", overflow: "auto" }} role={canShowWordPreview(previewFile, previewFailed) ? undefined : "region"} tabIndex={canShowWordPreview(previewFile, previewFailed) ? undefined : 0} aria-label={canShowWordPreview(previewFile, previewFailed) ? undefined : "Simplified document preview"}>
+                    {/* The preview is the uploaded file itself; the section tick boxes are in the "Sections to scan" card beside it and never touch the file. */}
                     {canShowWordPreview(previewFile, previewFailed) && previewFile ? (
                       <DocxPreview file={previewFile} onFailed={() => setPreviewFailed(previewFile)} />
                     ) : linkState === "loading" || outlineLoading ? (
@@ -1046,10 +947,22 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="w-4 h-4" aria-hidden="true"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>
                 Choose a different document
               </button>
-              <button type="button" onClick={handleScan} disabled={isScanning || notAPaper || !enoughChosen || (mode === "file" ? !uploadedFile || !wordOutlineReady(outlineLoading, outlineError, !!outline) : !link.trim() || !googleOutlineReady(linkState, outlineLoading, outlineError, !!outline))} className="uf-btn is-lg is-grow um-cta">
+              <button type="button" onClick={() => (missingFromPaper.length || unreadable.length) ? setGapWarn(true) : handleScan()} disabled={isScanning || notAPaper || !enoughChosen || (mode === "file" ? !uploadedFile || !wordOutlineReady(outlineLoading, outlineError, !!outline) : !link.trim() || !googleOutlineReady(linkState, outlineLoading, outlineError, !!outline))} className="uf-btn is-lg is-grow um-cta">
                 {isScanning ? "Scanning manuscript…" : gaps.length ? "Scan anyway" : "Yes, run coherence scan"}
                 {!isScanning && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" className="w-4 h-4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>}
               </button>
+              {gapWarn && <div className="uf-gap-pop" role="alertdialog" aria-modal="true" aria-labelledby="uf-gap-title" data-testid="gap-warning" onClick={e => { if (e.target === e.currentTarget) setGapWarn(false); }}>
+                <div className="uf-gap-card">
+                  <h3 id="uf-gap-title">Some sections can't be checked</h3>
+                  {missingFromPaper.length > 0 && <p>Your template expects <b>{missingFromPaper.join(", ")}</b>, which could not be found in this paper by name. Nothing is compared or reported for {missingFromPaper.length > 1 ? "them" : "it"}, so the results may be incomplete.</p>}
+                  {unreadable.length > 0 && <p><b>{unreadable.map(item => item.name).join(", ")}</b> {unreadable.length > 1 ? "were" : "was"} read but can't be offered for comparison, so {unreadable.length > 1 ? "they" : "it"} won't appear in the results.</p>}
+                  <p>Your file is never changed.</p>
+                  <div className="uf-gap-actions">
+                    <button type="button" className="uf-btn is-ghost" onClick={() => setGapWarn(false)}>Go back</button>
+                    <button type="button" className="uf-btn" onClick={() => { setGapWarn(false); handleScan(); }}>Scan anyway</button>
+                  </div>
+                </div>
+              </div>}
             </div>
               </div>
 
@@ -1072,18 +985,24 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                     <p style={{ margin: 0, fontSize: 13.5, color: "#6b6890" }}>Finding the sections the scan will compare…</p>
                   ) : outline ? (
                     <>
-                      <AreaWarning gaps={gaps} recommended={recommended} onAdd={addToTemplate} disabled={isScanning} />
-                      <ol className="uf-outline" role="list" aria-label="Sections to scan" tabIndex={0}>
-                        {offered.map((name, index) => (
-                          <li key={`${name}-${index}`} className={chosen.includes(name) ? undefined : "is-left-out"}>
-                            <span className="uf-outline-name">{name}</span>
-                            {!chosen.includes(name) && <span className="uf-outline-note">Not scanned</span>}
-                          </li>
-                        ))}
+                      <AreaWarning gaps={gaps} recommended={recommended} onAdd={tickSections} disabled={isScanning} />
+                      {offered.length > 0 && <div className="uf-outline-tools">
+                        <button type="button" className="uf-btn is-ghost is-sm" disabled={isScanning || chosen.length === offered.length} onClick={() => setPick({ key: pickKey, names: offered })}>Select all</button>
+                        <button type="button" className="uf-btn is-ghost is-sm" disabled={isScanning || chosen.length === 0} onClick={() => setPick({ key: pickKey, names: [] })}>Clear</button>
+                      </div>}
+                      <ol className="uf-outline" role="group" aria-label="Sections to scan" data-testid="sections-list">
+                        {offered.map((name, index) => {
+                          const on = chosen.includes(name);
+                          return <li key={`${name}-${index}`} className={on ? undefined : "is-left-out"}>
+                            <label className="uf-outline-label">
+                              <input type="checkbox" checked={on} disabled={isScanning} onChange={() => setPick({ key: pickKey, names: toggleSection(offered, selectedSections, name) })} aria-label={`Scan ${name}`} />
+                              <span className="uf-outline-name">{name}</span>
+                              <span className="uf-outline-note">{on ? "Will be scanned" : "Not selected"}</span>
+                            </label>
+                          </li>;
+                        })}
                       </ol>
-                      {hasChapters && !!offered.length && !suggestedSections && <p style={{ margin: 0, fontSize: 13, color: "#4d4a78" }}>
-                        Your template names too few sections of this paper, so every section is scanned.
-                      </p>}
+                      {hasChapters && !!offered.length && !suggestedSections && <p className="uf-outline-help">Your template names too few sections of this paper, so every section started ticked.</p>}
                       {!enoughChosen && <p role="alert" style={{ margin: 0, fontSize: 12.5, color: "#8f1d36", fontWeight: 600 }}>At least two sections are needed. A score is how well sections agree with each other.</p>}
                       {outline.structure !== "headings" && <p style={{ margin: 0, fontSize: 12.5, color: "#8a5a12" }}>
                         {outline.structure === "split" ? "No headings found, so the scan will read it in equal parts." : "Headings were found by their shape, not their name."}

@@ -1,0 +1,18 @@
+/* Hand-written parts of the dark theme (the colour re-mapping itself is generated into theme-dark.css). */
+html[data-theme="dark"] { color-scheme: dark; --border: rgba(255, 255, 255, 0.14); --ring: #8b87ff; }
+html[data-theme="dark"] body { background-color: #22242f; }
+html[data-theme="dark"] ::selection { background: rgba(139, 135, 255, 0.35); }
+
+/* Settings > Appearance */
+.uf-theme-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.uf-theme-option { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 2px solid #dad8f2; background: #fff; font: inherit; font-weight: 700; color: #0b0a2e; cursor: pointer; text-align: left; }
+.uf-theme-option[aria-checked="true"] { border-color: #2b25c8; box-shadow: 0 0 0 3px rgba(43, 37, 200, 0.14); }
+.uf-theme-option:focus-visible { outline: 2px solid #2b25c8; outline-offset: 2px; }
+.uf-theme-swatch { width: 38px; height: 38px; border-radius: 10px; border: 1px solid #dad8f2; flex: none; }
+.uf-theme-swatch[data-swatch="light"] { background: linear-gradient(135deg, #ffffff 55%, #eef0ff 55%); }
+.uf-theme-swatch[data-swatch="dark"] { background: linear-gradient(135deg, #2b2d3b 55%, #3b3d50 55%); border-color: #3a3c4f; }
+html[data-theme="dark"] .uf-theme-option[aria-checked="true"] { border-color: #8b87ff; box-shadow: 0 0 0 3px rgba(139, 135, 255, 0.22); }
+@media (prefers-reduced-motion: no-preference) { html { transition: background-color 0.15s; } }
+
+/* The dark-blue logo: light and dark swap, hues stay (the blue mark turns light blue). */
+html[data-theme="dark"] .resync-logo { filter: invert(1) hue-rotate(180deg); }

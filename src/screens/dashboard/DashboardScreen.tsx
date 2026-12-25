@@ -6,6 +6,7 @@ import { CreditsPanel } from './CreditsPanel';
 import { ChangePasswordCard } from './ChangePasswordCard';
 import { DashboardHeader } from './DashboardHeader';
 import type { AppNotification, NotificationPrefs } from '../../components/ScanNotifications';
+import type { Theme } from '../../lib/theme';
 import { PaymentModal, type CreditModalStep } from './PaymentModal';
 import { DashboardHome } from './DashboardHome';
 import { AcademicProfileView } from './AcademicProfileView';
@@ -20,6 +21,7 @@ import type React from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
 import { emailError } from '../../lib/validation';
+import { initialsOf, nameToMetadata, validateName, type NameErrors } from '../../lib/personName';
 import { isPasswordValid, passwordPolicyMessage } from '../../components/PasswordRequirements';
 import { createCheckout, getCreditBalance, getCreditHistory, getMyPayments, isAdministrator, type MyPayment } from '../../services/api';
 
@@ -30,7 +32,7 @@ const readAcademic = (meta?: Record<string, unknown> | null): AcademicInfo => ({
 });
 const academicToMetadata = (info: AcademicInfo) => ({ university: info.university.trim(), program: info.program.trim(), year_level: info.yearLevel.trim(), research_title: info.researchTitle.trim() });
 
-export function DashboardScreen({ scanRunning = false, finishedScanId = null, onViewResult, onViewProgress, onNavigate, session, onLogout, notifications = [], onMarkNotificationsRead, onOpenReport, notificationPrefs = { alerts: true, sound: true }, onNotificationPrefsChange }: { scanRunning?: boolean; onViewProgress?: () => void; finishedScanId?: string | null; onViewResult?: () => void; notificationPrefs?: NotificationPrefs; onNotificationPrefsChange?: (prefs: NotificationPrefs) => void; onNavigate: (s: Screen, asSample?: boolean, resultId?: string) => void; session?: Session | null; onLogout?: () => void; notifications?: AppNotification[]; onMarkNotificationsRead?: () => void; onOpenReport?: (scanId?: string) => void }) {
+export function DashboardScreen({ theme = 'light', onThemeChange, scanRunning = false, finishedScanId = null, onViewResult, onViewProgress, onNavigate, session, onLogout, notifications = [], onMarkNotificationsRead, onOpenReport, notificationPrefs = { alerts: true, sound: true }, onNotificationPrefsChange }: { theme?: Theme; onThemeChange?: (theme: Theme) => void; scanRunning?: boolean; onViewProgress?: () => void; finishedScanId?: string | null; onViewResult?: () => void; notificationPrefs?: NotificationPrefs; onNotificationPrefsChange?: (prefs: NotificationPrefs) => void; onNavigate: (s: Screen, asSample?: boolean, resultId?: string) => void; session?: Session | null; onLogout?: () => void; notifications?: AppNotification[]; onMarkNotificationsRead?: () => void; onOpenReport?: (scanId?: string) => void }) {
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const [activeNav, setActiveNav] = useState<"Dashboard" | "Academic Profile" | "Settings" | "Usage / Credits">("Dashboard");
@@ -77,11 +79,15 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
     firstName: initialResolved.firstName,
     middleName: initialResolved.middleName,
     lastName: initialResolved.lastName,
+    suffix: initialResolved.suffix,
     fullName: initialResolved.fullName,
     email: session?.user?.email || '',
     contactNumber: String(session?.user?.user_metadata?.contact_number ?? ""),
   });
   const [draft, setDraft] = useState(profile);
+  // An older account with one full name: the parts below are a guess until the person checks them and saves.
+  const [nameNeedsReview, setNameNeedsReview] = useState(initialResolved.needsReview);
+  const [nameErrors, setNameErrors] = useState<NameErrors>({});
   const [academicInfo, setAcademicInfo] = useState(() => readAcademic(session?.user?.user_metadata));
   const [profileNotice, setProfileNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   useEffect(() => { setAcademicInfo(readAcademic(session?.user?.user_metadata)); }, [session?.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -91,35 +97,42 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
   const canChangeEmail = (session?.user?.app_metadata?.providers as string[] | undefined)?.includes("email") ?? true;
   async function saveProfile(nextAcademic: AcademicInfo) {
     setProfileNotice(null);
-    const name = draft.fullName.trim().replace(/\s+/g, " ");
-    if (!name || /\d/.test(name)) { setProfileNotice({ kind: "error", text: "Enter your name using letters only." }); return; }
+    const parts = { first: draft.firstName, middle: draft.middleName, last: draft.lastName, suffix: draft.suffix };
+    const problems = validateName(parts, profile.middleName);
+    setNameErrors(problems);
+    if (Object.keys(problems).length) { setProfileNotice({ kind: "error", text: "Check the highlighted name fields." }); return; }
     const contact = draft.contactNumber.trim();
     if (contact && !/^\+?[\d\s()-]{7,20}$/.test(contact)) { setProfileNotice({ kind: "error", text: "Enter a valid contact number, for example 0917 123 4567." }); return; }
     const email = draft.email.trim().toLowerCase();
     const emailChanged = canChangeEmail && email !== profile.email.trim().toLowerCase();
     const problem = emailChanged ? emailError(email) : null;
     if (problem) { setProfileNotice({ kind: "error", text: problem }); return; }
-    const [first, ...rest] = name.split(" ");
+    const saved = nameToMetadata(parts);
     const { error } = await supabase.auth.updateUser({
       ...(emailChanged ? { email } : {}),
-      data: { full_name: name, first_name: first, middle_name: "", last_name: rest.join(" "), suffix: "", contact_number: contact, ...academicToMetadata(nextAcademic) },
+      data: { ...saved, contact_number: contact, ...academicToMetadata(nextAcademic) },
     });
     if (error) { checkAuthError(error); setProfileNotice({ kind: "error", text: /session/i.test(error.message) ? "Your session has expired. Please sign in again." : error.message || "We could not save your profile. Please try again." }); return; }
-    setProfile({ ...draft, fullName: name, firstName: first, middleName: "", lastName: rest.join(" "), contactNumber: contact, email: emailChanged || !canChangeEmail ? profile.email : draft.email });
+    setProfile({ ...draft, fullName: saved.full_name, firstName: saved.first_name, middleName: saved.middle_name, lastName: saved.last_name, suffix: saved.suffix, contactNumber: contact, email: emailChanged || !canChangeEmail ? profile.email : draft.email });
+    setNameNeedsReview(false);
+    setNameErrors({});
     setAcademicInfo(nextAcademic);
     setEditMode(false);
     setProfileNotice({ kind: "ok", text: emailChanged ? "Profile saved. Check your new inbox to confirm the email change." : "Profile saved." });
   }
-  function cancelEdit() { setDraft(profile); setEditMode(false); setProfileNotice(null); }
+  function cancelEdit() { setDraft(profile); setEditMode(false); setProfileNotice(null); setNameErrors({}); }
 
   useEffect(() => {
     if (session?.user) {
       const resolved = parseUserProfileMetadata(session.user.user_metadata, session.user.email);
+      setNameNeedsReview(resolved.needsReview);
+      // Every part is taken from the account as it is, so a cleared middle initial or suffix stays cleared.
       setProfile(prev => ({
         ...prev,
-        firstName: resolved.firstName || prev.firstName || '',
-        middleName: resolved.middleName || prev.middleName || '',
-        lastName: resolved.lastName || prev.lastName || '',
+        firstName: resolved.firstName,
+        middleName: resolved.middleName,
+        lastName: resolved.lastName,
+        suffix: resolved.suffix,
         fullName: resolved.fullName || prev.fullName || 'User',
         email: session.user.email || prev.email || '',
         contactNumber: String(session.user.user_metadata?.contact_number ?? prev.contactNumber ?? ''),
@@ -283,12 +296,11 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
                 {([
                   ["settings-profile", "Profile", "M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z"],
                   ["settings-notifications", "Notifications", "M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"],
+                  ["settings-appearance", "Appearance", "M12 3a9 9 0 109 9 7 7 0 01-9-9z"],
                   ["settings-password", "Password", "M5 11h14v10H5zM8 11V7a4 4 0 018 0v4"],
-                  ["credits", "Credits", "M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v10M9 10h4.5a1.5 1.5 0 010 3H9.5a1.5 1.5 0 000 3H15"],
                 ] as const).map(([id, label, icon]) => (
                   <button key={id} type="button" className={`uf-snav-item ${settingsSection === id ? "is-on" : ""}`}
                     onClick={() => {
-                      if (id === "credits") { setActiveNav("Usage / Credits"); return; }
                       setSettingsSection(id);
                       document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
                     }}>
@@ -307,7 +319,7 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
                     </header>
                     <div className="uf-row-box">
                       <span style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
-                        <span className="uf-av">{(profile.fullName || "U").split(/\s+/).map(part => part[0]).join("").slice(0, 2).toLowerCase()}</span>
+                        <span className="uf-av">{initialsOf({ first: profile.firstName, middle: profile.middleName, last: profile.lastName, suffix: profile.suffix }, (profile.fullName || "U")[0]).toLowerCase()}</span>
                         <span className="truncate">{profile.fullName}</span>
                       </span>
                       <button type="button" onClick={() => setActiveNav("Academic Profile")} className="uf-btn is-ghost is-sm">Open profile →</button>
@@ -352,6 +364,24 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
                   </section>
                 </div>
 
+                <section id="settings-appearance" className="uf-card uf-block" aria-labelledby="appearance-title">
+                  <header className="uf-block-head">
+                    <span className="uf-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5" aria-hidden="true"><path d="M12 3a9 9 0 109 9 7 7 0 01-9-9z" /></svg></span>
+                    <div><b id="appearance-title">Appearance</b><div>Choose a light or dark look for the whole app. Your manuscript and template documents always keep their own colours.</div></div>
+                  </header>
+                  <div role="radiogroup" aria-label="Theme" className="uf-theme-choice">
+                    {([["light", "Light"], ["dark", "Dark"]] as const).map(([value, label]) => (
+                      <button key={value} type="button" role="radio" aria-checked={theme === value} data-theme-choice={value}
+                        onClick={() => onThemeChange?.(value)}
+                        onKeyDown={event => { if (event.key === "ArrowRight" || event.key === "ArrowLeft" || event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); onThemeChange?.(theme === "light" ? "dark" : "light"); } }}
+                        tabIndex={theme === value ? 0 : -1} className="uf-theme-option">
+                        <span className="uf-theme-swatch" data-swatch={value} aria-hidden="true" />
+                        <span>{label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+
                 <div id="settings-password">
                   <ChangePasswordCard pwSuccessMsg={pwSuccessMsg} pwErrorMsg={pwErrorMsg} currentPw={currentPw} setCurrentPw={setCurrentPw} newPw={newPw} setNewPw={setNewPw} confirmPw={confirmPw} setConfirmPw={setConfirmPw} showCurrentPw={showCurrentPw} setShowCurrentPw={setShowCurrentPw} showNewPw={showNewPw} setShowNewPw={setShowNewPw} showConfirmPw={showConfirmPw} setShowConfirmPw={setShowConfirmPw} pwLoading={pwLoading} handleUpdatePassword={handleUpdatePassword} />
                 </div>
@@ -365,7 +395,7 @@ export function DashboardScreen({ scanRunning = false, finishedScanId = null, on
         /* ═══════════════════════════════════════════════════
            ACADEMIC PROFILE VIEW (SIMPLIFIED)
         ═══════════════════════════════════════════════════ */
-        <AcademicProfileView emailLocked={!canChangeEmail} notice={profileNotice} savedAcademic={academicInfo} userId={session?.user?.id} credits={creditBalance} scansRun={creditsUsed} memberSince={session?.user?.created_at} setActiveNav={setActiveNav} editMode={editMode} setEditMode={setEditMode} profile={profile} draft={draft} setDraft={setDraft} saveProfile={saveProfile} cancelEdit={cancelEdit} avatarUrl={avatarUrl} avatarError={avatarError} handleAvatarFile={handleAvatarFile} removeAvatar={removeAvatar} />
+        <AcademicProfileView emailLocked={!canChangeEmail} notice={profileNotice} savedAcademic={academicInfo} userId={session?.user?.id} credits={creditBalance} scansRun={creditsUsed} memberSince={session?.user?.created_at} setActiveNav={setActiveNav} editMode={editMode} setEditMode={setEditMode} profile={profile} draft={draft} setDraft={setDraft} saveProfile={saveProfile} cancelEdit={cancelEdit} nameNeedsReview={nameNeedsReview} nameErrors={nameErrors} avatarUrl={avatarUrl} avatarError={avatarError} handleAvatarFile={handleAvatarFile} removeAvatar={removeAvatar} />
       ) : (<>
 <DashboardHome onNavigate={onNavigate} session={session} greeting={greeting} scanRunning={scanRunning} onViewProgress={onViewProgress} scanFinished={!!finishedScanId} onViewResult={onViewResult} />
         <BackToTop />

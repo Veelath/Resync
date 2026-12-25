@@ -1,3 +1,4 @@
+import { readName } from '../../lib/personName';
 import { ArrowRight, Download, FileText, PanelsTopLeft, ScanSearch, Upload } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import type { Screen } from '../../lib/appTypes';
@@ -25,7 +26,7 @@ const guidance = [
 ];
 
 export function DashboardHome({ onNavigate, session, greeting, scanRunning = false, onViewProgress, scanFinished = false, onViewResult }: { onNavigate: (s: Screen, asSample?: boolean) => void; session?: Session | null; greeting: 'Good morning' | 'Good afternoon' | 'Good evening'; scanRunning?: boolean; onViewProgress?: () => void; scanFinished?: boolean; onViewResult?: () => void }) {
-  const firstName = session?.user?.user_metadata?.full_name?.split(' ')[0] || session?.user?.email?.split('@')[0] || 'there';
+  const firstName = readName(session?.user?.user_metadata, session?.user?.email).first || session?.user?.user_metadata?.full_name?.split(' ')[0] || session?.user?.email?.split('@')[0] || 'there';
   return <div className="phase2-dashboard">
     {!scanRunning && scanFinished && onViewResult && <button type="button" className="tour-progress" onClick={onViewResult}>View result</button>}
     {scanRunning && onViewProgress && <button type="button" className="tour-progress" onClick={onViewProgress}><span className="tour-progress-spin" aria-hidden="true" />View progress</button>}

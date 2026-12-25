@@ -76,7 +76,7 @@ export function TextManuscript({ file, highlights, locked, secondSection, unlock
     return () => { cancelled = true; };
   }, [file, highlightKey, locked, secondSection]);
 
-  return <div className="docx-host" aria-label="Your manuscript, as uploaded">
+  return <div className="docx-host keep-light" aria-label="Your manuscript, as uploaded">
     <style>{CSS}</style>
     {status === 'loading' && <p className="py-6 text-center text-sm text-gray-500" role="status">Opening your manuscript as you uploaded it…</p>}
     <div ref={body} className="text-copy mx-auto w-full max-w-[78ch] px-3 py-4 sm:px-8" style={{ visibility: status === 'ready' ? 'visible' : 'hidden' }} />

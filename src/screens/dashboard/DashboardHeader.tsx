@@ -1,3 +1,4 @@
+import { initialsOf } from '../../lib/personName';
 import { B, BH } from '../../lib/brand';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { timeAgo, type AppNotification } from '../../components/ScanNotifications';
@@ -12,7 +13,7 @@ export function DashboardHeader({ activeNav, setActiveNav, onNavigate, isAdmin, 
   onNavigate: (screen: Screen) => void;
   creditsLoading: boolean;
   creditBalance: number | null;
-  profile: { fullName: string };
+  profile: { fullName: string; firstName?: string; middleName?: string; lastName?: string; suffix?: string };
   profileMenuOpen: boolean;
   setProfileMenuOpen: Dispatch<SetStateAction<boolean>>;
   profileMenuRef: RefObject<HTMLDivElement | null>;
@@ -87,7 +88,7 @@ export function DashboardHeader({ activeNav, setActiveNav, onNavigate, isAdmin, 
                 <div className="phase2-header-avatar w-7 h-7 rounded-full overflow-hidden flex items-center justify-center text-white shrink-0" style={{ background: `linear-gradient(135deg, ${B}, ${BH})` }}>
                   {avatarUrl
                     ? <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
-                    : profile.fullName.split(' ').filter(Boolean).map(part => part[0]).slice(0, 2).join('').toLowerCase()}
+                    : initialsOf({ first: profile.firstName ?? '', middle: profile.middleName ?? '', last: profile.lastName ?? '', suffix: profile.suffix ?? '' }, (profile.fullName || 'U')[0]).toLowerCase()}
                 </div>
                 <p className="hidden md:block text-xs font-bold text-gray-800">{profile.fullName}</p>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={`w-3 h-3 text-gray-400 hidden md:block transition-transform ${profileMenuOpen ? "rotate-180" : ""}`} aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>

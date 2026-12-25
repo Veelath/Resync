@@ -41,7 +41,7 @@ export function ManuscriptSections({ result, onHighlight, locked, unlockControl,
   const linked = matchedRecommendations(result.manuscript_sections ?? [], result.recommendations);
   const withheld = result.manuscript_sections?.slice(1) ?? [];
   const fallback = { heading: 'The manuscript continues', paragraphs: Array(3).fill('Quiet lines continue across the page. Soft words fill this space while the full report waits to be opened. '.repeat(4)) };
-  return <div className="manuscript-body">
+  return <div className="manuscript-body keep-light">
     {result.manuscript_sections?.slice(0, locked ? 1 : undefined).map((section, index) => {
       const text = section.text ?? '';
       const ranges = recommendationRanges(section, linked);

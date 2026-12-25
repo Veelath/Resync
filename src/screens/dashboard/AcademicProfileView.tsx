@@ -1,19 +1,20 @@
 import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import '../upload/upload-flow.css';
+import { initialsOf, NAME_SUFFIXES, type NameErrors } from '../../lib/personName';
 
-type ProfileFields = { firstName: string; middleName: string; lastName: string; fullName: string; email: string; contactNumber: string };
+type ProfileFields = { firstName: string; middleName: string; lastName: string; suffix: string; fullName: string; email: string; contactNumber: string };
 type Academic = { university: string; program: string; yearLevel: string; researchTitle: string };
 
 const EMPTY_ACADEMIC: Academic = { university: '', program: '', yearLevel: '', researchTitle: '' };
 
-function Field({ icon, label, value, editing, input, onAdd }: { icon: ReactNode; label: string; value: string; editing: boolean; input: ReactNode; onAdd: () => void }) {
+function Field({ icon, label, value, editing, input, onAdd, hint, error }: { icon: ReactNode; label: string; value: string; editing: boolean; input: ReactNode; onAdd: () => void; hint?: string; error?: string }) {
   const empty = !value.trim();
   return (
     <div className="uf-field" data-empty={empty && !editing}>
       <span className="uf-ic" style={{ width: 40, height: 40 }}>{icon}</span>
       <div style={{ minWidth: 0, flex: 1 }}>
-        <div className="uf-field-label">{label}</div>
-        {editing ? input : empty
+        <div className="uf-field-label">{label}{hint && <span className="uf-field-hint"> · {hint}</span>}</div>
+        {editing ? <>{input}{error && <p role="alert" className="uf-field-error">{error}</p>}</> : empty
           ? <div className="uf-field-value"><span style={{ color: '#9a98b8', fontWeight: 600 }}>Not added</span> · <button type="button" onClick={onAdd} className="uf-link">Add</button></div>
           : <div className="uf-field-value">{value}</div>}
       </div>
@@ -32,7 +33,7 @@ const ICONS = {
   paper: svg('M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M9 13h6M9 17h4'),
 };
 
-export function AcademicProfileView({ setActiveNav, editMode, setEditMode, profile, draft, setDraft, saveProfile, cancelEdit, avatarUrl, avatarError, handleAvatarFile, removeAvatar, userId, credits = null, scansRun = null, memberSince, savedAcademic = EMPTY_ACADEMIC, notice = null, emailLocked = false }: { emailLocked?: boolean; setActiveNav: Dispatch<SetStateAction<"Dashboard" | "Academic Profile" | "Settings" | "Usage / Credits">>; editMode: boolean; setEditMode: Dispatch<SetStateAction<boolean>>; profile: ProfileFields; draft: ProfileFields; setDraft: Dispatch<SetStateAction<ProfileFields>>; saveProfile: (academic: Academic) => void | Promise<void>; cancelEdit: () => void; avatarUrl: string | null; avatarError: string; handleAvatarFile: (file: File) => Promise<void>; removeAvatar: () => void; userId?: string; credits?: number | null; scansRun?: number | null; memberSince?: string; savedAcademic?: Academic; notice?: { kind: 'ok' | 'error'; text: string } | null }) {
+export function AcademicProfileView({ setActiveNav, editMode, setEditMode, profile, draft, setDraft, saveProfile, cancelEdit, avatarUrl, avatarError, handleAvatarFile, removeAvatar, userId, credits = null, scansRun = null, memberSince, savedAcademic = EMPTY_ACADEMIC, notice = null, emailLocked = false, nameNeedsReview = false, nameErrors = {} }: { emailLocked?: boolean; nameNeedsReview?: boolean; nameErrors?: NameErrors; setActiveNav: Dispatch<SetStateAction<"Dashboard" | "Academic Profile" | "Settings" | "Usage / Credits">>; editMode: boolean; setEditMode: Dispatch<SetStateAction<boolean>>; profile: ProfileFields; draft: ProfileFields; setDraft: Dispatch<SetStateAction<ProfileFields>>; saveProfile: (academic: Academic) => void | Promise<void>; cancelEdit: () => void; avatarUrl: string | null; avatarError: string; handleAvatarFile: (file: File) => Promise<void>; removeAvatar: () => void; userId?: string; credits?: number | null; scansRun?: number | null; memberSince?: string; savedAcademic?: Academic; notice?: { kind: 'ok' | 'error'; text: string } | null }) {
   const academic = savedAcademic;
   const [academicDraft, setAcademicDraft] = useState<Academic>(academic);
   useEffect(() => { setAcademicDraft(savedAcademic); }, [savedAcademic, userId]);
@@ -41,8 +42,8 @@ export function AcademicProfileView({ setActiveNav, editMode, setEditMode, profi
   const cancel = () => { setAcademicDraft(academic); cancelEdit(); };
   const save = () => { void saveProfile(academicDraft); };
 
-  const initials = profile.fullName.split(' ').filter(Boolean).map(part => part[0]).join('').slice(0, 2).toUpperCase() || 'U';
-  const filled = [profile.fullName, profile.email, profile.contactNumber, academic.university, academic.program, academic.yearLevel, academic.researchTitle].filter(value => value.trim()).length;
+  const initials = initialsOf({ first: profile.firstName, middle: profile.middleName, last: profile.lastName, suffix: profile.suffix }, (profile.fullName || 'U')[0]);
+  const filled = [profile.firstName && profile.lastName ? profile.fullName : '', profile.email, profile.contactNumber, academic.university, academic.program, academic.yearLevel, academic.researchTitle].filter(value => value.trim()).length;
   const completeness = Math.round((filled / 7) * 100);
   const missing = !profile.contactNumber.trim() && !academic.university.trim() ? 'Add your university and contact number to finish setting up.'
     : !academic.university.trim() ? 'Add your university to finish setting up.'
@@ -71,6 +72,10 @@ export function AcademicProfileView({ setActiveNav, editMode, setEditMode, profi
           )}
         </div>
 
+        {nameNeedsReview && !editMode && <div role="status" className="uf-ok-note" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+          <span style={{ flex: 1, minWidth: 220 }}>Your account saved your name as one line, so we could not tell which part is your first, middle and last name. Please check them and save.</span>
+          <button type="button" onClick={startEdit} className="uf-btn is-sm">Review my name</button>
+        </div>}
         {notice && <div role={notice.kind === 'error' ? 'alert' : 'status'} className={notice.kind === 'error' ? 'uf-error' : 'uf-ok-note'}>{notice.text}</div>}
 
         <div className="uf-profile">
@@ -129,9 +134,17 @@ export function AcademicProfileView({ setActiveNav, editMode, setEditMode, profi
                 <div><b style={{ fontSize: 16.5 }}>Personal details</b><div style={{ fontSize: 12.5, color: '#7d7b9e' }}>How you appear in your reports</div></div>
                 {!editMode && <button type="button" onClick={startEdit} className="uf-btn is-ghost is-sm">Edit</button>}
               </div>
-              <div className="uf-fields three">
-                <Field icon={ICONS.person} label="Full name" value={profile.fullName} editing={editMode} onAdd={startEdit}
-                  input={text(draft.fullName, value => setDraft({ ...draft, fullName: value }), 'Full name')} />
+              <div className="uf-fields two">
+                <Field icon={ICONS.person} label="First name" hint="required" value={profile.firstName} editing={editMode} onAdd={startEdit} error={nameErrors.first}
+                  input={<input aria-label="First Name (required)" aria-required="true" aria-invalid={!!nameErrors.first} autoComplete="given-name" value={draft.firstName} onChange={event => setDraft({ ...draft, firstName: event.target.value })} className={inputClass} />} />
+                <Field icon={ICONS.person} label="Middle initial" hint="optional" value={profile.middleName} editing={editMode} onAdd={startEdit} error={nameErrors.middle}
+                  input={<input aria-label="Middle Initial (optional)" aria-invalid={!!nameErrors.middle} autoComplete="additional-name" value={draft.middleName} onChange={event => setDraft({ ...draft, middleName: event.target.value })} className={inputClass} />} />
+                <Field icon={ICONS.person} label="Last name" hint="required" value={profile.lastName} editing={editMode} onAdd={startEdit} error={nameErrors.last}
+                  input={<input aria-label="Last Name (required)" aria-required="true" aria-invalid={!!nameErrors.last} autoComplete="family-name" value={draft.lastName} onChange={event => setDraft({ ...draft, lastName: event.target.value })} className={inputClass} />} />
+                <Field icon={ICONS.person} label="Suffix" hint="optional, e.g. Jr., Sr., III" value={profile.suffix} editing={editMode} onAdd={startEdit} error={nameErrors.suffix}
+                  input={<><input aria-label="Suffix (optional)" list="name-suffixes" aria-invalid={!!nameErrors.suffix} autoComplete="honorific-suffix" value={draft.suffix} onChange={event => setDraft({ ...draft, suffix: event.target.value })} className={inputClass} /><datalist id="name-suffixes">{NAME_SUFFIXES.map(item => <option key={item} value={item} />)}</datalist></>} />
+              </div>
+              <div className="uf-fields two">
                 <Field icon={ICONS.mail} label="Email address" value={profile.email} editing={editMode && !emailLocked} onAdd={startEdit}
                   input={text(draft.email, value => setDraft({ ...draft, email: value }), 'Email address', 'email')} />
                 <Field icon={ICONS.phone} label="Contact number" value={profile.contactNumber} editing={editMode} onAdd={startEdit}

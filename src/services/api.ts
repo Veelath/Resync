@@ -713,3 +713,57 @@ export async function fetchManuscript(analysisRunId: string): Promise<Manuscript
     if (timeoutId) clearTimeout(timeoutId);
   }
 }
+
+// ── Saved templates: the student's own school formats, kept on the account (several, each with its original file) ──
+
+export interface SavedTemplateChapter { title: string; sections: string[] }
+export interface SavedTemplateRecord {
+  id: string;
+  name: string;
+  department: string | null;
+  institution: string | null;
+  file_name: string;
+  file_size: number;
+  chapters: SavedTemplateChapter[];
+  created_at: string;
+  updated_at: string;
+}
+
+export async function listSavedTemplates(): Promise<SavedTemplateRecord[]> {
+  const resp = await apiFetch(`${API_BASE_URL}/api/templates`, { headers: await authHeaders() });
+  if (!resp.ok) throw await responseError(resp);
+  return (await resp.json()).items as SavedTemplateRecord[];
+}
+
+/** Keeps the file exactly as uploaded under a name. Another template is never replaced. */
+export async function saveTemplateToAccount(input: { file: File; name: string; department?: string; institution?: string; chapters: SavedTemplateChapter[] }): Promise<SavedTemplateRecord> {
+  const form = new FormData();
+  form.append('file', input.file, input.file.name);
+  form.append('name', input.name);
+  if (input.department) form.append('department', input.department);
+  if (input.institution) form.append('institution', input.institution);
+  form.append('chapters', JSON.stringify(input.chapters));
+  const resp = await apiFetch(`${API_BASE_URL}/api/templates`, { method: 'POST', headers: await authHeaders(), body: form });
+  if (!resp.ok) throw await responseError(resp);
+  return await resp.json() as SavedTemplateRecord;
+}
+
+export async function updateSavedTemplate(id: string, changes: { name?: string; department?: string; institution?: string }): Promise<SavedTemplateRecord> {
+  const resp = await apiFetch(`${API_BASE_URL}/api/templates/${encodeURIComponent(id)}`, {
+    method: 'PATCH', headers: await authHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify(changes),
+  });
+  if (!resp.ok) throw await responseError(resp);
+  return await resp.json() as SavedTemplateRecord;
+}
+
+export async function deleteSavedTemplate(id: string): Promise<void> {
+  const resp = await apiFetch(`${API_BASE_URL}/api/templates/${encodeURIComponent(id)}`, { method: 'DELETE', headers: await authHeaders() });
+  if (!resp.ok) throw await responseError(resp);
+}
+
+/** The saved file, as it was uploaded. */
+export async function fetchSavedTemplateFile(id: string, fileName: string): Promise<File> {
+  const resp = await apiFetch(`${API_BASE_URL}/api/templates/${encodeURIComponent(id)}/file`, { headers: await authHeaders() });
+  if (!resp.ok) throw await responseError(resp);
+  return new File([await resp.blob()], fileName, { type: resp.headers.get('Content-Type') || undefined });
+}

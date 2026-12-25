@@ -41,7 +41,7 @@ function TemplateDocument({ file }: { file: File }) {
     return () => { cancelled = true; };
   }, [file, isText]);
 
-  return <div className="template-page">
+  return <div className="template-page keep-light">
     <style>{CSS}</style>
     {status === 'loading' && <p role="status" className="py-8 text-center text-sm text-[#6b6890]">Opening your template…</p>}
     {status === 'failed' && <p role="alert" className="py-8 text-center text-sm text-[#9f1239]">This file could not be shown. Try saving it again in Word and upload it.</p>}
@@ -51,8 +51,8 @@ function TemplateDocument({ file }: { file: File }) {
 }
 
 /** A pop-up showing the template file, when it was kept. */
-export function TemplateViewer({ name, detail, file, onClose }: {
-  name: string; detail: string; file: File | null; onClose: () => void;
+export function TemplateViewer({ name, detail, file, onClose, loading = false, problem = null }: {
+  name: string; detail: string; file: File | null; onClose: () => void; loading?: boolean; problem?: string | null;
 }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
@@ -70,8 +70,11 @@ export function TemplateViewer({ name, detail, file, onClose }: {
         <button type="button" autoFocus onClick={onClose} className="shrink-0 rounded-xl border border-[#dad8f2] px-4 py-2 text-sm font-bold text-[#0b0a2e] hover:bg-[#f6f5ff] focus-visible:outline-2 focus-visible:outline-[#2b25c8]">Close</button>
       </div>
       <div className="overflow-y-auto bg-[#f5f5fe] px-4 py-4 sm:px-6">
-        {file ? <TemplateDocument file={file} />
+        {loading ? <p role="status" className="rounded-xl bg-white p-5 text-sm text-[#6b6890]">Opening the saved file…</p>
+          : problem ? <p role="alert" className="rounded-xl bg-white p-5 text-sm text-[#9f1239]">{problem}</p>
+          : file ? <TemplateDocument file={file} />
           : <p className="rounded-xl bg-white p-5 text-sm text-[#6b6890]">The file of this template was not saved. Upload it again and save it to see it here.</p>}
+        {file && !loading && !problem && <p className="mt-3 text-center text-[12px] text-[#6b6890]">Drawn from the exact file you uploaded. Fonts your device does not have are replaced by similar ones.</p>}
       </div>
     </div>
   </div>, document.body);

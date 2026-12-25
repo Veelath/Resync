@@ -59,8 +59,20 @@ export function recommendedSections(sections: CheckedSection[], chosen: string[]
   const picked = [...chosen];
   for (;;) {
     const candidates = [...new Set(areaGaps(sections, picked).flatMap(gap => gap.add.map(item => item.name)))];
-    if (!candidates.length) return picked.slice(chosen.length);
+    if (!candidates.length) return necessary(sections, chosen, picked.slice(chosen.length));
     const left = (name: string) => areaGaps(sections, [...picked, name]).length;
     picked.push(candidates.reduce((best, name) => left(name) < left(best) ? name : best));
   }
+}
+
+/** Keeps only the additions that matter: drops any one whose removal leaves the areas no worse, and all of them when they settle nothing. */
+function necessary(sections: CheckedSection[], chosen: string[], added: string[]): string[] {
+  const open = (extra: string[]) => areaGaps(sections, [...chosen, ...extra]).length;
+  if (open(added) >= open([])) return [];
+  let kept = [...added];
+  for (const name of added) {
+    const without = kept.filter(item => item !== name);
+    if (open(without) <= open(kept)) kept = without;
+  }
+  return kept;
 }
