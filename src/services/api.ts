@@ -729,9 +729,16 @@ export interface SavedTemplateRecord {
   updated_at: string;
 }
 
+/** A 404 from these routes means the server is older than this feature, not that a template is missing. */
+async function templateError(resp: Response): Promise<Error> {
+  const error = await responseError(resp);
+  if (resp.status === 404 && /^not found$/i.test(error.message.trim())) return new Error("Saved templates aren't available on this server yet. Please try again later.");
+  return error;
+}
+
 export async function listSavedTemplates(): Promise<SavedTemplateRecord[]> {
   const resp = await apiFetch(`${API_BASE_URL}/api/templates`, { headers: await authHeaders() });
-  if (!resp.ok) throw await responseError(resp);
+  if (!resp.ok) throw await templateError(resp);
   return (await resp.json()).items as SavedTemplateRecord[];
 }
 
@@ -744,7 +751,7 @@ export async function saveTemplateToAccount(input: { file: File; name: string; d
   if (input.institution) form.append('institution', input.institution);
   form.append('chapters', JSON.stringify(input.chapters));
   const resp = await apiFetch(`${API_BASE_URL}/api/templates`, { method: 'POST', headers: await authHeaders(), body: form });
-  if (!resp.ok) throw await responseError(resp);
+  if (!resp.ok) throw await templateError(resp);
   return await resp.json() as SavedTemplateRecord;
 }
 
@@ -752,18 +759,18 @@ export async function updateSavedTemplate(id: string, changes: { name?: string; 
   const resp = await apiFetch(`${API_BASE_URL}/api/templates/${encodeURIComponent(id)}`, {
     method: 'PATCH', headers: await authHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify(changes),
   });
-  if (!resp.ok) throw await responseError(resp);
+  if (!resp.ok) throw await templateError(resp);
   return await resp.json() as SavedTemplateRecord;
 }
 
 export async function deleteSavedTemplate(id: string): Promise<void> {
   const resp = await apiFetch(`${API_BASE_URL}/api/templates/${encodeURIComponent(id)}`, { method: 'DELETE', headers: await authHeaders() });
-  if (!resp.ok) throw await responseError(resp);
+  if (!resp.ok) throw await templateError(resp);
 }
 
 /** The saved file, as it was uploaded. */
 export async function fetchSavedTemplateFile(id: string, fileName: string): Promise<File> {
   const resp = await apiFetch(`${API_BASE_URL}/api/templates/${encodeURIComponent(id)}/file`, { headers: await authHeaders() });
-  if (!resp.ok) throw await responseError(resp);
+  if (!resp.ok) throw await templateError(resp);
   return new File([await resp.blob()], fileName, { type: resp.headers.get('Content-Type') || undefined });
 }
