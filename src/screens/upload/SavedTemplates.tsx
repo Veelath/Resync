@@ -70,6 +70,8 @@ export function SavedTemplates({ state, signedIn, activeId, onUse, current, save
   const [formName, setFormName] = useState({ name: '', department: '', institution: '' });
   const [formProblem, setFormProblem] = useState<string | null>(null);
   const [legacyName, setLegacyName] = useState('');
+  const fileTitle = current.file ? current.file.name.replace(/\.[^.]+$/, '') : '';
+  useEffect(() => { if (saveOpen && fileTitle) setFormName(form => form.name ? form : { ...form, name: fileTitle }); }, [saveOpen, fileTitle]);
   const nameBox = useRef<HTMLInputElement>(null);
   useEffect(() => { if (saveOpen) nameBox.current?.focus(); }, [saveOpen]);
 
@@ -90,7 +92,7 @@ export function SavedTemplates({ state, signedIn, activeId, onUse, current, save
   async function submitRename(template: SavedTemplateRecord) {
     setBusy(template.id);
     try {
-      await state.rename(template.id, { name: draft.name, department: draft.department, institution: draft.institution });
+      await state.rename(template.id, { name: draft.name });
       setRenaming(null); notify('Template updated.');
     } catch (e) { notify(problemOf(e), 'error'); }
     finally { setBusy(null); }
@@ -109,7 +111,7 @@ export function SavedTemplates({ state, signedIn, activeId, onUse, current, save
     if (!formName.name.trim()) { setFormProblem('Give the template a name.'); return; }
     setBusy('new');
     try {
-      await state.save({ file: current.file, name: formName.name, department: formName.department.trim(), institution: formName.institution.trim(), chapters: current.chapters });
+      await state.save({ file: current.file, name: formName.name, chapters: current.chapters });
       setFormName({ name: '', department: '', institution: '' }); onSaveOpenChange(false); notify('Template saved to your account.');
     } catch (e) { setFormProblem(problemOf(e)); }
     finally { setBusy(null); }
@@ -133,10 +135,6 @@ export function SavedTemplates({ state, signedIn, activeId, onUse, current, save
       <b>Save this template</b>
       <label>Name <span aria-hidden="true">*</span>
         <input ref={nameBox} required value={formName.name} onChange={e => setFormName({ ...formName, name: e.target.value })} maxLength={120} placeholder="e.g. CCS thesis format 2026" /></label>
-      <label>Department <small>(optional)</small>
-        <input value={formName.department} onChange={e => setFormName({ ...formName, department: e.target.value })} maxLength={120} placeholder="e.g. College of Computer Studies" /></label>
-      <label>Institution <small>(optional)</small>
-        <input value={formName.institution} onChange={e => setFormName({ ...formName, institution: e.target.value })} maxLength={120} placeholder="e.g. University of Cebu" /></label>
       {!current.file && <p className="uf-tpl-note">Attach your school's template file on the left first.</p>}
       {formProblem && <p role="alert" className="uf-tpl-error">{formProblem}</p>}
       <div className="uf-tpl-row">
@@ -155,8 +153,6 @@ export function SavedTemplates({ state, signedIn, activeId, onUse, current, save
         return <li key={template.id} className={`uf-tpl-item ${activeId === template.id ? 'is-active' : ''}`} data-testid="saved-template">
           {editing ? <form className="uf-tpl-form" onSubmit={e => { e.preventDefault(); void submitRename(template); }}>
             <label>Name<input autoFocus required value={draft.name} maxLength={120} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
-            <label>Department<input value={draft.department} maxLength={120} onChange={e => setDraft({ ...draft, department: e.target.value })} /></label>
-            <label>Institution<input value={draft.institution} maxLength={120} onChange={e => setDraft({ ...draft, institution: e.target.value })} /></label>
             <div className="uf-tpl-row">
               <button type="submit" className="uf-btn is-sm" disabled={busy === template.id}>Save</button>
               <button type="button" className="uf-btn is-ghost is-sm" onClick={() => setRenaming(null)}>Cancel</button>
