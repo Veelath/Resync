@@ -628,7 +628,6 @@ export function UploadScreen({ onNavigate, onBack, session, onScanComplete, onSc
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z" /><polyline points="17 21 17 13 7 13 7 21" /><polyline points="7 3 7 8 15 8" /></svg>
                   Save template
                 </button>
-                <button type="button" onClick={() => document.getElementById('saved-templates')?.scrollIntoView({ block: 'nearest' })} disabled={!session?.user} className="uf-btn is-ghost is-sm">Saved templates{savedTemplates.items.length ? ` (${savedTemplates.items.length})` : ''}</button>
                 <button type="button" onClick={handleRemoveAllSections} disabled={!hasChapters && !customTemplateFile} className="uf-btn is-ghost is-danger is-sm">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /></svg>
                   Remove all sections

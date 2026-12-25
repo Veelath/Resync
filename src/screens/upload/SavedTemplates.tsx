@@ -70,6 +70,7 @@ export function SavedTemplates({ state, signedIn, activeId, onUse, current, save
   const [formName, setFormName] = useState({ name: '', department: '', institution: '' });
   const [formProblem, setFormProblem] = useState<string | null>(null);
   const [legacyName, setLegacyName] = useState('');
+  const [find, setFind] = useState('');
   const fileTitle = current.file ? current.file.name.replace(/\.[^.]+$/, '') : '';
   useEffect(() => { if (saveOpen && fileTitle) setFormName(form => form.name ? form : { ...form, name: fileTitle }); }, [saveOpen, fileTitle]);
   const nameBox = useRef<HTMLInputElement>(null);
@@ -127,6 +128,8 @@ export function SavedTemplates({ state, signedIn, activeId, onUse, current, save
     finally { setBusy(null); }
   }
 
+  const needle = find.trim().toLowerCase();
+  const shown = needle ? items.filter(item => [item.name, item.file_name, item.department, item.institution].some(text => (text ?? '').toLowerCase().includes(needle))) : items;
   const legacyFile = savedFile(legacy);
   return <section aria-label="Your saved templates" className="uf-card uf-tpl" style={{ padding: 22 }}>
     <div className="uf-eb is-muted">Your saved templates</div>
@@ -146,8 +149,10 @@ export function SavedTemplates({ state, signedIn, activeId, onUse, current, save
     {signedIn && loading && !items.length && <p role="status" className="uf-tpl-note">Loading your templates…</p>}
     {signedIn && error && <div role="alert" className="uf-tpl-error">{error} <button type="button" className="uf-link" onClick={() => void state.reload()}>Try again</button></div>}
     {signedIn && !loading && !error && !items.length && !legacy && <p className="uf-tpl-note">No saved templates yet. Attach your school's template, then choose Save template to keep it here.</p>}
+    {items.length > 1 && <input type="search" className="uf-tpl-search" value={find} onChange={e => setFind(e.target.value)} placeholder="Search saved templates" aria-label="Search saved templates" />}
+    {find.trim() && !shown.length && <p className="uf-tpl-note">No saved template matches "{find.trim()}".</p>}
     <ul className="uf-tpl-list" aria-label="Saved templates">
-      {items.map(template => {
+      {shown.map(template => {
         const editing = renaming === template.id;
         const meta = templateMeta(template);
         return <li key={template.id} className={`uf-tpl-item ${activeId === template.id ? 'is-active' : ''}`} data-testid="saved-template">
@@ -167,8 +172,13 @@ export function SavedTemplates({ state, signedIn, activeId, onUse, current, save
             <div className="uf-tpl-actions">
               <button type="button" className="uf-btn is-sm" disabled={busy === template.id} onClick={() => void use(template)} aria-label={`Use ${template.name}`}>{activeId === template.id ? 'Using this' : 'Use'}</button>
               <button type="button" className="uf-btn is-ghost is-sm" onClick={() => void preview(template)} aria-label={`Preview ${template.name}`}>Preview</button>
-              <button type="button" className="uf-btn is-ghost is-sm" onClick={() => { setRenaming(template.id); setDraft({ name: template.name, department: template.department ?? '', institution: template.institution ?? '' }); }} aria-label={`Rename ${template.name}`}>Rename</button>
-              <button type="button" className="uf-btn is-ghost is-danger is-sm" disabled={busy === template.id} onClick={() => void remove(template)} aria-label={`Delete ${template.name}`}>Delete</button>
+              <details className="uf-tpl-more">
+                <summary className="uf-btn is-ghost is-sm" aria-label={`More actions for ${template.name}`}>⋯</summary>
+                <div className="uf-tpl-menu">
+              <button type="button" className="uf-btn is-ghost is-sm uf-tpl-menu-item" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setRenaming(template.id); setDraft({ name: template.name, department: template.department ?? '', institution: template.institution ?? '' }); }} aria-label={`Rename ${template.name}`}>Rename</button>
+              <button type="button" className="uf-btn is-ghost is-danger is-sm uf-tpl-menu-item" disabled={busy === template.id} onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); void remove(template); }} aria-label={`Delete ${template.name}`}>Delete</button>
+                </div>
+              </details>
             </div>
           </>}
         </li>;

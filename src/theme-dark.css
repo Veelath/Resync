@@ -1823,6 +1823,15 @@ html[data-theme="dark"] .uf-gap-card h3:not(.keep-light):not(.keep-light *) {
 html[data-theme="dark"] .uf-gap-card p:not(.keep-light):not(.keep-light *) {
   color: #c9c9fa;
 }
+html[data-theme="dark"] .uf-tpl-search:not(.keep-light):not(.keep-light *) {
+  border: 1px solid #56546a;
+  background: #303030;
+  color: #dee6ff;
+}
+html[data-theme="dark"] .uf-tpl-menu:not(.keep-light):not(.keep-light *) {
+  background: #303030;
+  border: 1px solid #494857;
+}
 
 /* screens/upload/upload-motion.css */
 html[data-theme="dark"] .um-line:not(.keep-light):not(.keep-light *) {

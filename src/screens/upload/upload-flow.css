@@ -456,3 +456,19 @@
 .uf-gap-card h3 { margin: 0; font-size: 17px; color: #0b0a2e; }
 .uf-gap-card p { margin: 0; font-size: 14px; line-height: 1.45; color: #3a3860; }
 .uf-gap-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+
+.uf-tpl-list { max-height: 420px; overflow-y: auto; padding-right: 2px; min-height: 0; }
+.uf-tpl-search { height: 38px; padding: 0 12px; border: 1px solid #dad8f2; border-radius: 10px; background: #fff; font: inherit; font-size: 14px; color: #0b0a2e; width: 100%; flex: none; }
+@media (min-width: 1024px) {
+  .uf.is-still .uf-template-side { overflow: hidden; }
+  .uf.is-still .uf-template-side > #saved-templates { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .uf.is-still .uf-template-side > #saved-templates > .uf-tpl { flex: 1 1 auto; min-height: 0; }
+  .uf.is-still .uf-tpl-list { flex: 1 1 auto; max-height: none; }
+}
+.uf-tpl-item .uf-tpl-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+.uf-tpl-item .uf-tpl-actions > .uf-btn { flex: 1 1 0; justify-content: center; }
+.uf-tpl-more { position: relative; flex: none; }
+.uf-tpl-more > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; min-width: 38px; font-weight: 800; }
+.uf-tpl-more > summary::-webkit-details-marker { display: none; }
+.uf-tpl-menu { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 5; display: flex; flex-direction: column; gap: 6px; padding: 8px; min-width: 120px; background: #fff; border: 1px solid #e6e5f7; border-radius: 12px; box-shadow: 0 10px 26px rgba(10, 10, 40, 0.18); }
+.uf-tpl-menu .uf-btn { width: 100%; justify-content: center; }
